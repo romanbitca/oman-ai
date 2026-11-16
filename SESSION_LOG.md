@@ -82,6 +82,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-11-17 — OmanAI installed on the maintainer's iPhone
+
+- The maintainer asked for the iPhone app on their iPhone. Built from branch `iphone` at b3af841, the branch of PR #29, in Debug, signed with their team through a `mac/Signing.xcconfig` that git ignores, without iCloud, since the Mac release doesn't sync yet
+- Installed on their iPhone 14 Pro with iOS 27.2.1 over Wi-Fi, and opened from the Mac; it was running four seconds later. A locked phone stopped the first two tries (see KNOWN_ISSUES.md)
+- Not tried on the phone: any tab, Claude, which needs the API key typed into Settings, and dictation. Apple's on-device model can't run on that phone
+- The iPhone build was never registered with LaunchServices. Another session's unzipped copy of OmanAI, in a scratch folder of `peaceful-lehmann-b1f5d9`, still is, and was left alone
+
+---
+
 ## 2026-11-17 — "Copied" moves to the top of a result
 
 - The maintainer sent a screenshot of a result with an arrow from the "Copied" line under the text to the top bar, and asked for it to show there for a few seconds. Branch `panel-copied-at-top`, from `main` at 64ec520

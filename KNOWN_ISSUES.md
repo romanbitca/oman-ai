@@ -133,9 +133,11 @@ Tried:
 - Text typed into Write went to Proofread with Apple's model, and came back with the error below.
 - The Mac app builds and every test of the package passes, so the Mac's Home is unchanged apart from the Speed chip, which now drops "typing" only where it doesn't fit.
 - Syncing: 27 tests of `OmanSync`, without CloudKit's servers. They cover which version wins for a style, an action and each setting, a deletion against a change, the first sync from a Mac whose settings were changed and a new iPhone, records written and read back with their encrypted fields, the ledger's file, and the stores noting each change and nothing else. A build without a container never reaches CloudKit.
+- On 2026-11-17 a Debug build, signed with the maintainer's team and without iCloud, was installed on their iPhone 14 Pro with iOS 27.2.1 and opened; it was still running four seconds later. Nothing in it was tapped. That phone has no Apple Intelligence, so Apple's on-device model can't be tried on it.
+- Installing over Wi-Fi needs the phone unlocked. While it is locked, `xcodebuild` with the phone as its destination waits, then stops with "needs to be unlocked to enable development services" before compiling anything, and `devicectl device install app` times out connecting to it. What worked: compile with `-destination 'generic/platform=iOS' -allowProvisioningUpdates`, which signs with the team's wildcard profile, already listing the phone, then `xcrun devicectl device install app --device <UDID> <path to OmanAI.app>` once it was unlocked.
 
 Not yet tried:
-- The app on a real iPhone, and dictation, which would have recorded the Mac's microphone through the simulator.
+- Any tab on a real iPhone, and dictation, which would have recorded the Mac's microphone through the simulator.
 - Apple's on-device model on a phone. In the iOS 26.3 simulator on macOS 27 the model reports itself available, but its host fails with `promptTemplateNotFound` for the safety model, so every request ends with an error. The error comes back as a plain `NSError` in the framework's domain, code -1, which no case of `GenerationError` matches, so OmanAI now says "Apple's on-device model couldn't write this. Try again, or choose Claude in Settings." and logs the error under `apple-model`. The Mac's own model is unaffected.
 - Claude from the phone, which needs an API key typed into it.
 - Syncing end to end: it needs a build signed for the container, an iCloud account on two devices, and, for a Mac release, a Developer ID profile with iCloud (see docs/ICLOUD.md).
