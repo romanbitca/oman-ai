@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-11-17 — "Copied" moves to the top of a result
+
+- The maintainer sent a screenshot of a result with an arrow from the "Copied" line under the text to the top bar, and asked for it to show there for a few seconds. Branch `panel-copied-at-top`, from `main` at 64ec520
+- Copy now shows "Copied" with a checkmark in the top bar, beside the pin, for two seconds, and adds nothing under the text, so the buttons don't move. A line already under the text stays, and a new result, Back or the panel opening again clears the mark. See DECISIONS.md
+- Three tests: Copied shows at the top and goes after a moment with nothing added under the text, a line under the text is kept, and Try again clears it. All 656 tests in the repository pass and the Mac app builds
+- Earlier the same day: the instruction fix and the pill's model switch are in PR #30 (`pill-model-switch`), and showing the pill's chip on screen moved to a session of its own
+
+---
+
 ## 2026-11-16 — Instructions come first, and the pill switches models
 
 - The maintainer's action asking for five words, run on dictated words from the pill's ✨, came back about as long as the text, and they asked for a quick switch between downloaded models in the pill. Branch `pill-model-switch`, from `main` after 0.4.6. The choices are in DECISIONS.md

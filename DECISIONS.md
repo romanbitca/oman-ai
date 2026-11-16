@@ -662,3 +662,12 @@ The maintainer made an action asking for five words, ran it on dictated words fr
 - **Switching while listening keeps the words.** The old model finishes the words it heard, they stay first, and the new model listens from there; its words follow on screen and in what goes in. Done, ✨ or the key let go during the switch puts in what was heard and doesn't start the new model. Cancel throws it all away. The chip shows only once the microphone listens: starting again with another model while the first start was still under way could leave two sessions on the microphone. The choice is stored as the dictation model, so it stays for the next dictations, as a choice made in Settings would.
 - **Settings has "Switch models from the pill", under Dictation, Model, on by default.** With one model ready the chip never shows, so someone who keeps to one model sees nothing either way. Turned off, it also skips asking each model whether it is ready when a dictation starts.
 - **Names short enough for the chip:** Apple, Parakeet, Nemotron, Parakeet Ultra, Parakeet v2, Whisper Large, Whisper Turbo, Parakeet Redux and Whisper Small. With ten minutes on the clock and all three buttons, the longest are up to seven points too wide for the Card's row, so they may shrink to 85%.
+
+## 2026-11-17 — "Copied" at the top of a result, for two seconds
+
+The maintainer sent a screenshot of a result with an arrow from the "Copied" line under the text to the top bar, and asked for it to show there for a few seconds.
+
+- **Copy says "Copied" in the result's top bar, beside the pin, for two seconds,** with a checkmark that fades in and out. It no longer adds a line under the text, so Replace, Copy and Try again stay where they are. Two seconds matches the app's other Copied marks: Copy last transcript, and Copy on a transcript in the window.
+- **A line already under the text stays when Copy is pressed,** such as "Hidden characters were removed from this result." Before, Copied took its place; taking it away now would move the buttons up.
+- **A new result, Back, or the panel opening again clears it,** so Copied never stands over text that wasn't copied.
+- Replaced and Inserted, which a pinned panel shows under the text after putting a result in, stay where they are: the request was about Copied.
