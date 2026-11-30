@@ -671,3 +671,13 @@ The maintainer sent a screenshot of a result with an arrow from the "Copied" lin
 - **A line already under the text stays when Copy is pressed,** such as "Hidden characters were removed from this result." Before, Copied took its place; taking it away now would move the buttons up.
 - **A new result, Back, or the panel opening again clears it,** so Copied never stands over text that wasn't copied.
 - Replaced and Inserted, which a pinned panel shows under the text after putting a result in, stay where they are: the request was about Copied.
+
+## 2026-11-30 — Why Parakeet Unified often takes half a minute to get ready, and what to do
+
+The maintainer saw "Getting Parakeet Unified ready…" in the pill often, for about 30 seconds, where it used to be quick. The cause was found on their Mac before any change; the fix below is proposed and not built yet.
+
+- **What happens:** after 5 minutes without a dictation the model is unloaded, as Settings' default says. Loading it again should take about 0.2 seconds, because macOS keeps the model prepared for the Neural Engine in a cache. On the maintainer's Mac that cache is gone almost every time, so each load prepares the 590 MB encoder again: 20 to 25 seconds, measured in the system log at 10:57, 11:07 and 14:46 on 2026-11-30, each with a fresh compile by ANECompilerService.
+- **Why the cache goes:** the Mac's disk is 97% full, with 10 to 14 GB free. Below about 15 GB macOS runs its low-disk purge, which deletes purgeable caches, the Neural Engine's prepared models among them. The log shows purges at 10:59, 11:00, 11:07 and 14:41 that day, each before a slow load. Two virtual machines (Docker's and another) hold about 10 GB of memory and keep about 10 GB of swap on that disk.
+- **Not the cause:** the pill's model switch (#30) isn't in the installed 0.4.6, and it never unloads a model; OmanKit doesn't unload on memory pressure today; the models' folder is in Application Support, not a temporary one.
+- **Proposed fix: keep the model loaded until macOS says memory is short.** A new first choice for "Free the model's memory", "When memory runs short", becomes the default: the model stays loaded between dictations and is unloaded only when macOS reports memory pressure at its warning level or worse. Its weights are mapped from the file, so macOS can already drop them from memory and read them back without the 20-second preparation. The timed choices stay. Anyone still on 5 minutes, the old default, moves to the new one once; any other choice is kept.
+- **Also for the maintainer:** freeing disk space to well over 15 GB stops the purges, which also clear other apps' caches.
