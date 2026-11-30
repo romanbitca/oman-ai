@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-11-30 — PRs #30 and #31 merged into `main`
+
+- The maintainer said yes to merging PR #30 (`pill-model-switch`, the instruction fix and the pill's model switch) and PR #31 (`panel-copied-at-top`, Copied at the top of a result). Both went in by fast-forward, #30 first; no release
+- #31 was rebased onto #30. Both touched DECISIONS.md and SESSION_LOG.md, and both entries were kept, in date order. Before each push every test passed (669 after both) and the Mac app built
+- Still to do on PR #29 (`iphone`): the quality footer in `MobileSettingsScreen` says "Proofread always takes the time to check, whatever is chosen here." Since #30 the Mac says "Proofread, Describe your change and your own actions always take the time to think, whatever is chosen here.", and the phone should match
+
+---
+
 ## 2026-11-17 — "Copied" moves to the top of a result
 
 - The maintainer sent a screenshot of a result with an arrow from the "Copied" line under the text to the top bar, and asked for it to show there for a few seconds. Branch `panel-copied-at-top`, from `main` at 64ec520
