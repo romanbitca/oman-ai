@@ -374,17 +374,25 @@ public struct MeetingServices {
     public let recorder: any MeetingRecording
     public let watcher: (any CallWatching)?
     public let transcriber: any MeetingTranscribing
+    /// Keeps each meeting's chats.
+    public let chats: (any MeetingChatStore)?
+    /// Answers questions about a meeting, through Claude.
+    public let chat: (any MeetingChatting)?
 
     public init(
         store: any MeetingStore,
         recorder: any MeetingRecording,
         watcher: (any CallWatching)?,
-        transcriber: any MeetingTranscribing
+        transcriber: any MeetingTranscribing,
+        chats: (any MeetingChatStore)? = nil,
+        chat: (any MeetingChatting)? = nil
     ) {
         self.store = store
         self.recorder = recorder
         self.watcher = watcher
         self.transcriber = transcriber
+        self.chats = chats
+        self.chat = chat
     }
 }
 

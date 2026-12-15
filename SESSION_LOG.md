@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — Chat per meeting (W23), step 3 of the meetings build
+
+- Branch `claude/project-thread-27528z`, from `main` at ab77915. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- A meeting with a transcript has an Ask bar under it. Claude answers from that meeting only, and the times it cites link to their turns. Chats are kept with the meeting, several per meeting, with New Chat and a history menu. Haiku 5.5 by default; the model is in the Ask bar and Settings › Meetings
+- Written in a cloud container while the maintainer's Mac was offline. The storage and prompt tests pass there with Swift 6.2 on Linux; the app, the panel and the rest of the tests wait for the Mac. Not merged, not released
+
+---
+
 ## 2026-12-15 — 0.4.9 stopped at its tests, so the release is 0.4.10
 
 - The maintainer wanted to try meeting recording and chose a release. Wrote its notes and brought `main` to them; the tag was pushed from the maintainer's Mac, because only their account may create tags

@@ -90,6 +90,13 @@ public final class HomeViewModel {
     private(set) var copiedTurn: Int?
     /// Whether the open meeting's sound is still kept, so its transcript can be written again after a failure.
     private(set) var openSoundKept = false
+    /// The chat under the open meeting, once it has a transcript.
+    private(set) var meetingChat: MeetingChatModel?
+    /// A turn a time in a chat answer pointed to, by its place in the transcript, lit for a moment.
+    private(set) var litTurn: Int?
+    /// Asks the transcript to scroll to a turn; changes with each jump, so the same turn can be jumped to again.
+    private(set) var turnJump: TurnJump?
+    @ObservationIgnored var litTask: Task<Void, Never>?
     /// The keys that proofread a selection and that dictate, as Settings shows them, for the tiles that invite.
     private(set) var proofreadKeys: String?
     private(set) var dictationKeys: String?
@@ -203,6 +210,7 @@ public final class HomeViewModel {
                 ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString
             expanded.formIntersection(transcripts.map(\.id))
             try reloadMeetings()
+            meetingChat?.preferencesChanged()
             error = nil
         } catch {
             self.error = error.localizedDescription
@@ -290,6 +298,12 @@ extension HomeViewModel {
     struct ShownTurn: Identifiable, Equatable {
         let id: Int
         let turn: MeetingTurn
+    }
+
+    /// A request to scroll the transcript to a turn.
+    struct TurnJump: Equatable {
+        let id = UUID()
+        let turn: Int
     }
 
     var sidebarItem: SidebarItem {
@@ -414,6 +428,10 @@ extension HomeViewModel {
     func openMeetingChanged() {
         transcriptSearch = ""
         copiedTurn = nil
+        litTurn = nil
+        turnJump = nil
+        meetingChat?.stop()
+        meetingChat = nil
         readOpenMeeting()
     }
 
@@ -425,6 +443,39 @@ extension HomeViewModel {
         }
         openTurns = (try? parts.store.turns(ofMeeting: id)) ?? []
         openSoundKept = openMeeting?.state == .failed && parts.recorder.sound(of: id) != nil
+        makeMeetingChat()
+    }
+
+    /// The chat comes with a transcript that has words, and stays while the meeting is open, so a reload doesn't
+    /// stop an answer being written.
+    private func makeMeetingChat() {
+        guard let id = openMeetingID, openMeeting?.state == .ready, !openTurns.isEmpty,
+              services.meetings?.chat != nil, services.meetings?.chats != nil
+        else {
+            meetingChat?.stop()
+            meetingChat = nil
+            return
+        }
+        guard meetingChat?.meetingID != id else { return }
+        meetingChat = MeetingChatModel(meetingID: id, services: services) { [weak self] in
+            guard let self, let meeting = self.openMeeting else { return ([], []) }
+            return (MeetingText.heading(of: meeting), self.openTurns)
+        }
+    }
+
+    /// Scrolls the transcript to the turn said at a time an answer cites, and lights it for a moment.
+    func jump(toSecond seconds: TimeInterval) {
+        guard let index = MeetingChat.turnIndex(at: seconds, in: openTurns) else { return }
+        // A search could hide the turn.
+        transcriptSearch = ""
+        litTurn = index
+        turnJump = TurnJump(turn: index)
+        litTask?.cancel()
+        litTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.litTurn = nil
+        }
     }
 
     /// Finds the meetings whose transcripts hold the search's words. Only the Meetings page searches them.

@@ -1,7 +1,7 @@
 import Foundation
 import OmanCore
 
-public struct ClaudeClient: WritingService {
+public struct ClaudeClient: WritingService, MeetingChatting {
     private let session: URLSession
     private let usage: (any UsageRecording)?
 
@@ -21,7 +21,36 @@ public struct ClaudeClient: WritingService {
         AsyncThrowingStream { continuation in
             let task = Task { [session, usage] in
                 do {
-                    try await Self.run(request, apiKey: apiKey, session: session, usage: usage) {
+                    let urlRequest = try RequestBuilder.messagesRequest(for: request, apiKey: apiKey)
+                    try await Self.run(
+                        urlRequest, model: request.model, kind: request.task.kind, session: session, usage: usage
+                    ) {
+                        continuation.yield($0)
+                    }
+                    continuation.finish()
+                } catch {
+                    if let failure = Self.writingError(for: error) {
+                        continuation.finish(throwing: failure)
+                    } else {
+                        continuation.finish()
+                    }
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    public func answer(_ request: MeetingChatRequest, apiKey: String) -> AsyncThrowingStream<String, Error> {
+        var request = request
+        // Apple's on-device model can't hold a meeting, so chat never asks it.
+        if !MeetingChat.models.contains(request.model) { request.model = MeetingChat.defaultModel }
+        return AsyncThrowingStream { continuation in
+            let task = Task { [session, usage, request] in
+                do {
+                    let urlRequest = try RequestBuilder.meetingChatRequest(for: request, apiKey: apiKey)
+                    try await Self.run(
+                        urlRequest, model: request.model, kind: .meetingChat, session: session, usage: usage
+                    ) {
                         continuation.yield($0)
                     }
                     continuation.finish()
@@ -53,13 +82,13 @@ public struct ClaudeClient: WritingService {
     public func unavailableReason(for model: WritingModel) -> String? { nil }
 
     private static func run(
-        _ request: WritingRequest,
-        apiKey: String,
+        _ urlRequest: URLRequest,
+        model: WritingModel,
+        kind: WritingTask.Kind,
         session: URLSession,
         usage recorder: (any UsageRecording)?,
         yield: (String) -> Void
     ) async throws {
-        let urlRequest = try RequestBuilder.messagesRequest(for: request, apiKey: apiKey)
         let (bytes, response) = try await session.bytes(for: urlRequest)
         let http = try httpResponse(from: response)
         guard (200..<300).contains(http.statusCode) else {
@@ -75,7 +104,7 @@ public struct ClaudeClient: WritingService {
         var line: [UInt8] = []
         var meter = UsageMeter()
         // Tokens are billed even when the answer is stopped or cut off, so whatever was reported is kept.
-        defer { record(meter, for: request, to: recorder) }
+        defer { record(meter, requested: model, kind: kind, to: recorder) }
 
         // AsyncBytes.lines also splits on U+2028, U+2029 and U+0085, which can sit unescaped inside JSON strings.
         lineLoop: for try await byte in bytes {
@@ -124,12 +153,14 @@ public struct ClaudeClient: WritingService {
         }
     }
 
-    private static func record(_ meter: UsageMeter, for request: WritingRequest, to recorder: (any UsageRecording)?) {
+    private static func record(
+        _ meter: UsageMeter, requested: WritingModel, kind: WritingTask.Kind, to recorder: (any UsageRecording)?
+    ) {
         guard let recorder, let tokens = meter.tokens else { return }
-        let model = meter.model ?? request.model.rawValue
-        let cost = ClaudePricing.cost(of: tokens, servedModel: model, requested: request.model)
+        let model = meter.model ?? requested.rawValue
+        let cost = ClaudePricing.cost(of: tokens, servedModel: model, requested: requested)
         // A failed write only leaves a gap in the spending chart, which is no reason to fail the request.
-        try? recorder.record(UsageEntry(date: Date(), model: model, tokens: tokens, cost: cost, kind: request.task.kind))
+        try? recorder.record(UsageEntry(date: Date(), model: model, tokens: tokens, cost: cost, kind: kind))
     }
 
     private static func httpResponse(from response: URLResponse) throws -> HTTPURLResponse {

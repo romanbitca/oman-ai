@@ -4,6 +4,21 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — Chat per meeting (W23): what has been tried
+
+Tried, in a Linux container with Swift 6.2 (no AppKit or SwiftUI there):
+- The storage tests, with the new chats table: a chat in order, named by its first question, listed newest first per meeting, an answer saved twice, and messages deleted with their chat and with their meeting. All 69 storage tests pass.
+- What a question sends: the transcript in the system prompt with a 5-minute cache mark, the chat so far as turns, a stopped question left out, Sonnet when chosen, and the times found in an answer with the turn each points to.
+- `MeetingChatModel` compiles there.
+
+Not yet tried:
+- Building the app and the rest of the tests on a Mac: the chat panel, the window's changes, `ClaudeClient`'s chat, and the chat tests in OmanUITests were written without a compiler.
+- The panel on screen, light and dark: its height as it grows, the links in an answer, the lit turn and the scroll to it, the history menu, and Return in the Ask bar.
+- A real question to Claude: whether Haiku keeps to the transcript and cites the times as asked, and what a question about an hour-long meeting costs. A live test belongs in LiveWritingTests.
+- Whether the 5-minute cache is written for a short meeting. Haiku caches nothing under its minimum prompt length, which only makes the next question cost the same as the first.
+
+---
+
 ## 2026-12-15 — The sidebar measures 192 points on macOS 26
 
 The Release run for 0.4.9 stopped in its tests on GitHub's macOS 26 machines: in a window made and never shown, the sidebar's own view measured 192 points, not 200, while the page kept its width. On the maintainer's Mac (macOS 27) it measures 200. The test now checks the window's and the page's widths instead. Not seen on screen on macOS 26: whether the 8 points show as a gap or are the sidebar's inset.

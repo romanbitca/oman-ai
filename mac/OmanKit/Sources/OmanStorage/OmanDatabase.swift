@@ -213,6 +213,22 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 );
                 """)
         }
+        migrator.registerMigration("v11-meeting-chats") { db in
+            // Chats about a meeting go with it. A chat is the messages that share its chat_id.
+            try db.execute(sql: """
+                CREATE TABLE meeting_chat_messages (
+                    id TEXT PRIMARY KEY,
+                    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+                    chat_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    model TEXT,
+                    created_at DOUBLE NOT NULL
+                );
+                CREATE INDEX meeting_chat_messages_chat ON meeting_chat_messages(chat_id);
+                CREATE INDEX meeting_chat_messages_meeting ON meeting_chat_messages(meeting_id);
+                """)
+        }
         return migrator
     }
 

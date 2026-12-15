@@ -32,6 +32,34 @@ enum RequestBuilder {
         return urlRequest
     }
 
+    /// A question about a meeting. Chat answers at low effort: it reads one transcript and quotes it.
+    static func meetingChatRequest(for request: MeetingChatRequest, apiKey: String) throws -> URLRequest {
+        var urlRequest = URLRequest(url: try endpoint("https://api.anthropic.com/v1/messages"))
+        urlRequest.httpMethod = "POST"
+        applyAuthentication(to: &urlRequest, apiKey: apiKey)
+        urlRequest.setValue("application/json", forHTTPHeaderField: "content-type")
+
+        let usesFallback = supportsServerSideFallback(request.model)
+        if usesFallback {
+            urlRequest.setValue(fallbackBeta, forHTTPHeaderField: "anthropic-beta")
+        }
+
+        let body = MessagesBody(
+            model: request.model.rawValue,
+            maxTokens: 8000,
+            stream: true,
+            outputConfig: OutputConfig(effort: WritingQuality.fast.effort),
+            system: MeetingChatPrompt.systemBlocks(for: request),
+            messages: MeetingChatPrompt.messages(for: request),
+            fallbacks: usesFallback ? "default" : nil
+        )
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        urlRequest.httpBody = try encoder.encode(body)
+        return urlRequest
+    }
+
     /// Proofread, and anything that carries the person's own instruction, ask Haiku and Sonnet for their highest
     /// effort whatever quality is set. At lower effort they start writing without thinking. Tried on eight kinds
     /// of text, Haiku then got about one proofread in four wrong, and an action asking for five words gave seven

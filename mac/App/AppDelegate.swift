@@ -34,7 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 customActions: stores,
                 sync: cloud,
                 meetings: MeetingServices(
-                    store: database, recorder: MeetingRecorder(), watcher: CallWatcher(), transcriber: speech
+                    store: database, recorder: MeetingRecorder(), watcher: CallWatcher(), transcriber: speech,
+                    chats: database, chat: ClaudeClient(usage: database)
                 )
             )
             let coordinator = MenuBarCoordinator(services: services)

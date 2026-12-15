@@ -459,6 +459,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var meetingCardCorner = MeetingCardCorner.bottomRight
     /// Whether a meeting's words are written during the call too, or only once it ends.
     public var meetingText = MeetingTextTiming.afterCall
+    /// The Claude model that answers questions about a meeting.
+    public var meetingChatModel = MeetingChat.defaultModel
     /// Control, Option or Command keys on their own, one or several held together: the chord held down to dictate
     /// and the chord tapped for a long dictation. Each works beside that action's ordinary shortcut.
     public var dictationHoldKey: ModifierChord?
@@ -550,6 +552,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         meetingCardCorner =
             (try? values.decodeIfPresent(MeetingCardCorner.self, forKey: .meetingCardCorner)) ?? defaults.meetingCardCorner
         meetingText = (try? values.decodeIfPresent(MeetingTextTiming.self, forKey: .meetingText)) ?? defaults.meetingText
+        meetingChatModel = (try? values.decodeIfPresent(WritingModel.self, forKey: .meetingChatModel))
+            .flatMap { MeetingChat.models.contains($0) ? $0 : nil } ?? defaults.meetingChatModel
         dictationHoldKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationHoldKey)
         dictationLongKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationLongKey)
         sayChangeKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .sayChangeKey)

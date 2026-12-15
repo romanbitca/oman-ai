@@ -49,6 +49,8 @@ extension WritingTask {
         case custom
         /// Dictated words tidied before they went in.
         case tidy
+        /// Questions asked about a meeting. Nothing is written for an app, so only its cost counts.
+        case meetingChat
 
         public var id: String { rawValue }
 
@@ -60,6 +62,7 @@ extension WritingTask {
             case .compose: "Compose"
             case .custom: "Your actions"
             case .tidy: "Tidy what I say"
+            case .meetingChat: "Meeting chat"
             }
         }
     }
