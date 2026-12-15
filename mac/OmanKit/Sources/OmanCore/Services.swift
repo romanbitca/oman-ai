@@ -107,6 +107,15 @@ public protocol SystemBridging: AnyObject {
     func captureSelection() async -> SelectionCapture
     func replaceSelection(expected: String, with text: String, in app: SourceApp) async -> InsertOutcome
     func insertAtCursor(_ text: String, in app: SourceApp?) async -> InsertOutcome
+    /// Puts `text` in place of `pasted`, the words just pasted at the cursor, if nothing was typed since and the
+    /// same app is in front. Otherwise nothing changes, and the outcome says why.
+    func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome
+    /// Starts watching the field that has the cursor in `app`, which has just taken a paste, and gives its text.
+    /// Nil where nothing may be read: a password field, a terminal, a remote desktop, or an app that doesn't say.
+    func watchField(in app: SourceApp) async -> String?
+    /// The watched field's text now, and whether it still has the cursor; nil once it can't be read.
+    func watchedField() async -> WatchedField?
+    func stopWatchingField()
     /// What has the cursor in the app in front, read through Accessibility without touching it, so that dictated
     /// words aren't pasted where nothing can take them.
     func textFocus() async -> TextFocus
@@ -169,6 +178,19 @@ public protocol DictationPresenting: AnyObject {
 public protocol QuickFixPresenting: AnyObject {
     /// `announcement` is a sentence for VoiceOver to say, when there is something to tell.
     func showQuickFixStatus(_ status: QuickFixStatus, announcement: String?)
+}
+
+/// Implemented by the app shell, which shows a spoken change in the dictation pill and its progress on the menu bar
+/// icon, as a quick fix's.
+@MainActor
+public protocol SpokenChangePresenting: AnyObject {
+    /// The pill stays on screen after the words were heard, to show the change being written and then for review.
+    func showChangePill(at position: DictationPillPosition)
+    func hideChangePill()
+    /// `announcement` is a sentence for VoiceOver to say, when there is something to tell.
+    func showSpokenChangeStatus(_ status: QuickFixStatus, announcement: String?)
+    /// Opens the panel on the change, with Replace, Copy, Try again and Make a change.
+    func openSpokenChangeInPanel()
 }
 
 /// Implemented by the app shell. Builds without an update signing key don't have one.

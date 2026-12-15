@@ -73,22 +73,35 @@ public enum DictationPillMetrics {
 }
 
 public struct DictationPillView: View {
-    private let controller: DictationController
+    let controller: DictationController
     private let state: DictationPillState
-    @Environment(\.floatingBackdrop) private var backdrop
+    /// Say a change, which shows in the same pill.
+    let change: SpokenChangeController?
+    @Environment(\.floatingBackdrop) var backdrop
     /// The model chip was clicked: the list of models shows where the words are, until one is chosen.
-    @State private var choosingModel = false
+    @State var choosingModel = false
+    /// The tidy tag was clicked: the ways to tidy show where the words are, until one is chosen.
+    @State var choosingTidy = false
+    /// The count of changes was clicked: the words the change replaced show struck through.
+    @State var showsOldWords = false
+    @Environment(\.accessibilityDifferentiateWithoutColor) var differentiateWithoutColor
 
-    public init(controller: DictationController, state: DictationPillState) {
+    public init(controller: DictationController, state: DictationPillState, change: SpokenChangeController? = nil) {
         self.controller = controller
         self.state = state
+        self.change = change
     }
 
     /// `choosingModel` starts with the list of models open, for drawing the pill that way.
-    init(controller: DictationController, state: DictationPillState, choosingModel: Bool) {
+    init(
+        controller: DictationController, state: DictationPillState, change: SpokenChangeController? = nil,
+        choosingModel: Bool = false, showsOldWords: Bool = false
+    ) {
         self.controller = controller
         self.state = state
+        self.change = change
         _choosingModel = State(initialValue: choosingModel)
+        _showsOldWords = State(initialValue: showsOldWords)
     }
 
     private var atTop: Bool { state.position == .menuBar }
@@ -112,22 +125,50 @@ public struct DictationPillView: View {
     @ViewBuilder
     private var pill: some View {
         Group {
-            switch controller.pillStyle {
-            case .card: card
-            case .floating: floating
+            if let change, showsChange {
+                changePill(change)
+            } else if let offer = controller.learnOffer, controller.phase == .idle {
+                learnOfferRow(offer)
+            } else if let line = controller.tidyLine, controller.phase == .idle {
+                tidyLineRow(line)
+            } else if let review = controller.tidyReview, controller.phase == .reviewing {
+                tidyReviewCard(review)
+            } else {
+                switch controller.pillStyle {
+                case .card: card
+                case .floating: floating
+                }
             }
         }
         .frame(width: DictationPillMetrics.width)
+        .animation(.easeOut(duration: 0.16), value: change?.phase)
         .animation(.easeOut(duration: 0.16), value: controller.phase)
         .animation(.easeOut(duration: 0.16), value: controller.notice)
         .animation(.easeOut(duration: 0.16), value: choosingModel)
+        .animation(.easeOut(duration: 0.16), value: choosingTidy)
+        .animation(.easeOut(duration: 0.16), value: controller.tidyLine)
+        .animation(.easeOut(duration: 0.16), value: controller.learnOffer)
         .onChange(of: controller.offersModelSwitch) { _, offers in
             if !offers { choosingModel = false }
+        }
+        .onChange(of: controller.offersTidyChoice) { _, offers in
+            if !offers { choosingTidy = false }
+        }
+        .onChange(of: choosingModel) { _, choosing in
+            if choosing { choosingTidy = false }
+        }
+        .onChange(of: choosingTidy) { _, choosing in
+            if choosing { choosingModel = false }
         }
     }
 
     private var showsModelChip: Bool { controller.offersModelSwitch && !showsWaiting }
-    private var showsModelList: Bool { choosingModel && controller.offersModelSwitch }
+    /// A spoken change is being written, waits for review, or failed. The dictation for it is over.
+    private var showsChange: Bool { change?.isShowing == true && !controller.isActive }
+    /// The dictation listens for what to change.
+    var listensForChange: Bool { controller.purpose == .change && controller.isActive }
+    var showsModelList: Bool { choosingModel && controller.offersModelSwitch }
+    private var showsTidyList: Bool { choosingTidy && controller.offersTidyChoice }
 
     // MARK: Card: the wave, the seconds and Done on top, the words below in a glass card
 
@@ -151,12 +192,24 @@ public struct DictationPillView: View {
                 if showsModelChip {
                     modelChip.transition(.opacity)
                 }
+                if listensForChange, let change, let target = change.target {
+                    targetChip(target).transition(.opacity)
+                }
                 Spacer(minLength: 0)
                 buttons
             }
             Group {
                 if showsModelList {
                     modelList
+                } else if showsTidyList {
+                    tidyList
+                } else if showsTidyTag {
+                    VStack(alignment: .leading, spacing: 0) {
+                        tidyTag
+                            .padding(.leading, 14)
+                            .padding(.top, 9)
+                        wordsArea(alignment: .leading, padding: EdgeInsets(top: 4, leading: 14, bottom: 10, trailing: 14))
+                    }
                 } else {
                     wordsArea(alignment: .leading, padding: EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
                 }
@@ -176,11 +229,16 @@ public struct DictationPillView: View {
 
     private var floating: some View {
         VStack(spacing: 6) {
-            if showsModelList {
-                modelList
-                    .frame(width: DictationPillMetrics.width)
-                    .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), reading: true)
+            if showsModelList || showsTidyList {
+                Group {
+                    if showsModelList { modelList } else { tidyList }
+                }
+                .frame(width: DictationPillMetrics.width)
+                .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), reading: true)
             } else {
+                if showsTidyTag {
+                    tidyTag
+                }
                 floatingWords
             }
             HStack(spacing: DictationPillMetrics.gap) {
@@ -197,6 +255,9 @@ public struct DictationPillView: View {
                 .liquidGlass(in: Capsule())
                 if showsModelChip {
                     modelChip
+                }
+                if listensForChange, let change, let target = change.target {
+                    targetChip(target)
                 }
                 buttons
             }
@@ -216,77 +277,6 @@ public struct DictationPillView: View {
             }
     }
 
-    // MARK: The model switch
-
-    /// The model listening, after the seconds. A click shows the models that are ready in place of the words.
-    private var modelChip: some View {
-        Button {
-            choosingModel.toggle()
-        } label: {
-            HStack(spacing: 4) {
-                // With ten minutes on the clock and Cancel, ✨ and Done beside it, the longest names are up to seven
-                // points too wide for the card's row, so they shrink a little then.
-                Text(controller.listeningModel.shortName)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .rotationEffect(.degrees(choosingModel ? 180 : 0))
-            }
-            .padding(.horizontal, 10)
-            .frame(height: DictationPillMetrics.control)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(LiquidPressStyle())
-        .liquidGlass(in: Capsule(), interactive: true)
-        .help("The model listening. Click to listen with another one you have downloaded.")
-        .accessibilityLabel("Model, \(controller.listeningModel.displayName)")
-        .accessibilityHint("Shows the other models you can listen with")
-    }
-
-    /// The models that are ready, the one listening ticked. Choosing one switches at once: the words heard so far
-    /// stay, and the new model hears what follows.
-    private var modelList: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(controller.readyModels) { model in
-                    Button {
-                        choosingModel = false
-                        controller.switchModel(to: model)
-                    } label: {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(model.displayName)
-                                    .font(.system(size: 13, weight: .medium))
-                                Text(model.pace)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            if model == controller.listeningModel {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 12, weight: .semibold))
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(LiquidPressStyle())
-                    .accessibilityLabel("\(model.displayName), \(model.pace)")
-                    .accessibilityAddTraits(model == controller.listeningModel ? .isSelected : [])
-                }
-            }
-            .padding(6)
-        }
-        .scrollIndicators(.never)
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: DictationPillMetrics.wordsMaxHeight + 20)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
     // MARK: Pieces
 
     private var showsNotice: Bool { controller.notice != nil && controller.phase == .idle }
@@ -298,10 +288,17 @@ public struct DictationPillView: View {
     /// Cancel, ✨ and Done during a long dictation, or ×, Copy and Paste while the words wait for a field.
     @ViewBuilder
     private var buttons: some View {
-        if showsDone {
+        if listensForChange, controller.phase == .starting || controller.phase == .listening {
+            // A change started with a tap also gets Done.
             Group {
                 cancelButton
-                if controller.field == nil { improveButton }
+                if controller.mode == .long { doneButton }
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.8)))
+        } else if showsDone {
+            Group {
+                cancelButton
+                if controller.offersImprove { improveButton }
                 doneButton
             }
             .transition(.opacity.combined(with: .scale(scale: 0.8)))
@@ -365,7 +362,7 @@ public struct DictationPillView: View {
         return "\(total / 60):" + String(format: "%02d", total % 60)
     }
 
-    private var cancelButton: some View {
+    var cancelButton: some View {
         Button {
             controller.cancel()
         } label: {
@@ -427,7 +424,7 @@ public struct DictationPillView: View {
         .accessibilityLabel("Paste")
     }
 
-    private var doneButton: some View {
+    var doneButton: some View {
         Button {
             controller.finishNow()
         } label: {
@@ -467,6 +464,17 @@ public struct DictationPillView: View {
             } else if controller.isLoadingModel, controller.transcript.isEmpty {
                 Text("Getting \(controller.modelName) ready…")
                     .foregroundStyle(.secondary)
+            } else if listensForChange, controller.transcript.isEmpty, controller.phase != .finishing {
+                Text(change?.insertsAtCursor == true ? "Say what to write" : "Say what to change")
+                    .foregroundStyle(.secondary)
+            } else if listensForChange {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Liquid.accent)
+                        .accessibilityHidden(true)
+                    LiveWords(transcript: controller.transcript, alignment: alignment)
+                }
             } else if controller.transcript.isEmpty {
                 Text(controller.phase == .finishing ? "Finishing…" : "Listening…")
                     .foregroundStyle(.secondary)
@@ -599,7 +607,7 @@ private struct AnyButtonStyle: ButtonStyle {
     }
 }
 
-private extension View {
+extension View {
     /// A round glass control. The glass alone is lit from above, so its sides look darker than its top and bottom
     /// and the circle reads a little wide; an even ring around it keeps it round.
     func pillCircle(tint: Color? = nil, interactive: Bool = true) -> some View {

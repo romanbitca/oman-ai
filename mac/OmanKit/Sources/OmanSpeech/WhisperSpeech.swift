@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreML
 import Foundation
 import OmanCore
 @preconcurrency import WhisperKit
@@ -73,9 +74,13 @@ actor WhisperEngine {
         whisper = nil
     }
 
-    func startSession(language: DictationLanguage, words: [String]) async throws -> any DictationSession {
+    /// `among` limits Automatic to these language codes; empty leaves Whisper free to choose.
+    func startSession(language: DictationLanguage, words: [String], among: [String] = []) async throws
+        -> any DictationSession {
         guard isDownloaded else { throw DictationError.modelNotReady(model) }
-        return try WhisperDictationSession.start(engine: self, language: language, needsLoading: whisper == nil) {
+        return try WhisperDictationSession.start(
+            engine: self, language: language, among: Self.known(among), needsLoading: whisper == nil
+        ) {
             let whisper = try await self.loaded()
             await self.setPrompt(words.isEmpty ? nil : whisper.tokenizer?.encode(text: " " + words.joined(separator: ", ")))
         }
@@ -89,6 +94,49 @@ actor WhisperEngine {
     func prepare() async {
         guard isDownloaded else { return }
         _ = try? await loaded()
+    }
+
+    /// The codes Whisper knows, of those given. A limit to a single language is still a limit.
+    static func known(_ codes: [String]) -> [String] {
+        let all = Set(Constants.languages.values)
+        return codes.filter { all.contains($0) }
+    }
+
+    /// Hears a kept take again, in one go: the language worked out first among `among`, when Automatic is limited.
+    func transcribe(_ take: SpokenTake, language: DictationLanguage, words: [String], among: [String]) async throws -> String {
+        guard isDownloaded else { throw DictationError.modelNotReady(model) }
+        let whisper = try await loaded()
+        setPrompt(words.isEmpty ? nil : whisper.tokenizer?.encode(text: " " + words.joined(separator: ", ")))
+        var language = language
+        let among = Self.known(among)
+        if language.isAutomatic, !among.isEmpty, let code = try? await detectLanguage(take.samples, among: among) {
+            language = DictationLanguage(id: code)
+        }
+        return try await transcribe(take.samples, language: language).map(\.text).joined(separator: " ")
+    }
+
+    /// The language of the first 30 seconds of sound, chosen among these codes only: Whisper's own detection
+    /// with every other language's score left out.
+    func detectLanguage(_ samples: [Float], among codes: [String]) async throws -> String? {
+        let whisper = try await loaded()
+        guard whisper.textDecoder.isModelMultilingual, let tokenizer = whisper.tokenizer else { return nil }
+        var allowed: [Int: String] = [:]
+        for code in codes {
+            if let token = tokenizer.convertTokenToId("<|\(code)|>") { allowed[token] = code }
+        }
+        guard !allowed.isEmpty else { return nil }
+        if allowed.count == 1 { return allowed.values.first }
+        let windowSamples = whisper.featureExtractor.windowSamples ?? Constants.defaultWindowSamples
+        guard let audio = whisper.audioProcessor.padOrTrim(fromArray: samples, startAt: 0, toLength: windowSamples),
+              let mel = try await whisper.featureExtractor.logMelSpectrogram(fromAudio: audio),
+              let encoded = try await whisper.audioEncoder.encodeFeatures(mel)
+        else { return nil }
+        let inputs = try whisper.textDecoder.prepareDecoderInputs(withPrompt: [tokenizer.specialTokens.startOfTranscriptToken])
+        let sampler = LanguageSampler(allowed: Array(allowed.keys))
+        _ = try await whisper.textDecoder.detectLanguage(
+            from: encoded, using: inputs, sampler: sampler, options: DecodingOptions(), temperature: 0
+        )
+        return sampler.chosen.flatMap { allowed[$0] }
     }
 
     /// The text of each stretch of speech Whisper finds, with where it starts and ends in seconds.
@@ -139,6 +187,32 @@ actor WhisperEngine {
     }
 }
 
+/// Picks the language token with the highest score among those allowed, for `detectLanguage(_:among:)`.
+private final class LanguageSampler: TokenSampling, @unchecked Sendable {
+    private let allowed: [Int]
+    private(set) var chosen: Int?
+
+    init(allowed: [Int]) {
+        self.allowed = allowed
+    }
+
+    func update(tokens: [Int], logits: MLMultiArray, logProbs: [Float]) async -> SamplingResult {
+        let last = logits.shape.last?.intValue ?? logits.count
+        var best: (token: Int, score: Float)?
+        for token in allowed where token < last {
+            let index = logits.shape.count == 3 ? [0, 0, token] : logits.shape.count == 2 ? [0, token] : [token]
+            let score = logits[index.map { NSNumber(value: $0) }].floatValue
+            if best == nil || score > best?.score ?? -.infinity { best = (token, score) }
+        }
+        chosen = best?.token
+        return SamplingResult(tokens: tokens + [best?.token ?? tokens.last ?? 0], logProbs: logProbs + [0], completed: true)
+    }
+
+    func finalize(tokens: [Int], logProbs: [Float]) -> SamplingResult {
+        SamplingResult(tokens: tokens, logProbs: logProbs, completed: true)
+    }
+}
+
 struct WhisperSegment: Equatable, Sendable {
     let text: String
     let start: Double
@@ -161,8 +235,15 @@ final class WhisperDictationSession: DictationSession, @unchecked Sendable {
 
     let updates: AsyncStream<DictationUpdate>
     private let updatesContinuation: AsyncStream<DictationUpdate>.Continuation
+    /// Sound heard before the language is settled, when Automatic is limited: after this much, it stays.
+    static let settlesLanguageAfter = 3 * Int(SpeechAudio.sampleRate)
+
     private let engine: WhisperEngine
-    private let language: DictationLanguage
+    /// The language told to Whisper: Automatic, until a limited Automatic settles on one.
+    private var language: DictationLanguage
+    /// The codes Automatic chooses among, or empty for every language.
+    private let among: [String]
+    private var settledLanguage = false
     private var capture: MicrophoneCapture?
     private let lock = NSLock()
     private var samples: [Float] = []
@@ -172,9 +253,10 @@ final class WhisperDictationSession: DictationSession, @unchecked Sendable {
     private var loadError: (any Error)?
     private var readTask: Task<Void, Never>?
 
-    private init(engine: WhisperEngine, language: DictationLanguage) {
+    private init(engine: WhisperEngine, language: DictationLanguage, among: [String] = []) {
         self.engine = engine
         self.language = language
+        self.among = language.isAutomatic ? among : []
         (updates, updatesContinuation) = AsyncStream.makeStream(of: DictationUpdate.self)
     }
 
@@ -182,10 +264,11 @@ final class WhisperDictationSession: DictationSession, @unchecked Sendable {
     static func start(
         engine: WhisperEngine,
         language: DictationLanguage,
+        among: [String] = [],
         needsLoading: Bool = false,
         load: @escaping @Sendable () async throws -> Void = {}
     ) throws -> WhisperDictationSession {
-        let session = WhisperDictationSession(engine: engine, language: language)
+        let session = WhisperDictationSession(engine: engine, language: language, among: among)
         let capture = MicrophoneCapture(
             targetFormat: SpeechAudio.format16k,
             onAudio: { [weak session] buffer in session?.append(SpeechAudio.samples(of: buffer)) },
@@ -243,6 +326,7 @@ final class WhisperDictationSession: DictationSession, @unchecked Sendable {
         // Silence after nothing said is skipped, so Whisper doesn't invent words for it.
         let hasWords = lock.withLock { !settled.isEmpty }
         guard hasWords || SpeechAudio.energy(of: fresh) > Self.silence else { return }
+        let language = await languageToUse(total: total)
         guard let segments = try? await engine.transcribe(window, language: language) else { return }
 
         var tentative = segments.map(\.text).joined(separator: " ")
@@ -255,6 +339,29 @@ final class WhisperDictationSession: DictationSession, @unchecked Sendable {
             return LiveTranscript(confirmed: settled, tentative: tentative)
         }
         updatesContinuation.yield(.transcript(live))
+    }
+
+    /// With Automatic limited to the person's languages, Whisper's detection is asked among them until a few
+    /// seconds have been heard, and the language then stays for the take. Otherwise Whisper chooses as before.
+    private func languageToUse(total: Int) async -> DictationLanguage {
+        let (current, settledAlready) = lock.withLock { (language, settledLanguage) }
+        guard !among.isEmpty, !settledAlready else { return current }
+        let all = lock.withLock { samples }
+        guard let code = try? await engine.detectLanguage(all, among: among) else { return current }
+        let heard = DictationLanguage(id: code)
+        let changed = lock.withLock {
+            defer {
+                language = heard
+                settledLanguage = total >= Self.settlesLanguageAfter
+            }
+            return language != heard
+        }
+        if changed { updatesContinuation.yield(.heardLanguage(heard)) }
+        return heard
+    }
+
+    func sound() -> SpokenTake? {
+        SpokenTake(samples: lock.withLock { samples })
     }
 
     func finish() async throws -> String {
@@ -270,6 +377,7 @@ final class WhisperDictationSession: DictationSession, @unchecked Sendable {
         }
         var rest = ""
         if !window.isEmpty, !(quietSoFar && SpeechAudio.energy(of: window[...]) <= Self.silence) {
+            let language = await languageToUse(total: lock.withLock { samples.count })
             rest = try await engine.transcribe(window, language: language).map(\.text).joined(separator: " ")
         }
         updatesContinuation.finish()

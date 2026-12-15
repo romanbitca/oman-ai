@@ -13,8 +13,12 @@ final class MicrophoneCapture: @unchecked Sendable {
     private let onLevel: @Sendable (Float) -> Void
     // Only touched on the audio thread once the tap is installed.
     private var converter: AVAudioConverter?
+    /// To 16 kHz, for the copy kept in memory, when the model takes another format.
+    private var keepConverter: AVAudioConverter?
     private let lock = NSLock()
     private var isRunning = false
+    /// What the microphone heard, at 16 kHz, so another model can hear the take again. Memory only.
+    private var kept: [Float] = []
 
     init(
         targetFormat: AVAudioFormat,
@@ -47,6 +51,9 @@ final class MicrophoneCapture: @unchecked Sendable {
             throw DictationError.failed("The microphone's sound couldn't be read.")
         }
         self.converter = converter
+        if targetFormat != SpeechAudio.format16k {
+            keepConverter = AVAudioConverter(from: inputFormat, to: SpeechAudio.format16k)
+        }
         input.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { [weak self] buffer, _ in
             self?.handle(buffer)
         }
@@ -74,6 +81,18 @@ final class MicrophoneCapture: @unchecked Sendable {
         onLevel(Self.level(of: buffer))
         guard let converter, let converted = Self.convert(buffer, with: converter, to: targetFormat) else { return }
         onAudio(converted)
+        let sound: [Float]
+        if let keepConverter {
+            sound = Self.convert(buffer, with: keepConverter, to: SpeechAudio.format16k).map(SpeechAudio.samples(of:)) ?? []
+        } else {
+            sound = SpeechAudio.samples(of: converted)
+        }
+        lock.withLock { kept.append(contentsOf: sound) }
+    }
+
+    /// The sound heard so far, at 16 kHz.
+    func keptSound() -> SpokenTake {
+        SpokenTake(samples: lock.withLock { kept })
     }
 
     static func convert(

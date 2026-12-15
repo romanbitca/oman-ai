@@ -16,6 +16,97 @@ Not yet tried:
 
 ---
 
+## 2026-12-15 — OmanAI in the Shortcuts app: what has been tried, and what hasn't
+
+Tried:
+- 7 tests with fakes for the runner: Proofread with a style, the spellings, the key and the icon; Apple's model without a key; Rewrite with an instruction; Run Action and Explain; unknown styles and actions and empty text; a failure going back with the icon's mark; Dictate handing the words back, with its own model and language, and Cancel; the last transcript from the store.
+- The app builds, and the metadata Xcode extracts lists the six actions, the Style and Action choices and both model lists.
+
+Not yet tried:
+- Running any of the actions from the Shortcuts app. Whether macOS starts OmanAI in the background for an action when it isn't running, and how long the action waits for it (up to two seconds here), is untested.
+- Whether a running shortcut keeps the pill's ✓ and × clickable, and Esc working, while Shortcuts is in front.
+- The style and action lists in Shortcuts' editor.
+
+Known limits:
+- The iPhone half of the plan is not built; see DECISIONS.md.
+
+---
+
+## 2026-12-15 — Words that learn: what has been tried, and what hasn't
+
+Tried:
+- 17 tests with fakes for the field and the dictionary: what counts as a fix and what doesn't, finding the words in the field, learning and Undo, a pasted list, older settings, the offer when the field loses the cursor, at the minute and after the next take, Cancel, Without asking with Undo, two fixes in one offer, Off and an unreadable field, a known word, and the spellings going with a tidy. One more test for what Claude and Apple's model are told.
+- Live on Haiku at Fast: Proofread, Tidy and Rewrite each keeping Toni, Priyah, kubectl or OmanAI, asked six times: 18 answers, none failed. The first wording, "keep them exactly as written here", let one tidy leave "omanAI" as dictated; the wording now says to write them as given wherever they are, in whatever case.
+- macOS's spelling dictionary, run once: venue, their, fine, review and tony are known words; kubectl, toni, omanai and priya are not.
+
+Not yet tried:
+- Watching a real field: reading it through Accessibility, whether the cursor check notices leaving it in every app, and how often apps refuse the read. Nothing was run on screen.
+- Apps that change the text around a paste themselves, such as Notes turning a line into a list or Mail adding a signature, may stop a fix from being found.
+- What VoiceOver says for the offer.
+
+Known limits:
+- Fixes in Slack and other Electron apps aren't seen.
+- A fix made after the field has lost the cursor, or after the minute, is not offered.
+
+---
+
+## 2026-12-15 — The language beside the model: what has been tried, and what hasn't
+
+Tried:
+- 21 tests with fakes: the chip's words, Automatic naming the language heard, the list's order, no chip with one language and one model, switching the language mid-take with the words kept, Apple's greyed language, the limit on Automatic, a key's own model and language, tap and hold on a key and on its keys alone, a switch in a key's take not kept, keys in Settings, saving, Write it in, Write it in with no model, hearing again in place and after Return, the minute, nothing kept with one model, and a model that fails.
+- Hearing a kept take again on the real models downloaded on this Mac, from a sentence spoken by `say`: Apple, Parakeet Unified, Nemotron Unified and Parakeet Ultra each wrote it back word for word, in under a second once the model was ready (about 25 seconds the first time a model is prepared from a new folder).
+- Write it in on Haiku at Fast: three cases, Romanian into English, English kept, and Romanian into English in a lower-case style, asked 6 times: 18 answers, none failed. With the other tidy cases, 72 answers over three runs, one failed a check.
+
+Not yet tried:
+- Whisper's limited Automatic: no Whisper model is downloaded here, so the detection among the person's languages has only a test that runs once one is (`OMAN_LIVE_SPEECH=1 OMAN_LIVE_ONLY=hearAgain`).
+- Write it in on Apple's model.
+- Anything on screen: the chip with the language, the capsules, Other…, the greyed language, Hear again and its menu, the menu bar item, and the new Settings rows. Whether a SwiftUI menu opens properly from the pill, a panel that never takes the keyboard, is the first thing to check.
+- Taking the words back in real apps, as for As said: Electron apps and some browsers may only copy.
+- What VoiceOver says.
+
+Known limits:
+- A take finished in the first moment, before OmanAI has asked which models are ready, keeps no sound to hear again.
+- A Whisper take limited to the person's languages keeps the first language it settles on; switching language in the middle needs the chip.
+- Holding the pointer on the line keeps it; a menu opened from it may let the line go once the pointer leaves the pill.
+
+---
+
+## 2026-12-15 — Tidy what I say: what has been tried, and what hasn't
+
+Tried:
+- 23 tests with fakes: the defaults and older settings, which model tidies, the panel's style per app, a choice in the pill kept for the app, terminals, three words or fewer, Tidy off, nothing to tidy with, Claude when Apple can't, the panel's fields and ✨, each guard, Esc while tidying, As said put back, copied when the field moved and after Return, and the tidy waiting for Put in. Also the prompt for Claude and for Apple's model, and the new column with an upgrade from an older database. All 729 tests pass and the app builds.
+- Six live cases on Haiku at Fast, each asked three times: a correction in a lower-case style, "new paragraph" in an email, a spoken list, wording kept, a question not answered, and an instruction inside the words kept as text. 18 answers, none failed; half within 1.7 seconds. The whole suite then failed 2 answers in 96, both actions this change doesn't touch.
+
+Not yet tried:
+- Apple's on-device model on a tidy: its answers, its speed (1 to 2.5 seconds, more after a pause) and the languages it refuses. The tests ask only Claude.
+- Anything on screen: the tag, its list, "Tidying in…", the line with As said, and the review card.
+- As said in real apps. Selecting the pasted words through Accessibility needs a field that reports its text and cursor; Electron apps and some browsers may not, and then the words are copied instead.
+- What VoiceOver says.
+
+Known limits:
+- A tidy adds about two seconds before the words go in.
+- Long dictations are sent whole. A very long one may miss the four-second limit and go in as said.
+
+---
+
+## 2026-12-15 — Say a change: what has been tried, and what hasn't
+
+Tried:
+- 33 tests with fakes for the app being written in, the microphone and the model: matching action names and instructions, the request sent for a selection, for the cursor and for a further change, the chord and the shortcut held, tapped and let go, Replace, Keep mine, Esc, Try again, Open in panel, the switch to go straight in, terminals, an app that moved to the front, a missing key, a failed request, the icon's states, Show Last Change, and Hold to dictate turning into a change. Every test passes and the app builds.
+- Four live cases on Haiku at Fast, each asked twice: "change 5 to 6", a name spelled out, "shorter", and a further change on a result. 8 answers, none failed a check.
+
+Not yet tried, because it needs the app on the maintainer's screen:
+- The pill's chip, result and buttons, which can't be drawn off the screen (see the 2026-11-16 entry).
+- The keys held on their own: OmanAI copies the selection with ⌘C while they are down, and that ⌘C is ignored by the key watcher only once the change has started. Held keys that include ⌘ may still need a try in real apps.
+- Replace in real apps, ⌘Z afterwards, and inserting at the cursor in a browser field.
+- What VoiceOver says.
+
+Known limits:
+- The chip naming the selection shows once the selection has been read, a moment after the pill opens; the pill listens from the start.
+- Saying an action's name with other words after it is an instruction, not that action.
+
+---
+
 ## 2026-11-16 — Instructions first, and the pill's model switch: what has been tried
 
 Tried:

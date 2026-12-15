@@ -247,7 +247,7 @@
 
     <section id="dictation">
       <h2>Dictation</h2>
-      <p>Dictation turns what you say into text wherever your cursor is: in a chat, an email, a document or OmanAI's own panel. Every model runs on your Mac, so the sound never leaves it, and the sound is never kept.</p>
+      <p>Dictation turns what you say into text wherever your cursor is: in a chat, an email, a document or OmanAI's own panel. Every model runs on your Mac, so the sound never leaves it, and the sound is never kept. When Claude tidies what you say, the words, never the sound, are sent to Anthropic, as text from the panel is.</p>
       <h3>Starting and finishing</h3>
       <dl class="controls">
         <div><dt>Hold to dictate</dt><dd>Hold its shortcut, or keys on their own such as Right ⌥, or Right ⌥ with Right ⌘, while you speak. Let go and the words go in at your cursor.</dd></div>
@@ -265,8 +265,17 @@
         <div><dt>✨</dt><dd>Finishes and opens your words in the panel, as if you had selected them: Proofread, Rewrite in a style, Explain, or Compose with them as a reference. <strong>Insert</strong> then puts the result at your cursor.</dd></div>
         <div><dt>✓</dt><dd>Done: puts the words in at your cursor.</dd></div>
         <div><dt>The seconds</dt><dd>How long it has listened. A spinner in place of the wave means the model is still loading. It listens all the while, and your words follow.</dd></div>
-        <div><dt>The model</dt><dd>After the seconds, when you have more than one model downloaded: the name of the model listening. Click it and the models you can use show in place of your words. Choose one and it listens from there on: the words so far stay, and the new model hears what follows. It stays chosen for your next dictations too. Turn the chip off in Settings, under Dictation, Model.</dd></div>
+        <div><dt>The model and the language</dt><dd>After the seconds, when there is a choice: the model listening and its language, such as <strong>Whisper Turbo · RO</strong>. With Automatic it says <strong>Auto</strong> until it hears which of your languages you speak. Click it, and in place of your words you get your languages, as capsules, with Other… for the rest the model knows, and below them the models you can use, each naming which of your languages it knows. Choose either and it listens that way from there on: the words so far stay. Your choice stays for your next dictations too. A language Apple's model hasn't downloaded is greyed; download it in Settings first. Turn the chip off in Settings, under Dictation, Model.</dd></div>
+        <div><dt>Hear again <small>after the words go in</small></dt><dd>When another model is ready, the pill stays a few seconds with <strong>Hear again</strong>. Choose a model and it hears what you said again, and its words take the place of the ones that went in, if the cursor is still right after them; otherwise they are copied. The same is in the menu bar icon's menu, under <strong>Hear Last Dictation Again With</strong>. The sound is kept in memory for one minute only, never on disk, and is gone at your next dictation or when OmanAI quits.</dd></div>
       </dl>
+      <h3>Tidy what I say</h3>
+      <p>Before your words go into another app, OmanAI tidies them: it takes out false starts, keeps only what you meant when you correct yourself (&ldquo;Thursday, no, Friday&rdquo;), follows &ldquo;new line&rdquo; and &ldquo;new paragraph&rdquo;, makes a list said as first, second, third into a numbered list, and punctuates. It keeps your wording: it never rewords, shortens or adds anything, and names, numbers and links stay as they are. Three words or fewer go in as said.</p>
+      <dl class="controls">
+        <div><dt>The tag over your words</dt><dd>How they will be tidied in this app: <strong>As said</strong>, exactly what you said; <strong>As written</strong>, tidied with ordinary capitals and punctuation; or one of your styles, whose habits with capitals, apostrophes and full stops it follows. Each app starts on the style the panel uses there, and terminals on As said. Click the tag to choose another; the app keeps your choice.</dd></div>
+        <div><dt>As said <small>after the words go in</small></dt><dd>For four seconds the pill says how they were tidied. Click the curved arrow to put exactly what you said in place of the tidy, if the cursor is still right after it; otherwise your words as said are copied.</dd></div>
+        <div><dt>Put in as said</dt><dd>When the tidy takes more than four seconds, fails, or changes most of your words, the words go in as said, and the pill says why.</dd></div>
+      </dl>
+      <p>Tidy is on from the start. It uses Apple's on-device model where Apple Intelligence is on, and otherwise Claude Haiku when a key is saved; with neither, it is off and Settings says why. Turn it off, choose the model, or have the tidy wait in the pill for <strong>Put in</strong>, in Settings, under Dictation, Words. A dictation key set to Write it in another language is tidied even with Tidy off. Your transcripts keep both what went in and what you said.</p>
       <p>Choose the look and where it shows in Settings, under Dictation, Look. The Floating look darkens only what is bright behind the words, as much as white words need, and leaves dark windows alone.</p>
       <div class="pair">
         <figure>
@@ -298,7 +307,14 @@
           </tbody>
         </table>
       </div>
-      <p>Each model has its own language list. Where a model can work the language out, Automatic is first. The list of models names which of your own languages, the ones in macOS's Language &amp; Region settings, each model knows.</p>
+      <p>Each model has its own language list. Where a model can work the language out, Automatic is first. The list of models names which of your own languages, the ones in macOS's Language &amp; Region settings, each model knows. With a Whisper model, Automatic listens only for your languages, and settles on one in the first seconds; choose <strong>Every language</strong> under Automatic listens for, in Settings, to let it choose among all of them. Parakeet works the language out itself and can't be told, and Apple's model listens for one at a time.</p>
+      <h3 id="dictation-keys">A key for each language</h3>
+      <p>In Settings, under Shortcuts, <strong>Add a Dictation Key…</strong> adds up to four more keys, each with its own language and model: for example Right ⌘ for English with Parakeet Unified, and Left ⌥ for Romanian with Whisper Turbo. Hold the key while you speak, or tap it to start and again to finish. The pill starts on that key's language and model, whatever Hold to dictate uses; a switch in the chip during that dictation lasts for it only.</p>
+      <p>A key can also <strong>Write it in</strong> another language: you speak Romanian, and English goes in. The tidy does it, with the model under Dictation, Words, and the tag over your words says so, such as <strong>As written, in English</strong>. This is the one place OmanAI changes the language of your words, and only on a key you set that way. With Claude, the words go to Anthropic to be written, never the sound.</p>
+      <h3 id="learning-words">Words that learn</h3>
+      <p>When a dictation writes a name wrong and you fix it in the field, OmanAI can learn it. For one minute after your words go in, it reads that field again, only to compare the words it put in with what is there now. When you change one to a close spelling, such as Tony to Toni or cube control to kubectl, the pill offers <strong>Learn “Toni”? Heard as “Tony”</strong> as you leave the field, start another dictation, or when the minute ends. Click the check mark and Toni joins Your words: from then on, Tony from any model is written Toni. Several fixes make one offer. The offer fades after eight seconds and learns nothing.</p>
+      <p>A rewording is not a fix, and nor are ordinary English words in lower case, a capital at the start of a sentence or a number. OmanAI reads nothing in password fields, terminals, remote desktops and virtual machines, or in apps that don&rsquo;t expose their text, such as Slack and other Electron apps. Nothing it reads is kept or sent. Choose <strong>Without asking</strong> in Settings, under Dictation, Words, to learn at once with Undo in the pill, or <strong>Off</strong>.</p>
+      <p>Your words also go with Proofread, Rewrite, Tidy and your own actions, so they never “correct” them. Only the words that are in the text are named to the model. <strong>Paste a List…</strong> adds many at once: one to a line or between commas, and a line such as <em>cube control → kubectl</em> for what a model hears.</p>
       <h3>Copy last transcript</h3>
       <p>Compose has <strong>Copy last transcript</strong> at the bottom left. It copies the words of your last dictation, or after a restart the newest transcript kept.</p>
     </section>
@@ -401,9 +417,9 @@
       </figure>
       <p>The page has four parts, chosen at its top. Transcripts are in <a href="#window">OmanAI's window</a>.</p>
       <dl class="controls">
-        <div><dt>Model</dt><dd>The language the chosen model listens for, and when to free the memory a downloaded model takes: right away, after a while or never. A model kept in memory starts at once. Below, every model, in three groups: Live, Accurate and Small. Click one to choose it; the ⋯ menu deletes a download. <strong>Switch models from the pill</strong> shows the model in the pill during a dictation, to change it there.</dd></div>
+        <div><dt>Model</dt><dd>The language the chosen model listens for, and when to free the memory a downloaded model takes: right away, after a while or never. A model kept in memory starts at once. Below, every model, in three groups: Live, Accurate and Small. Click one to choose it; the ⋯ menu deletes a download. <strong>Automatic listens for</strong>, for the Whisper models, is your languages or every language. <strong>Switch models and languages from the pill</strong> shows the model and the language in the pill during a dictation, to change them there, and offers Hear again after it.</dd></div>
         <div><dt>Look</dt><dd>Card or Floating, each with a picture, and where the words show: under the menu bar icon or at the bottom of the screen.</dd></div>
-        <div><dt>Words</dt><dd>Your own words, such as names, written your way when a model hears something close. Remove filler words such as um and uh. Add a space after. Then press Return or ⌘Return, to send a message in apps where that sends.</dd></div>
+        <div><dt>Words</dt><dd>Your own words, such as names, written your way when a model hears something close; a book marks a word learned from a fix, and pointing at a word shows what models heard for it. <strong>Learn from my fixes</strong>: Ask first, Without asking or Off. <strong>Proofread, Rewrite and Tidy keep these spellings</strong>. <strong>Paste a List…</strong>, for many words at once. See <a href="#learning-words">Words that learn</a>. Remove filler words such as um and uh. Add a space after. Then press Return or ⌘Return, to send a message in apps where that sends. Tidy what I say, the model that tidies, and whether the tidy waits for Put in.</dd></div>
         <div><dt>Sound</dt><dd>The microphone: the one in System Settings, or one you choose, used whenever it is connected. A sound when listening starts and stops. Mute the Mac while you dictate, so music and videos go quiet and come back when you finish.</dd></div>
       </dl>
 
@@ -470,6 +486,17 @@
         <div><dt>A warning under a row</dt><dd>Another app already uses that combination, so macOS did not give it to OmanAI. Choose a different one.</dd></div>
       </dl>
       <p><kbd>⌘C</kbd> and <kbd>⌘V</kbd> can't be shortcuts, because OmanAI uses them to copy and paste. If you give an action a combination another action had, it moves.</p>
+      <h3 id="shortcuts-app">In the Shortcuts app</h3>
+      <p>OmanAI's actions are in Apple's Shortcuts app, under OmanAI, so you can chain them with anything Shortcuts reaches and run them from a key, Siri, Spotlight or a launcher. Each takes text and gives text back. No panel opens: the menu bar icon rocks while one works, then shows a check mark or an exclamation mark for a few seconds, and an error goes back to Shortcuts, which shows it.</p>
+      <dl class="controls">
+        <div><dt>Proofread Text</dt><dd>As the panel's Proofread, with a style if you choose one.</dd></div>
+        <div><dt>Rewrite Text</dt><dd>As Rewrite, in a style or as written, with an instruction if you give one.</dd></div>
+        <div><dt>Run Action</dt><dd>One of the actions you made in Settings, under Actions.</dd></div>
+        <div><dt>Explain Text</dt><dd>How the text will be understood, as Explain.</dd></div>
+        <div><dt>Dictate</dt><dd>The pill as for a long dictation, with × and ✓. On ✓ your words go back to the shortcut instead of in at the cursor, and the transcript is kept as usual. Choose a model and a language code, such as ro, for this one only.</dd></div>
+        <div><dt>Get Last Transcript</dt><dd>The words of your last dictation.</dd></div>
+      </dl>
+      <p>Each writing action has a <strong>Model</strong> choice: As in Settings, or Apple's model on this Mac, which needs no key and sends nothing. With Claude, an action from Shortcuts sends the text without showing it first, so a shortcut you run often costs as often; the Spending page lists these under Shortcuts.</p>
     </section>
 
     <section id="models">
@@ -498,7 +525,7 @@
       <dl class="controls">
         <div><dt>On your Mac</dt><dd>Styles, settings and the spending log are in <code>~/Library/Application Support/oman/writing.sqlite</code>. The spending log keeps each request's date, model and token counts, never its text. Your API key is in the Keychain.</dd></div>
         <div><dt>Sent to Anthropic</dt><dd>With a Claude model, each request sends the text you selected or asked for, the messages of the chosen style, and the context you switched on. It goes straight from your Mac to Anthropic with your key. There is no server of ours in between.</dd></div>
-        <div><dt>Dictation</dt><dd>What you say is turned into text on your Mac, and the sound is never kept or sent. Kept transcripts, text only, are in the same database; choose how many to keep, or none, in <a href="#window">OmanAI's window</a>. Each dictation is also counted there without its words: when, how many words, how long and in which app. Models are downloaded from Hugging Face only when you choose one, into <code>~/Library/Application Support/oman/SpeechModels</code>.</dd></div>
+        <div><dt>Dictation</dt><dd>What you say is turned into text on your Mac, and the sound is never saved or sent. To learn from your fixes, OmanAI reads the field your words went into for a minute afterwards, keeping nothing; turn that off in Settings, under Dictation, Words. So that another model can hear your last dictation again, its sound stays in memory for one minute, when another model is ready, and is then let go. Kept transcripts, text only, are in the same database; choose how many to keep, or none, in <a href="#window">OmanAI's window</a>. Each dictation is also counted there without its words: when, how many words, how long and in which app. Models are downloaded from Hugging Face only when you choose one, into <code>~/Library/Application Support/oman/SpeechModels</code>.</dd></div>
         <div><dt>Never sent</dt><dd>With Apple's on-device model, nothing leaves your Mac. OmanAI has no analytics and no account. Apart from your requests, it only contacts GitHub to check for updates, and Hugging Face when you download a dictation model.</dd></div>
       </dl>
     </section>

@@ -47,6 +47,8 @@ extension WritingTask {
         case proofread, rewrite, explain, compose
         /// The person's own actions, whether their results are pasted or only read.
         case custom
+        /// Dictated words tidied before they went in.
+        case tidy
 
         public var id: String { rawValue }
 
@@ -57,6 +59,7 @@ extension WritingTask {
             case .explain: "Explain"
             case .compose: "Compose"
             case .custom: "Your actions"
+            case .tidy: "Tidy what I say"
             }
         }
     }
@@ -68,6 +71,7 @@ extension WritingTask {
         case .explain: .explain
         case .compose: .compose
         case .custom: .custom
+        case .tidy: .tidy
         }
     }
 
@@ -76,7 +80,7 @@ extension WritingTask {
     public var isOnlyToRead: Bool {
         switch self {
         case .explain, .custom(_, _, .read): true
-        case .proofread, .rewrite, .compose, .custom(_, _, .paste): false
+        case .proofread, .rewrite, .compose, .custom(_, _, .paste), .tidy: false
         }
     }
 }

@@ -22,6 +22,49 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — OmanAI in the Shortcuts app (W20)
+
+- Built W20's Mac half on branch `shortcuts-actions`, from `words-that-learn`. The choices are in DECISIONS.md, including why the iPhone half waits for PR #29, and what hasn't been tried in KNOWN_ISSUES.md
+- Six actions in Apple's Shortcuts app: Proofread Text, Rewrite Text, Run Action, Explain Text, Dictate and Get Last Transcript. Text in, text out, no panel; the menu bar icon shows the work, and Spending lists them under Shortcuts
+- Tests: 7 new, 779 in all, every one passing; the Mac app builds and lists the six actions. Nothing was run from Shortcuts. Not merged or released
+
+---
+
+## 2026-12-15 — Words that learn (W19)
+
+- Built W19 on branch `words-that-learn`, from `language-in-pill`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- For a minute after a dictation goes in, OmanAI reads that field to see whether a word was fixed to a close spelling, and the pill offers to learn it; learned words keep what was heard, so the same hearing is written the person's way. Settings gains Learn from my fixes, Paste a List… and a switch for the writing tools to keep the person's spellings, which they now do
+- Also corrected on `language-in-pill`: the website's privacy lines now say the last take's sound stays in memory for a minute
+- Tests: 18 new, 772 in all, every one passing; the Mac app builds. Live: 18 answers keeping spellings on Haiku, none failed. Not merged or released
+
+---
+
+## 2026-12-15 — The language beside the model (W18)
+
+- Built W18 on branch `language-in-pill`, from `tidy-what-i-say`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- The pill's chip names the model and the language and switches either mid-take; Automatic can be limited to the person's languages for Whisper; up to four more dictation keys each with a language, a model and Write it in; the last take is kept in memory for a minute so another model can hear it again, from the pill or the menu bar icon
+- Tests: 23 new, 752 in all, every one passing; the Mac app builds. Live: three Write it in cases, 18 answers on Haiku, none failed. Real models heard a kept take again: Apple, Parakeet Unified, Nemotron Unified, Parakeet Ultra. Not merged or released
+
+---
+
+## 2026-12-15 — Tidy what I say (W17)
+
+- Built W17 on branch `tidy-what-i-say`, from `say-a-change`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- Dictated words are tidied before they go into another app, on Apple's model or Claude Haiku, in the style the panel uses there; on by default. A tag over the words chooses As said, As written or a style per app; As said takes the tidy back for four seconds; guards put the words in as said; the tidy can wait in the pill for Put in
+- The transcripts table keeps the words as heard in a new column. The docs and the website's privacy lines say what leaves the Mac when Claude tidies
+- Tests: 27 new, 729 in all, every one passing; the Mac app builds. Live: 18 tidy answers on Haiku, none failed. Not merged or released
+
+---
+
+## 2026-12-15 — Say a change (W16)
+
+- Built W16 on branch `say-a-change`, from `main` at ba6566a. The choices are in DECISIONS.md and what hasn't been seen on screen is in KNOWN_ISSUES.md
+- Select text, hold a shortcut and say what to change; the change waits in the pill, marked, for Replace, a further change, or Keep mine. With nothing selected it writes at the cursor. Naming Proofread, Rewrite, Explain or an action runs it
+- A Say a change section in Settings, Shortcuts, Show Last Change in the menu, and an option for Hold to dictate to say a change when text is selected
+- Tests: 33 new, 702 in all, every one passing; the Mac app builds. Four live cases on Haiku, 8 answers, none failed. Not merged or released
+
+---
+
 ## 2026-11-30 — PRs #30 and #31 merged into `main`
 
 - The maintainer said yes to merging PR #30 (`pill-model-switch`, the instruction fix and the pill's model switch) and PR #31 (`panel-copied-at-top`, Copied at the top of a result). Both went in by fast-forward, #30 first; no release

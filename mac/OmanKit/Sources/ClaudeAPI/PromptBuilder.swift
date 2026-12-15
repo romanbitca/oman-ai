@@ -78,6 +78,18 @@ enum PromptBuilder {
 
     /// Proofread with a template: the template's habits are correct, in both directions.
     private static func proofreadInstruction(following habits: WritingHabits, lowerCase: Bool) -> String {
+        """
+            \(takeCare) Correct the spelling and grammar in the source text, and remove doubled words. \(keepShorthand) Add no greeting or sign-off, and change nothing else.
+
+            Write capital letters, apostrophes and full stops the way this person does:
+            \(habitLines(habits, lowerCase: lowerCase))
+
+            Reply with the corrected text only.
+            """
+    }
+
+    /// A template's habits with capital letters, apostrophes and full stops, one line each.
+    private static func habitLines(_ habits: WritingHabits, lowerCase: Bool) -> String {
         var lines = [
             lowerCase
                 ? "- They start sentences in lower case and write i in lower case. Do the same, and leave the case of other words as it is."
@@ -91,13 +103,55 @@ enum PromptBuilder {
         if habits.leavesOutFinalFullStop {
             lines.append("- They leave out the full stop at the end of a message. Do not add one.")
         }
+        return lines.joined(separator: "\n")
+    }
+
+    /// What a tidy does to dictated words, whatever the style. It keeps the person's wording: rewording is Say a
+    /// change's job.
+    private static func tidySteps(translating: Bool) -> String {
+        """
+        The source text was dictated: a speech model wrote down what the person said, word for word. Make it the text they meant to write, in their own words:
+        - Remove filler words, false starts, stutters and doubled words.
+        - Where they correct themselves, as in "Thursday, no, Friday", keep only the corrected version.
+        - "New line" and "new paragraph" are spoken layout, not words to write: start a new line, or leave an empty line for a new paragraph.
+        - When they list things with first, second, third or one, two, three, write a numbered list with one item on each line.
+        - Punctuate the sentences.
+        Keep everything else as it was said: never reword, shorten, summarise, \(translating ? "" : "translate, ")answer or add anything, and add no greeting or sign-off. Keep names, numbers, dates and links exactly.
+        """
+    }
+
+    /// A dictation key set to write in another language: the one place OmanAI translates, because the person
+    /// chose it for that key.
+    private static func writingStep(_ language: String?) -> String {
+        guard let language else { return "" }
         return """
-            \(takeCare) Correct the spelling and grammar in the source text, and remove doubled words. \(keepShorthand) Add no greeting or sign-off, and change nothing else.
+
+
+            The person chose to write this in \(language). After tidying, write the text in \(language): translate it faithfully, keeping its meaning, tone and layout, and keep names, numbers, dates and links exactly. If it is already in \(language), only tidy it.
+            """
+    }
+
+    /// Tidy with a template: the template's habits with capital letters and punctuation.
+    private static func tidyInstruction(following habits: WritingHabits, lowerCase: Bool, writingIn language: String?) -> String {
+        """
+            \(takeCare) \(tidySteps(translating: language != nil))\(writingStep(language))
 
             Write capital letters, apostrophes and full stops the way this person does:
-            \(lines.joined(separator: "\n"))
+            \(habitLines(habits, lowerCase: lowerCase))
 
-            Reply with the corrected text only.
+            Reply with the \(language == nil ? "tidied" : "finished") text only.
+            """
+    }
+
+    /// Tidy with As written: ordinary capital letters and punctuation, or the text's own lower case.
+    private static func tidyInstruction(lowerCase: Bool, writingIn language: String?) -> String {
+        let casing = lowerCase
+            ? "The text is in lower case on purpose: keep every letter in lower case."
+            : "Use capital letters and punctuation as careful writing does."
+        return """
+            \(takeCare) \(tidySteps(translating: language != nil))\(writingStep(language))
+
+            \(casing) Reply with the \(language == nil ? "tidied" : "finished") text only.
             """
     }
 
@@ -136,7 +190,7 @@ enum PromptBuilder {
         if isAsk(request) {
             return [SystemBlock(text: askingRules, cacheControl: nil)]
         }
-        var blocks = [SystemBlock(text: isProofread(request) ? proofreadRules : rules, cacheControl: nil)]
+        var blocks = [SystemBlock(text: keepsWording(request) ? proofreadRules : rules, cacheControl: nil)]
         if let style = activeStyle(in: request) {
             blocks.append(SystemBlock(text: render(style), cacheControl: CacheControl(ttl: "1h")))
         }
@@ -155,6 +209,36 @@ enum PromptBuilder {
 
     /// An action of the person's own whose result is pasted is a saved instruction for the panel's Describe your
     /// change, so it is sent word for word as the rewrite that typing it there sends.
+    /// The person's own spellings that appear in the text, which the answer must keep. Only those in the text are
+    /// named, so a long list neither costs much nor leads the model to put words in.
+    static func keptSpellings(for request: WritingRequest) -> [String] {
+        guard !request.task.isOnlyToRead, !request.spellings.isEmpty else { return [] }
+        let material: String
+        switch request.task {
+        case .proofread(let text), .rewrite(let text, _), .explain(let text), .custom(let text, _, _), .tidy(let text, _):
+            material = text
+        case .compose(let composeRequest, let selectedText):
+            material = composeRequest + " " + (selectedText ?? "")
+        }
+        let words = Set(material.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init))
+        var kept: [String] = []
+        for spelling in request.spellings {
+            let parts = spelling.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }
+            guard !parts.isEmpty, parts.allSatisfy({ words.contains(String($0)) }), !kept.contains(spelling) else { continue }
+            kept.append(spelling)
+            if kept.count == 50 { break }
+        }
+        return kept
+    }
+
+    static func spellingNote(for request: WritingRequest) -> String? {
+        let kept = keptSpellings(for: request)
+        guard !kept.isEmpty else { return nil }
+        let list = kept.map { "\"\($0)\"" }.joined(separator: ", ")
+        return "The person spells these words their own way: \(list). Wherever one of them is in the text, "
+            + "in whatever case or spacing, write it exactly as given here, and never correct it."
+    }
+
     static func sent(_ request: WritingRequest) -> WritingRequest {
         guard case let .custom(text, instruction, .paste) = request.task else { return request }
         var rewrite = request
@@ -165,6 +249,14 @@ enum PromptBuilder {
     private static func isProofread(_ request: WritingRequest) -> Bool {
         if case .proofread = request.task { return true }
         return false
+    }
+
+    /// Proofread and Tidy keep the person's own wording and take care over it.
+    private static func keepsWording(_ request: WritingRequest) -> Bool {
+        switch request.task {
+        case .proofread, .tidy: true
+        case .rewrite, .compose, .explain, .custom: false
+        }
     }
 
     private static func isExplain(_ request: WritingRequest) -> Bool {
@@ -181,7 +273,7 @@ enum PromptBuilder {
     /// Proofread and Explain keep to the person's own words, so standing preferences don't apply to them. Nor do
     /// they to an answer only the person reads, which is not their writing.
     private static func writesNewWording(_ request: WritingRequest) -> Bool {
-        !isProofread(request) && !request.task.isOnlyToRead
+        !keepsWording(request) && !request.task.isOnlyToRead
     }
 
     /// Explain only reads, so a template means nothing to it, nor to an answer only the person reads. Proofread
@@ -191,7 +283,7 @@ enum PromptBuilder {
     }
 
     private static func activeScreenshot(in request: WritingRequest) -> ScreenshotAttachment? {
-        isProofread(request) ? nil : request.context.screenshot
+        keepsWording(request) ? nil : request.context.screenshot
     }
 
     private static func nonBlank(_ text: String?) -> String? {
@@ -227,10 +319,11 @@ enum PromptBuilder {
 
     static func userText(for request: WritingRequest, code: String) -> String {
         let request = sent(request)
-        var parts = ["Tag code: \(code)", tagged("task", taskInstruction(for: request), code: code)]
+        let spellings = spellingNote(for: request).map { "\n\n" + $0 } ?? ""
+        var parts = ["Tag code: \(code)", tagged("task", taskInstruction(for: request) + spellings, code: code)]
 
         switch request.task {
-        case .proofread, .explain:
+        case .proofread, .explain, .tidy:
             break
         case .rewrite(_, let instruction):
             if let instruction = nonBlank(instruction) {
@@ -248,7 +341,7 @@ enum PromptBuilder {
             parts.append(tagged("preferences", preferences, code: code))
         }
 
-        if !isProofread(request), let pasted = nonBlank(request.context.pastedText) {
+        if !keepsWording(request), let pasted = nonBlank(request.context.pastedText) {
             let body = "Background for understanding the situation. Do not imitate its voice.\n\n\(pasted)"
             parts.append(tagged("context", body, code: code))
         }
@@ -258,7 +351,7 @@ enum PromptBuilder {
         }
 
         switch request.task {
-        case .proofread(let text), .rewrite(let text, _), .explain(let text), .custom(let text, _, _):
+        case .proofread(let text), .rewrite(let text, _), .explain(let text), .custom(let text, _, _), .tidy(let text, _):
             parts.append(tagged("source_text", text, code: code))
         case .compose(_, let selectedText):
             if let selectedText {
@@ -302,6 +395,15 @@ enum PromptBuilder {
             }
             let habits = WritingHabits(of: style.samples.map(\.text))
             return proofreadInstruction(following: habits, lowerCase: habits.startsSentencesInLowerCase ?? inText)
+        case .tidy(let text, let language):
+            let inText = WritingHabits(of: [text]).startsSentencesInLowerCase ?? false
+            guard let style = activeStyle(in: request), !style.samples.isEmpty else {
+                return tidyInstruction(lowerCase: inText, writingIn: language)
+            }
+            let habits = WritingHabits(of: style.samples.map(\.text))
+            return tidyInstruction(
+                following: habits, lowerCase: habits.startsSentencesInLowerCase ?? inText, writingIn: language
+            )
         case .rewrite(_, let instruction):
             // An instruction, typed into Describe your change or saved as an action, comes first. Also told to keep
             // the length, Haiku gave back the whole text when an action asked for five words.

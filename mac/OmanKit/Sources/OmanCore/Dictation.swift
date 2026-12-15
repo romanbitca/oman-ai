@@ -51,6 +51,59 @@ public struct DictationLanguage: Hashable, Codable, Sendable, Identifiable {
         if isAutomatic { return "Automatic" }
         return Locale.current.localizedString(forIdentifier: id) ?? id
     }
+
+    /// The language's code, such as "en" for "en-US".
+    public var code: String { Self.code(of: id) }
+
+    /// Two or three letters for the pill's chip: "Auto", or the code in capitals, such as "EN".
+    public var shortName: String { isAutomatic ? "Auto" : code.uppercased() }
+
+    /// The language's own name for itself, such as "Română", for the pill's list.
+    public var nativeName: String {
+        if isAutomatic { return "Automatic" }
+        let own = Locale(identifier: id).localizedString(forLanguageCode: code) ?? displayName
+        return own.prefix(1).uppercased() + own.dropFirst()
+    }
+
+    public static func code(of identifier: String) -> String {
+        Locale(identifier: identifier).language.languageCode?.identifier
+            ?? String(identifier.prefix { $0 != "-" && $0 != "_" })
+    }
+
+    /// The person's languages, as macOS's Language & Region lists them, as codes: the first four.
+    public static func personCodes(from preferred: [String] = Locale.preferredLanguages) -> [String] {
+        var codes: [String] = []
+        for identifier in preferred {
+            let code = code(of: identifier)
+            if !codes.contains(code) { codes.append(code) }
+        }
+        return Array(codes.prefix(4))
+    }
+}
+
+/// One more key to dictate with, bound to a language and a model: up to four, beside Hold to dictate.
+public struct DictationKey: Codable, Hashable, Sendable, Identifiable {
+    public static let most = 4
+
+    public var id: UUID
+    public var model: DictationModel
+    public var language: DictationLanguage
+    /// Keys held or tapped on their own, beside the key's ordinary shortcut.
+    public var chord: ModifierChord?
+    /// A language code, such as "en": what is heard is written in this language, through the tidy. Nil keeps the
+    /// language that was said.
+    public var writesIn: String?
+
+    public init(
+        id: UUID = UUID(), model: DictationModel, language: DictationLanguage, chord: ModifierChord? = nil,
+        writesIn: String? = nil
+    ) {
+        self.id = id
+        self.model = model
+        self.language = language
+        self.chord = chord
+        self.writesIn = writesIn
+    }
 }
 
 /// The words heard so far. `confirmed` will not change any more; `tentative` is the model's current guess at
@@ -91,6 +144,8 @@ public struct SavedDictation: Identifiable, Equatable, Sendable {
     public let model: String
     public let language: String?
     public let appName: String?
+    /// The words as they were heard, when what went in was tidied. Nil when the words went in as said.
+    public let heardText: String?
 
     public init(
         id: UUID = UUID(),
@@ -99,7 +154,8 @@ public struct SavedDictation: Identifiable, Equatable, Sendable {
         duration: TimeInterval,
         model: String,
         language: String?,
-        appName: String?
+        appName: String?,
+        heardText: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -108,6 +164,7 @@ public struct SavedDictation: Identifiable, Equatable, Sendable {
         self.model = model
         self.language = language
         self.appName = appName
+        self.heardText = heardText
     }
 }
 
@@ -377,6 +434,28 @@ public enum DictationUpdate: Equatable, Sendable {
     /// The model is being loaded into memory, or has finished. The microphone listens all the while, so nothing
     /// said meanwhile is lost; its words appear once the model is ready.
     case loadingModel(Bool)
+    /// Automatic worked out the language being spoken, for the pill's chip.
+    case heardLanguage(DictationLanguage)
+}
+
+/// The sound of one take, kept in memory only, so another model can hear it again: 16,000 samples a second, one
+/// channel. It is never written to disk.
+public struct SpokenTake: Sendable, Equatable {
+    public static let sampleRate = 16_000.0
+
+    public var samples: [Float]
+
+    public init(samples: [Float]) {
+        self.samples = samples
+    }
+
+    public var duration: TimeInterval { Double(samples.count) / Self.sampleRate }
+    public var isEmpty: Bool { samples.isEmpty }
+
+    /// Two stretches of sound, one after the other, as when the model was switched during the take.
+    public static func + (first: SpokenTake, second: SpokenTake) -> SpokenTake {
+        SpokenTake(samples: first.samples + second.samples)
+    }
 }
 
 /// One dictation in progress.
@@ -387,6 +466,12 @@ public protocol DictationSession: AnyObject, Sendable {
     func finish() async throws -> String
     /// Stops at once. What was heard is thrown away.
     func cancel() async
+    /// The sound heard so far, for hearing the take again with another model.
+    func sound() -> SpokenTake?
+}
+
+public extension DictationSession {
+    func sound() -> SpokenTake? { nil }
 }
 
 public protocol SpeechRecognizing: Sendable {
@@ -423,6 +508,27 @@ public protocol SpeechRecognizing: Sendable {
     /// Loads a downloaded model into memory ahead of a dictation, so it starts at once. Does nothing for a model
     /// that isn't downloaded, or for Apple's, which macOS keeps ready itself.
     func prepare(_ model: DictationModel, language: DictationLanguage) async
+    /// From the next dictation, Automatic chooses only among these language codes, where the model can be told.
+    /// Empty lets it choose among every language it knows.
+    func limitAutomatic(to codes: [String]) async
+    /// Has a model hear a take again, from its kept sound, and returns its words.
+    func hearAgain(
+        _ take: SpokenTake,
+        model: DictationModel,
+        language: DictationLanguage,
+        words: [String]
+    ) async throws -> String
+}
+
+public extension DictationModel {
+    /// Whether Automatic can be limited to the person's languages: the Whisper models, which are told the language
+    /// once they have worked it out. Parakeet works it out and can't be told; Apple's listens for one at a time.
+    var canLimitAutomatic: Bool {
+        switch self {
+        case .whisper, .whisperLarge, .whisperSmall: true
+        default: false
+        }
+    }
 }
 
 public enum DictationError: Error, Equatable, Sendable {

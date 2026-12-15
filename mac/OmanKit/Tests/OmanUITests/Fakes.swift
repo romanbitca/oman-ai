@@ -221,7 +221,40 @@ final class FakeSystem: SystemBridging {
 
     func insertAtCursor(_ text: String, in app: SourceApp?) async -> InsertOutcome {
         insertCalls.append((text, app))
+        if insertOutcome == .inserted { fieldText = fieldText.map { $0 + text } }
         return insertOutcome
+    }
+
+    var takeBackCalls: [(pasted: String, text: String, app: SourceApp)] = []
+    var takeBackOutcome: InsertOutcome = .inserted
+
+    func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome {
+        takeBackCalls.append((pasted, text, app))
+        if takeBackOutcome == .inserted, let field = fieldText, field.hasSuffix(pasted) {
+            fieldText = String(field.dropLast(pasted.count)) + text
+        }
+        return takeBackOutcome
+    }
+
+    /// The text of the field that takes a paste, or nil for one that can't be read. A paste is added to it.
+    var fieldText: String?
+    var fieldHasFocus = true
+    private(set) var isWatchingField = false
+    private(set) var fieldWatches = 0
+
+    func watchField(in app: SourceApp) async -> String? {
+        isWatchingField = fieldText != nil
+        if isWatchingField { fieldWatches += 1 }
+        return fieldText
+    }
+
+    func watchedField() async -> WatchedField? {
+        guard isWatchingField, let fieldText else { return nil }
+        return WatchedField(text: fieldText, hasFocus: fieldHasFocus)
+    }
+
+    func stopWatchingField() {
+        isWatchingField = false
     }
 
     /// What has the cursor in the app in front. A field, unless a test says otherwise.
@@ -395,6 +428,13 @@ final class FakeDictationSession: DictationSession, @unchecked Sendable {
         lock.withLock { didCancel = true }
         continuation.finish()
     }
+
+    private var kept: SpokenTake?
+
+    /// The sound the session says it heard, for hearing the take again.
+    func hears(_ sound: SpokenTake?) { lock.withLock { kept = sound } }
+
+    func sound() -> SpokenTake? { lock.withLock { kept } }
 }
 
 final class FakeSpeech: SpeechRecognizing, @unchecked Sendable {
@@ -432,8 +472,12 @@ final class FakeSpeech: SpeechRecognizing, @unchecked Sendable {
         lock.withLock { downloadError = error }
     }
 
+    /// Languages Apple's model hasn't downloaded yet.
+    var missingLanguages: Set<String> = []
+
     func status(of model: DictationModel, language: DictationLanguage) async -> DictationModelStatus {
-        lock.withLock { statuses[model] ?? .ready }
+        if model == .apple, missingLanguages.contains(language.id) { return .needsDownload(bytes: 1) }
+        return lock.withLock { statuses[model] ?? .ready }
     }
 
     func languages(for model: DictationModel) async -> [DictationLanguage] {
@@ -501,6 +545,34 @@ final class FakeSpeech: SpeechRecognizing, @unchecked Sendable {
 
     private var holdsStarts = false
     private var startHold: CheckedContinuation<Void, Never>?
+    private var limits: [[String]] = []
+    private var hearings: [(take: SpokenTake, model: DictationModel, language: DictationLanguage)] = []
+    private var hearAgainText = "heard again"
+    private var hearAgainError: Error?
+
+    var automaticLimits: [[String]] { lock.withLock { limits } }
+    var heardAgain: [(take: SpokenTake, model: DictationModel, language: DictationLanguage)] { lock.withLock { hearings } }
+
+    func willHearAgain(_ text: String, error: Error? = nil) {
+        lock.withLock {
+            hearAgainText = text
+            hearAgainError = error
+        }
+    }
+
+    func limitAutomatic(to codes: [String]) async {
+        lock.withLock { limits.append(codes) }
+    }
+
+    func hearAgain(
+        _ take: SpokenTake, model: DictationModel, language: DictationLanguage, words: [String]
+    ) async throws -> String {
+        try lock.withLock {
+            hearings.append((take, model, language))
+            if let hearAgainError { throw hearAgainError }
+            return hearAgainText
+        }
+    }
 
     /// Sessions wait to start until `releaseStarts()`, to see a dictation that is still starting.
     func holdStarts() { lock.withLock { holdsStarts = true } }
@@ -708,6 +780,33 @@ final class FakeQuickFixPresenter: QuickFixPresenting {
 }
 
 @MainActor
+final class FakeSpokenChangePresenter: SpokenChangePresenting {
+    var statuses: [QuickFixStatus] = []
+    var announcements: [String] = []
+    var pillShown = 0
+    var pillHidden = 0
+    var panelOpenings = 0
+
+    func showChangePill(at position: DictationPillPosition) { pillShown += 1 }
+    func hideChangePill() { pillHidden += 1 }
+
+    func showSpokenChangeStatus(_ status: QuickFixStatus, announcement: String?) {
+        statuses.append(status)
+        if let announcement { announcements.append(announcement) }
+    }
+
+    func openSpokenChangeInPanel() { panelOpenings += 1 }
+}
+
+/// A clock a test moves by hand.
+@MainActor
+final class TestClock {
+    var date = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func advance(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds) }
+}
+
+@MainActor
 final class Harness {
     let writing = FakeWriting()
     let styles = FakeStyles()
@@ -723,11 +822,16 @@ final class Harness {
     let customActions = FakeCustomActions()
     let dictationPresenter = FakeDictationPresenter()
     let quickFixPresenter = FakeQuickFixPresenter()
+    let changePresenter = FakeSpokenChangePresenter()
 
     static let slack = SourceApp(name: "Slack", bundleID: "com.tinyspeck.slackmacgap", processID: 42)
 
     init(key: String? = "sk-test") {
         keys = FakeKeys(key: key)
+        // The dictation tests were written before Tidy what I say, which is on by default. Its own tests turn it on.
+        var preferences = AppPreferences()
+        preferences.tidiesDictation = false
+        try? settings.setPreferences(preferences)
     }
 
     var services: AppServices {
@@ -747,8 +851,17 @@ final class Harness {
     }
 
     /// A dictation controller wired to a panel, as the app shell does it.
+    static let commonWords: Set<String> = [
+        "ask", "about", "the", "venue", "venues", "meeting", "review", "went", "fine", "well", "their", "there",
+        "and", "send", "it", "to", "cut", "cat", "i", "a",
+    ]
+
     func makeDictation(panel: PanelViewModel? = nil) -> DictationController {
         let controller = DictationController(services: services, presenter: dictationPresenter)
+        // Not the Mac's own languages, so the tests read the same everywhere. Tests of the language list set them.
+        controller.personLanguages = []
+        // A small dictionary, so what counts as ordinary English is the same on every Mac.
+        controller.isCommonWord = { Harness.commonWords.contains($0.lowercased()) }
         controller.panel = panel
         panel?.dictation = controller
         return controller
@@ -763,6 +876,20 @@ final class Harness {
         let controller = QuickFixController(services: services, presenter: quickFixPresenter)
         panel?.quickFix = controller
         return controller
+    }
+
+    /// Say a change wired to a dictation and a panel, as the app shell does it.
+    func makeSpokenChange(
+        panel: PanelViewModel? = nil, clock: TestClock? = nil
+    ) -> (change: SpokenChangeController, dictation: DictationController) {
+        let dictation = makeDictation(panel: panel)
+        let change = SpokenChangeController(
+            services: services, presenter: changePresenter, now: clock.map { clock in { clock.date } } ?? Date.init
+        )
+        change.dictation = dictation
+        dictation.spokenChange = change
+        panel?.spokenChange = change
+        return (change, dictation)
     }
 
     func makeSettings() -> SettingsViewModel {

@@ -33,6 +33,8 @@ public final class PanelViewModel {
     @ObservationIgnored public weak var dictation: DictationController?
     /// Set by the app shell, so the panel can show the last quick fix, and stop one still working when it opens.
     @ObservationIgnored public weak var quickFix: QuickFixController?
+    /// Set by the app shell, so the panel can show a spoken change, and leave one on show in the pill when it opens.
+    @ObservationIgnored public weak var spokenChange: SpokenChangeController?
     @ObservationIgnored private var copiedTask: Task<Void, Never>?
     @ObservationIgnored private var copiedResultTask: Task<Void, Never>?
     /// The last text written, as the Spending page counts it, until it is put back or another is written.
@@ -98,6 +100,7 @@ public final class PanelViewModel {
         dictation?.panelWillOpen()
         // A quick fix still working would paste while the panel has the keyboard, so it stops.
         quickFix?.interrupt()
+        spokenChange?.panelWillOpen()
         cancelWork()
         self.capture = capture
         session += 1
@@ -179,6 +182,39 @@ public final class PanelViewModel {
         }
     }
 
+    /// Shows the last spoken change as its result screen: Replace or Insert, Copy, Try again and Make a change while
+    /// it hasn't gone in, and only Copy once it has, with a line saying that ⌘Z in the app brings back what was there.
+    public func showLastSpokenChange(keepPinned: Bool = false) {
+        guard let change = spokenChange?.last else { return }
+        let target = change.target
+        let applied = change.outcome == .applied
+        // What the app holds now: the change once it went in, the person's own text otherwise.
+        let inApp = applied ? change.result ?? target.selectedText : target.selectedText
+        if target.selectedText == nil, !applied {
+            services.system.rememberFocus(in: target.app)
+        }
+        begin(with: SelectionCapture(app: target.app, text: inApp), keepPinned: keepPinned)
+        guard screen != .setup else { return }
+        lastRequest = change.request
+        switch change.outcome {
+        case .applied:
+            draft = change.result ?? ""
+            showsQuickFixInPlace = true
+            notice = change.panelNotice
+            screen = .result
+        case .notPutIn, .notPasted:
+            draft = change.result ?? ""
+            // Put in from here, it counts as a fix put back.
+            actionID = change.actionID
+            notice = change.outcome == .notPutIn ? nil : change.panelNotice
+            screen = .result
+        case .failed(let message, let error):
+            errorMessage = message
+            offersSettings = [.missingAPIKey, .unreadableAPIKey, .invalidAPIKey].contains(error)
+            screen = .failed
+        }
+    }
+
     /// Carries out a global shortcut right after `begin(with:)`.
     public func run(_ action: ShortcutAction) {
         guard screen == .home || screen == .compose else { return }
@@ -204,7 +240,7 @@ public final class PanelViewModel {
             runCustomAction(action)
         case .openPanel, .acceptResult, .copyResult, .tryAgain, .toggleOriginal:
             break
-        case .dictateHold, .dictateLong, .cancelDictation:
+        case .dictateHold, .dictateLong, .cancelDictation, .sayChange, .dictateWith:
             break
         }
     }
@@ -571,7 +607,8 @@ public final class PanelViewModel {
                 model: model,
                 quality: preferences.quality,
                 outputLanguage: preferences.outputLanguage,
-                customInstructions: preferences.customInstructions
+                customInstructions: preferences.customInstructions,
+                spellings: preferences.spellingsToKeep
             )
         )
     }

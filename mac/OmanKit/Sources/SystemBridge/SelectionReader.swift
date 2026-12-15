@@ -66,6 +66,18 @@ enum SelectionReader {
         )
     }
 
+    /// The text of a field that takes text, unless it is a password field or too long to compare.
+    static func fieldText(of element: AXUIElement) -> String? {
+        let role = string(of: element, attribute: "AXRole")
+        let subrole = string(of: element, attribute: "AXSubrole")
+        guard !AccessibilityReading.isSecure(role: role, subrole: subrole),
+              let text = string(of: element, attribute: "AXValue"), text.utf16.count <= 200_000
+        else {
+            return nil
+        }
+        return text
+    }
+
     /// The switch Electron offers apps that assist the person, as screen readers do.
     private static let manualAccessibility = "AXManualAccessibility"
 
@@ -118,6 +130,42 @@ enum SelectionReader {
         }
         // CoreFoundation types cannot be checked with as?; the type ID was verified above.
         return unsafeDowncast(value, to: AXUIElement.self)
+    }
+
+    /// Selects the `text` just before the cursor, when the cursor sits right after it with nothing selected:
+    /// the words OmanAI just pasted, with nothing typed since. False when the field can't say or something moved.
+    static func selectTextBeforeCursor(_ text: String, in element: AXUIElement) -> Bool {
+        guard let value = string(of: element, attribute: kAXValueAttribute),
+              let range = range(of: element, attribute: kAXSelectedTextRangeAttribute),
+              range.length == 0
+        else {
+            return false
+        }
+        // Accessibility counts in UTF-16 units, as NSString does.
+        let field = value as NSString
+        let length = (text as NSString).length
+        let start = range.location - length
+        guard start >= 0, range.location <= field.length,
+              field.substring(with: NSRange(location: start, length: length)) == text
+        else {
+            return false
+        }
+        var selection = CFRange(location: start, length: length)
+        guard let wanted = AXValueCreate(.cfRange, &selection) else { return false }
+        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, wanted) == .success
+    }
+
+    private static func range(of element: AXUIElement, attribute: String) -> CFRange? {
+        guard let value = value(of: element, attribute: attribute),
+              CFGetTypeID(value) == AXValueGetTypeID()
+        else {
+            return nil
+        }
+        // CoreFoundation types cannot be checked with as?; the type ID was verified above.
+        let axValue = unsafeDowncast(value, to: AXValue.self)
+        var range = CFRange()
+        guard AXValueGetValue(axValue, .cfRange, &range) else { return nil }
+        return range
     }
 
     private static func rangeLength(of element: AXUIElement, attribute: String) -> Int? {

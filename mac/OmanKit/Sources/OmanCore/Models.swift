@@ -117,6 +117,18 @@ public enum TextFocus: Equatable, Sendable {
     case unknown
 }
 
+/// A field OmanAI pasted dictated words into, read again while it watches for fixes.
+public struct WatchedField: Equatable, Sendable {
+    public var text: String
+    /// The field still has the cursor and its app is in front.
+    public var hasFocus: Bool
+
+    public init(text: String, hasFocus: Bool) {
+        self.text = text
+        self.hasFocus = hasFocus
+    }
+}
+
 /// How a quick fix is going, as the menu bar icon shows it.
 public enum QuickFixStatus: Equatable, Sendable {
     case idle
@@ -161,6 +173,10 @@ public enum WritingTask: Equatable, Sendable {
     /// One of the person's own actions, carried out on the text. With `.paste` it is sent as the rewrite that typing
     /// its instruction into the panel sends. With `.read` the answer is for the person alone, as Explain's is.
     case custom(text: String, instruction: String, output: CustomAction.Output)
+    /// Dictated words made into written text, keeping the person's wording: Tidy what I say.
+    /// `writingIn` is a language the person chose for a dictation key, such as "English": the tidied words are
+    /// written in it. Nil keeps the language that was said.
+    case tidy(text: String, writingIn: String? = nil)
 }
 
 public struct Refinement: Equatable, Sendable {
@@ -243,6 +259,8 @@ public struct WritingRequest: Equatable, Sendable {
     public var quality: WritingQuality
     public var outputLanguage: String?
     public var customInstructions: String?
+    /// The person's own words, spelled their way, which the answer must never correct.
+    public var spellings: [String]
 
     public init(
         task: WritingTask,
@@ -252,7 +270,8 @@ public struct WritingRequest: Equatable, Sendable {
         model: WritingModel = .default,
         quality: WritingQuality = .fast,
         outputLanguage: String? = nil,
-        customInstructions: String? = nil
+        customInstructions: String? = nil,
+        spellings: [String] = []
     ) {
         self.task = task
         self.style = style
@@ -262,6 +281,7 @@ public struct WritingRequest: Equatable, Sendable {
         self.quality = quality
         self.outputLanguage = outputLanguage
         self.customInstructions = customInstructions
+        self.spellings = spellings
     }
 }
 
@@ -327,23 +347,31 @@ public enum ShortcutAction: Hashable, Sendable {
     case dictateLong
     /// Escape, taken only while a dictation runs. It is never saved, so it is in no list below.
     case cancelDictation
+    /// Held over selected text while the person says what to change, or tapped to start and again to finish.
+    /// With nothing selected, what is said is written at the cursor.
+    case sayChange
+    /// One of the extra dictation keys, each with its own language and model. Held, it dictates until let go;
+    /// tapped, it starts a long dictation.
+    case dictateWith(UUID)
 
     public static let globalActions: [ShortcutAction] = [.openPanel, .proofread, .rewrite, .explain, .compose]
     public static let panelActions: [ShortcutAction] = [.acceptResult, .copyResult, .tryAgain, .toggleOriginal]
     /// Set under Dictation in Settings rather than with the other shortcuts.
     public static let dictationActions: [ShortcutAction] = [.dictateHold, .dictateLong]
+    /// Listed after the dictation rows, in the Shortcuts tab.
+    public static let changeActions: [ShortcutAction] = [.sayChange]
 
     public var isGlobal: Bool {
         switch self {
         case .openPanel, .proofread, .rewrite, .explain, .compose, .style, .custom: true
-        case .dictateHold, .dictateLong, .cancelDictation: true
+        case .dictateHold, .dictateLong, .cancelDictation, .sayChange, .dictateWith: true
         case .acceptResult, .copyResult, .tryAgain, .toggleOriginal: false
         }
     }
 
     public var isDictation: Bool {
         switch self {
-        case .dictateHold, .dictateLong, .cancelDictation: true
+        case .dictateHold, .dictateLong, .cancelDictation, .dictateWith: true
         default: false
         }
     }
@@ -364,17 +392,21 @@ public enum ShortcutAction: Hashable, Sendable {
         case .dictateHold: "dictateHold"
         case .dictateLong: "dictateLong"
         case .cancelDictation: "cancelDictation"
+        case .sayChange: "sayChange"
+        case .dictateWith(let id): "dictateWith:\(id.uuidString)"
         }
     }
 
     public init?(storageKey: String) {
-        for (prefix, make) in [("style:", ShortcutAction.style), ("custom:", ShortcutAction.custom)]
+        for (prefix, make) in [
+            ("style:", ShortcutAction.style), ("custom:", ShortcutAction.custom), ("dictateWith:", ShortcutAction.dictateWith),
+        ]
         where storageKey.hasPrefix(prefix) {
             guard let id = UUID(uuidString: String(storageKey.dropFirst(prefix.count))) else { return nil }
             self = make(id)
             return
         }
-        let saved = Self.globalActions + Self.panelActions + Self.dictationActions
+        let saved = Self.globalActions + Self.panelActions + Self.dictationActions + Self.changeActions
         guard let match = saved.first(where: { $0.storageKey == storageKey }) else {
             return nil
         }
@@ -410,6 +442,23 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// and the chord tapped for a long dictation. Each works beside that action's ordinary shortcut.
     public var dictationHoldKey: ModifierChord?
     public var dictationLongKey: ModifierChord?
+    /// Keys held on their own to say a change, or tapped to start and again to finish.
+    public var sayChangeKey: ModifierChord?
+    /// A spoken change waits in the pill for Replace. Off, it goes straight in, as a quick fix does.
+    public var showsChangeBeforeApplying = true
+    /// With text selected, holding Hold to dictate says a change to it instead of dictating over it.
+    public var holdToDictateSaysChange = false
+    /// Each dictation into another app is tidied before it goes in, as a proofread made for speech.
+    public var tidiesDictation = true
+    public var tidyEngine: TidyEngine = .automatic
+    /// The tidied words wait in the pill for Put in, beside the words as said.
+    public var showsTidyBeforeInsert = false
+    /// The tidy chosen in the pill for each app, keyed as the panel keys its style for an app.
+    public var tidyChoices: [String: TidyChoice] = [:]
+    /// Up to four more keys to dictate with, each in its own language and model.
+    public var dictationKeys: [DictationKey] = []
+    /// Automatic listens only for the person's own languages, where the model can be told.
+    public var automaticListensForYourLanguages = true
     /// The microphone's identifier, or nil for the one chosen in System Settings.
     public var dictationMicrophone: String?
     public var playsDictationSounds = false
@@ -418,6 +467,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var addsSpaceAfterDictation = false
     /// Names and other words the person says often, spelled their way.
     public var dictationWords: [String] = []
+    /// What models wrote for the words, and which were learned from fixes, by the word.
+    public var dictationWordNotes: [String: DictationWordNote] = [:]
+    public var learnsFromFixes: FixLearning = .askFirst
+    /// Proofread, Rewrite, Tidy and the person's actions keep their words spelled their way.
+    public var writingKeepsYourWords = true
     public var removesFillerWords = true
     public var modelUnloadDelay: ModelUnloadDelay = .fiveMinutes
     /// Global shortcuts start empty so OmanAI never takes a combination another app is using.
@@ -471,6 +525,20 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             .flatMap { Self.homeTranscriptChoices.contains($0) ? $0 : nil } ?? defaults.homeTranscripts
         dictationHoldKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationHoldKey)
         dictationLongKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationLongKey)
+        sayChangeKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .sayChangeKey)
+        showsChangeBeforeApplying =
+            (try? values.decodeIfPresent(Bool.self, forKey: .showsChangeBeforeApplying)) ?? defaults.showsChangeBeforeApplying
+        holdToDictateSaysChange =
+            (try? values.decodeIfPresent(Bool.self, forKey: .holdToDictateSaysChange)) ?? defaults.holdToDictateSaysChange
+        tidiesDictation = (try? values.decodeIfPresent(Bool.self, forKey: .tidiesDictation)) ?? defaults.tidiesDictation
+        tidyEngine = (try? values.decodeIfPresent(TidyEngine.self, forKey: .tidyEngine)) ?? defaults.tidyEngine
+        showsTidyBeforeInsert =
+            (try? values.decodeIfPresent(Bool.self, forKey: .showsTidyBeforeInsert)) ?? defaults.showsTidyBeforeInsert
+        tidyChoices = (try? values.decodeIfPresent([String: TidyChoice].self, forKey: .tidyChoices)) ?? defaults.tidyChoices
+        dictationKeys = (try? values.decodeIfPresent([DictationKey].self, forKey: .dictationKeys)) ?? defaults.dictationKeys
+        automaticListensForYourLanguages =
+            (try? values.decodeIfPresent(Bool.self, forKey: .automaticListensForYourLanguages))
+            ?? defaults.automaticListensForYourLanguages
         dictationMicrophone = try? values.decodeIfPresent(String.self, forKey: .dictationMicrophone)
         playsDictationSounds =
             (try? values.decodeIfPresent(Bool.self, forKey: .playsDictationSounds)) ?? defaults.playsDictationSounds
@@ -480,6 +548,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         addsSpaceAfterDictation =
             (try? values.decodeIfPresent(Bool.self, forKey: .addsSpaceAfterDictation)) ?? defaults.addsSpaceAfterDictation
         dictationWords = (try? values.decodeIfPresent([String].self, forKey: .dictationWords)) ?? defaults.dictationWords
+        dictationWordNotes = (try? values.decodeIfPresent([String: DictationWordNote].self, forKey: .dictationWordNotes))
+            ?? defaults.dictationWordNotes
+        learnsFromFixes = (try? values.decodeIfPresent(FixLearning.self, forKey: .learnsFromFixes)) ?? defaults.learnsFromFixes
+        writingKeepsYourWords =
+            (try? values.decodeIfPresent(Bool.self, forKey: .writingKeepsYourWords)) ?? defaults.writingKeepsYourWords
         removesFillerWords =
             (try? values.decodeIfPresent(Bool.self, forKey: .removesFillerWords)) ?? defaults.removesFillerWords
         modelUnloadDelay =
@@ -489,7 +562,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
 
     /// Option or Command keys that dictate on their own, to be watched.
     public var dictationChords: Set<ModifierChord> {
-        Set([dictationHoldKey, dictationLongKey].compactMap { $0 })
+        Set(([dictationHoldKey, dictationLongKey, sayChangeKey] + dictationKeys.map(\.chord)).compactMap { $0 })
     }
 
     public func dictationLanguage(for model: DictationModel) -> DictationLanguage? {

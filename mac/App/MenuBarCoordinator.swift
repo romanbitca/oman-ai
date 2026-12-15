@@ -4,7 +4,8 @@ import OmanUI
 import SwiftUI
 
 @MainActor
-final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, QuickFixPresenting {
+final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, QuickFixPresenting,
+    SpokenChangePresenting {
     private let services: AppServices
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let panel = FloatingPanel()
@@ -12,8 +13,13 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     private let pillWindow = DictationPillWindow()
     private let pillState = DictationPillState()
     private var dictation: DictationController?
+    /// When an extra dictation key's shortcut went down, to tell a tap from a hold.
+    private var dictationKeyDownAt = Date.distantPast
     private var quickFix: QuickFixController?
     private var quickFixStatus: QuickFixStatus = .idle
+    private var spokenChange: SpokenChangeController?
+    /// How a spoken change is going, as the icon shows it. It goes before a quick fix's.
+    private var changeStatus: QuickFixStatus = .idle
     private var modifierDictation: ModifierKeyDictation?
     private var hidePillTask: Task<Void, Never>?
     private var iconTask: Task<Void, Never>?
@@ -49,7 +55,15 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         let quickFix = QuickFixController(services: services, presenter: self)
         model.quickFix = quickFix
         self.quickFix = quickFix
-        let pillView = PanelHostingView(rootView: DictationPillView(controller: dictation, state: pillState))
+        OmanShortcuts.runner = ShortcutRunner(services: services, presenter: self, dictation: dictation)
+        let spokenChange = SpokenChangeController(services: services, presenter: self)
+        spokenChange.dictation = dictation
+        dictation.spokenChange = spokenChange
+        model.spokenChange = spokenChange
+        self.spokenChange = spokenChange
+        let pillView = PanelHostingView(
+            rootView: DictationPillView(controller: dictation, state: pillState, change: spokenChange)
+        )
         pillView.sizingOptions = []
         pillWindow.setContentSize(DictationPillMetrics.windowSize)
         pillWindow.contentView = pillView
@@ -57,6 +71,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         modifierDictation = ModifierKeyDictation(controller: dictation) { [services] in
             (try? services.settings.preferences()) ?? AppPreferences()
         }
+        modifierDictation?.change = spokenChange
         services.system.onModifierKey = { [weak self] event in
             self?.modifierDictation?.handle(event) { [weak self] in self?.panelDictationField() }
         }
@@ -64,6 +79,11 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         services.system.onGlobalShortcut = { [weak self] action in self?.handleGlobalShortcut(action) }
         services.system.onGlobalShortcutReleased = { [weak self] action in
             if action == .dictateHold { self?.dictation?.holdReleased() }
+            if action == .sayChange { self?.spokenChange?.released() }
+            if case .dictateWith(let id) = action, let self, let key = self.dictationKey(id) {
+                let wasTap = Date().timeIntervalSince(self.dictationKeyDownAt) < ModifierKeyDictation.tapLimit
+                self.dictation?.keyReleased(key, wasTap: wasTap)
+            }
         }
         // A while after launch, so starting the app stays quick, the chosen model is loaded for the first dictation.
         Task { @MainActor [services] in
@@ -94,6 +114,10 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         // While a dictation runs, the moving icon is its stop button.
         if let dictation, dictation.isActive {
             dictation.finishNow()
+            return
+        }
+        // A spoken change on show opens in the panel; its check mark shows the one that went in.
+        if spokenChange?.iconClicked() == true {
             return
         }
         // While a quick fix works, a click hands its text to the panel's Proofread. While the icon shows how one
@@ -139,11 +163,32 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             dictation?.holdPressed(into: panelDictationField())
         case .dictateLong:
             dictation?.longPressed(into: panelDictationField())
+        case .dictateWith(let id):
+            guard let key = dictationKey(id) else { return }
+            dictationKeyDownAt = Date()
+            dictation?.keyPressed(key, into: panelDictationField())
         case .cancelDictation:
-            dictation?.cancel()
+            if dictation?.isActive != true, spokenChange?.isShowing == true {
+                spokenChange?.keepMine()
+            } else {
+                dictation?.cancel()
+            }
+        case .sayChange:
+            // A quick fix that works has the icon, and pastes over the selection, so the two don't run together.
+            if quickFixStatus == .working {
+                NSSound.beep()
+                return
+            }
+            spokenChange?.pressed()
         default:
             openPanel(then: action)
         }
+    }
+
+    /// One of the extra dictation keys, as Settings has it now.
+    private func dictationKey(_ id: UUID) -> DictationKey? {
+        let preferences = (try? services.settings.preferences()) ?? AppPreferences()
+        return preferences.dictationKeys.first { $0.id == id }
     }
 
     /// With the panel open and holding the keyboard, a dictation goes into its field instead of the app behind.
@@ -155,7 +200,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     /// Proofread's shortcut with Quick fix on: the selection is corrected where it is, with no panel.
     private func startQuickFix() {
         // A dictation that runs has the icon, and its words go in at the cursor, so the two don't run together.
-        if dictation?.isActive == true {
+        if dictation?.isActive == true || spokenChange?.isShowing == true {
             NSSound.beep()
             return
         }
@@ -201,6 +246,23 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             menu.addItem(withTitle: "Show Last Quick Fix", action: #selector(showLastQuickFixFromMenu), keyEquivalent: "")
                 .target = self
         }
+        if spokenChange?.hasLast == true {
+            menu.addItem(withTitle: "Show Last Change", action: #selector(showLastChangeFromMenu), keyEquivalent: "")
+                .target = self
+        }
+        // For a minute after a dictation, another model can hear it again: the sound is kept in memory only.
+        if let choices = dictation?.hearAgainChoices, !choices.isEmpty {
+            let item = NSMenuItem(title: "Hear Last Dictation Again With", action: nil, keyEquivalent: "")
+            let models = NSMenu()
+            for model in choices {
+                let choice = NSMenuItem(title: model.displayName, action: #selector(hearAgainFromMenu(_:)), keyEquivalent: "")
+                choice.target = self
+                choice.representedObject = model.rawValue
+                models.addItem(choice)
+            }
+            item.submenu = models
+            menu.addItem(item)
+        }
         menu.addItem(withTitle: "OmanAI Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit OmanAI", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -219,6 +281,15 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
 
     @objc private func showLastQuickFixFromMenu() {
         showLastQuickFix()
+    }
+
+    @objc private func showLastChangeFromMenu() {
+        openSpokenChangeInPanel()
+    }
+
+    @objc private func hearAgainFromMenu(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let model = DictationModel(rawValue: raw) else { return }
+        dictation?.hearAgain(with: model)
     }
 
     /// OmanAI's own window: what it did, how the person's writing goes, and their transcripts.
@@ -441,6 +512,36 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         }
     }
 
+    // MARK: SpokenChangePresenting
+
+    func showChangePill(at position: DictationPillPosition) {
+        showDictationPill(at: position)
+    }
+
+    func hideChangePill() {
+        hideDictationPill()
+    }
+
+    func showSpokenChangeStatus(_ status: QuickFixStatus, announcement: String?) {
+        changeStatus = status
+        if let announcement {
+            NSAccessibility.post(
+                element: NSApplication.shared,
+                notification: .announcementRequested,
+                userInfo: [.announcement: announcement, .priority: NSAccessibilityPriorityLevel.high.rawValue]
+            )
+        }
+        guard dictation?.isActive != true else { return }
+        showRestingIcon()
+    }
+
+    /// The last spoken change, in the panel.
+    func openSpokenChangeInPanel() {
+        guard spokenChange?.hasLast == true else { return }
+        panelModel?.showLastSpokenChange(keepPinned: isPinned && panel.isVisible)
+        showPanel()
+    }
+
     // MARK: QuickFixPresenting
 
     func showQuickFixStatus(_ status: QuickFixStatus, announcement: String?) {
@@ -467,13 +568,15 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         iconTask?.cancel()
         iconTask = nil
         guard let button = statusItem.button else { return }
-        switch quickFixStatus {
+        let status = changeStatus != .idle ? changeStatus : quickFixStatus
+        let isChange = changeStatus != .idle
+        switch status {
         case .idle:
             button.image = NSImage(named: "MenuBarIcon")
             button.image?.isTemplate = true
             button.image?.accessibilityDescription = "OmanAI"
         case .working:
-            let description = "OmanAI, fixing your text"
+            let description = isChange ? "OmanAI, writing your change" : "OmanAI, fixing your text"
             guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
                 let image = Self.waveIcon(amplitude: 1, opacity: 0.45)
                 image.accessibilityDescription = description
@@ -492,7 +595,9 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
                 }
             }
         case .done:
-            button.image = Self.symbolIcon("checkmark", description: "OmanAI, quick fix done")
+            button.image = Self.symbolIcon(
+                "checkmark", description: isChange ? "OmanAI, your change went in" : "OmanAI, quick fix done"
+            )
         case .failed:
             button.image = Self.symbolIcon("exclamationmark.triangle", description: "OmanAI, quick fix pasted nothing")
         case .nothingSelected:
