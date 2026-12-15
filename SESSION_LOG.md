@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — PRs #32 and #34 to #38 merged, 0.4.8 released
+
+- The maintainer asked for everything to be merged and released at once. #32 (the decisions) and the stack #34 to #38 (W16 to W19 and the Mac half of W20) were merged into `main`; the notes files kept both sides where they met. #29 (`iphone`) is still a draft and was left out
+- 0.4.7 was tagged but its release run was cancelled during the check, so it never published. Its changes go out in 0.4.8, whose notes cover both; `docs/release-notes/0.4.7.md` stays as written
+- PLAN.md marks W16 to W19 done and W20 in progress, for the iPhone half
+- On the merged `main`: 781 tests passed and the app built
+
+---
+
 ## 2026-12-15 — The window shows the last 5 transcripts, with Show More
 
 - The maintainer reported the window's list of 229 transcripts lagged, and asked for the last 5, a way to show more, and a setting for how many. Branch `claude/project-thread-fh4fan`, from `main` at 003382c. The choices are in DECISIONS.md
