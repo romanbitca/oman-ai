@@ -78,7 +78,7 @@ Date-stamped log of what each work session accomplished.
 
 - Pushed 786e6f0, the note on installing the iPhone app on a real iPhone, to `iphone` as a fast-forward
 - The footer under "How long Claude thinks" in the iPhone's Settings now says what the Mac's says since #30: "Proofread, Describe your change and your own actions always take the time to think, whatever is chosen here." `iphone` wasn't rebased onto `main`, since that doesn't merge cleanly (KNOWN_ISSUES.md conflicts), so the thinking it describes arrives with #30 when the two branches meet
-- Every test passes (683) and the Mac and iPhone apps build. Not merged or released
+- Every test passes (689) and the Mac and iPhone apps build. Not merged or released
 
 ---
 
