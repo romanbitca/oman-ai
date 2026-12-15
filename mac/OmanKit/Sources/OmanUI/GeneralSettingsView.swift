@@ -56,12 +56,13 @@ struct GeneralSettingsView: View {
             }
 
             Section("OmanAI's window") {
+                HomeLayoutChoice(model: model)
                 Picker(selection: model.preference(\.homeTranscripts)) {
                     ForEach(AppPreferences.homeTranscriptChoices, id: \.self) { count in
                         Text("The last \(count)").tag(count)
                     }
                 } label: {
-                    Text("Transcripts shown")
+                    Text("Dictations shown")
                     Text("The newest first. Show More under them adds as many again.")
                 }
             }

@@ -537,6 +537,13 @@ public final class SettingsViewModel {
         }
     }
 
+    /// Where OmanAI's window puts its pages. An open window switches at once.
+    func setHomeLayout(_ layout: HomeLayout) {
+        guard layout != preferences.homeLayout else { return }
+        updatePreferences { $0.homeLayout = layout }
+        NotificationCenter.default.post(name: HomeViewModel.layoutDidChange, object: nil)
+    }
+
     /// A spoken change waits in the pill for Replace, or goes straight in.
     func setShowsChangeBeforeApplying(_ shows: Bool) {
         updatePreferences { $0.showsChangeBeforeApplying = shows }

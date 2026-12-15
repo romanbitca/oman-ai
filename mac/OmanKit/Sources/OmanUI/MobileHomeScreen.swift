@@ -89,9 +89,9 @@ struct MobileHomeScreen: View {
     @ViewBuilder
     private func wideTile(_ tile: HomeSummary.WideTile, isAlone: Bool) -> some View {
         switch tile {
-        case .timeSaved: HomeTimeSavedTile(summary: summary, isAccent: summary.accentTile == .timeSaved)
+        case .timeSaved: HomeTimeSavedTile(summary: summary)
         case .fixes: HomeFixesTile(fixes: summary.fixes, period: summary.period)
-        case .english: HomeEnglishTile(summary: summary, isAccent: summary.accentTile == .english)
+        case .english: HomeEnglishTile(summary: summary)
         case .apps: HomeAppsTile(summary: summary) { model.appURL(named: $0) }
         case .englishInvite: HomeEnglishInviteTile(keys: model.proofreadKeys, isAlone: isAlone)
         }

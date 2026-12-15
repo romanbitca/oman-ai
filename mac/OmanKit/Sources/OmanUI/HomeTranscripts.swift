@@ -6,9 +6,13 @@ import UIKit
 import OmanCore
 import SwiftUI
 
-/// Everything dictated and kept, day by day, each a click away from the clipboard.
+/// Everything dictated and kept, day by day, each a click away from the clipboard. On Home only the newest few
+/// show, with Show More; the Dictations page shows them all.
 struct HomeTranscripts: View {
     @Bindable var model: HomeViewModel
+    let title: String
+    /// The Dictations page: its title is the page's, and every matching transcript is in the list.
+    let isFullPage: Bool
     @State private var hovered: UUID?
 
     static let timeFontSize: CGFloat = 13
@@ -38,9 +42,17 @@ struct HomeTranscripts: View {
     }
 
     /// `pointingAt` starts with the pointer on a transcript, for drawing the list with its Copy button showing.
-    init(model: HomeViewModel, pointingAt: UUID? = nil) {
+    init(model: HomeViewModel, title: String = "Transcripts", isFullPage: Bool = false, pointingAt: UUID? = nil) {
         self.model = model
+        self.title = title
+        self.isFullPage = isFullPage
         _hovered = State(initialValue: pointingAt)
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.system(size: isFullPage ? 26 : 19, weight: .bold))
+            .tracking(isFullPage ? -0.4 : 0)
     }
 
     var body: some View {
@@ -48,18 +60,19 @@ struct HomeTranscripts: View {
             #if os(iOS)
             // A phone is too narrow for the search beside the title and the menu: it takes a row of its own.
             HStack(alignment: .center, spacing: 10) {
-                Text("Transcripts").font(.system(size: 19, weight: .bold))
+                titleText
                 Spacer(minLength: 8)
                 keepMenu
             }
             HomeSearchField(text: $model.search, width: nil)
             #else
             HStack(alignment: .center, spacing: 10) {
-                Text("Transcripts").font(.system(size: 19, weight: .bold))
+                titleText
                 Spacer(minLength: 8)
                 HomeSearchField(text: $model.search)
                 keepMenu
             }
+            .padding(.bottom, isFullPage ? 6 : 0)
             #endif
             sheet
             if let error = model.error {
@@ -70,47 +83,19 @@ struct HomeTranscripts: View {
 
     private var sheet: some View {
         let shape = RoundedRectangle(cornerRadius: HomeMetrics.tileRadius, style: .continuous)
-        let days = model.days
-        return VStack(alignment: .leading, spacing: 0) {
-            if days.isEmpty {
-                Text(emptyText)
-                    .foregroundStyle(HomePalette.dim)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 16)
-            }
-            ForEach(days) { day in
-                Text(day.title.uppercased())
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .tracking(0.5)
-                    .foregroundStyle(HomePalette.soft)
-                    .padding(.horizontal, 14)
-                    .padding(.top, 10)
-                    .padding(.bottom, 4)
-                let timeWidth = Self.currentTimeWidth()
-                ForEach(Array(day.items.enumerated()), id: \.element.id) { index, dictation in
-                    let isHovered = hovered == dictation.id
-                    // The line between two rows goes while either is under the pointer, so the highlight stands alone.
-                    let above = index > 0 ? day.items[index - 1].id : nil
-                    HomeTranscriptRow(
-                        dictation: dictation,
-                        timeWidth: timeWidth,
-                        appURL: model.appURL(named: dictation.appName),
-                        isHovered: isHovered,
-                        isCopied: model.copiedID == dictation.id,
-                        isExpanded: model.expanded.contains(dictation.id),
-                        showsLine: index > 0 && !isHovered && hovered != above,
-                        copy: { model.copy(dictation) },
-                        toggle: { model.toggleExpanded(dictation.id) },
-                        delete: { model.delete(id: dictation.id) }
-                    )
-                    .onHover { inside in
-                        if inside { hovered = dictation.id } else if hovered == dictation.id { hovered = nil }
+        let days = isFullPage ? model.allDays : model.days
+        return Group {
+            // The whole list can hold hundreds: only the rows scrolled into view are laid out.
+            if isFullPage {
+                LazyVStack(alignment: .leading, spacing: 0) { rows(days) }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    rows(days)
+                    let hidden = model.hiddenCount
+                    if hidden > 0 {
+                        showMoreRow(hidden: hidden)
                     }
                 }
-            }
-            let hidden = model.hiddenCount
-            if hidden > 0 {
-                showMoreButton(adding: min(model.pageSize, hidden), of: hidden)
             }
         }
         .padding(6)
@@ -121,26 +106,73 @@ struct HomeTranscripts: View {
         .shadow(color: HomePalette.shadow, radius: 12, x: 0, y: 8)
     }
 
-    /// Under the last row, in the look of the menu beside the search. Only the drawn rows are laid out, so each
-    /// press adds a few more instead of drawing every transcript kept.
-    private func showMoreButton(adding count: Int, of hidden: Int) -> some View {
-        Button { model.showMore() } label: {
-            HStack(spacing: 5) {
-                Text("Show \(count.formatted()) More")
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-            }
-            .font(.system(size: 12.5, weight: .medium))
-            .foregroundStyle(HomePalette.dim)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(HomePalette.chip))
-            .contentShape(Capsule())
+    @ViewBuilder private func rows(_ days: [HomeViewModel.Day]) -> some View {
+        if days.isEmpty {
+            Text(emptyText)
+                .foregroundStyle(HomePalette.dim)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 16)
         }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
+        ForEach(days) { day in
+            Text(day.title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(HomePalette.dim)
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
+            let timeWidth = Self.currentTimeWidth()
+            ForEach(Array(day.items.enumerated()), id: \.element.id) { index, dictation in
+                let isHovered = hovered == dictation.id
+                // The line between two rows goes while either is under the pointer, so the highlight stands alone.
+                let above = index > 0 ? day.items[index - 1].id : nil
+                HomeTranscriptRow(
+                    dictation: dictation,
+                    timeWidth: timeWidth,
+                    appURL: model.appURL(named: dictation.appName),
+                    isHovered: isHovered,
+                    isCopied: model.copiedID == dictation.id,
+                    isExpanded: model.expanded.contains(dictation.id),
+                    showsLine: index > 0 && !isHovered && hovered != above,
+                    copy: { model.copy(dictation) },
+                    toggle: { model.toggleExpanded(dictation.id) },
+                    delete: { model.delete(id: dictation.id) }
+                )
+                .onHover { inside in
+                    if inside { hovered = dictation.id } else if hovered == dictation.id { hovered = nil }
+                }
+            }
+        }
+    }
+
+    /// Under the last row, after a line: Show More on the left, how many of how many show on the right. Only the
+    /// drawn rows are laid out, so each press adds a few more instead of drawing every transcript kept.
+    private func showMoreRow(hidden: Int) -> some View {
+        let count = min(model.pageSize, hidden)
+        let matching = model.shownTranscripts.count
+        return HStack {
+            Button { model.showMore() } label: {
+                HStack(spacing: 5) {
+                    Text("Show More")
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(HomePalette.accent)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(count == 1 ? "Shows 1 more" : "Shows \(count.formatted()) more")
+            Spacer(minLength: 8)
+            Text("\((matching - hidden).formatted()) of \(matching.formatted())")
+                .font(.system(size: 12.5))
+                .monospacedDigit()
+                .foregroundStyle(HomePalette.soft)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
         .padding(.bottom, 8)
-        .help(hidden == 1 ? "1 older transcript isn't shown" : "\(hidden.formatted()) older transcripts aren't shown")
+        .overlay(alignment: .top) {
+            Rectangle().fill(HomePalette.line).frame(height: 1).padding(.horizontal, 14)
+        }
     }
 
     private var emptyText: String {
@@ -275,13 +307,20 @@ private struct HomeTranscriptRow: View {
                 if isHovered || isCopied {
                     Button(action: copy) {
                         HStack(spacing: 5) {
-                            Image(systemName: isCopied ? "checkmark" : "doc.on.doc").font(.system(size: 10.5, weight: .bold))
-                            Text(isCopied ? "Copied" : "Copy").font(.system(size: 12.5, weight: .semibold))
+                            Image(systemName: isCopied ? "checkmark" : "doc.on.doc").font(.system(size: 10.5, weight: .semibold))
+                            Text(isCopied ? "Copied" : "Copy").font(.system(size: 12.5, weight: .medium))
                         }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 11)
+                        .foregroundStyle(isCopied ? HomePalette.accent : HomePalette.ink)
+                        .padding(.horizontal, 10)
                         .frame(height: Self.copyHeight)
-                        .background(Capsule().fill(HomePalette.copy).shadow(color: HomePalette.copy.opacity(0.5), radius: 5, y: 3))
+                        .background {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(HomePalette.card)
+                                .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(HomePalette.edge, lineWidth: 1)
+                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Copy")
@@ -357,7 +396,7 @@ struct HomeSearchField: View {
         .frame(maxWidth: width == nil ? .infinity : nil)
         .background(shape.fill(HomePalette.card))
         .overlay {
-            shape.strokeBorder(isFocused ? HomePalette.copy : HomePalette.edge, lineWidth: isFocused ? 1.5 : 1)
+            shape.strokeBorder(isFocused ? HomePalette.accent : HomePalette.edge, lineWidth: isFocused ? 1.5 : 1)
         }
         .contentShape(shape)
         .onTapGesture { isFocused = true }

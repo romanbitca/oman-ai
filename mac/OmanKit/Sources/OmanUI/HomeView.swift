@@ -6,10 +6,13 @@ import UIKit
 import OmanCore
 import SwiftUI
 
-/// OmanAI's own window: what it did for the person in a stretch of time, the year at a glance, and their
-/// transcripts.
+/// The Home page of OmanAI's window: what it did for the person in a stretch of time, the year at a glance, and
+/// their recent dictations.
 struct HomeView: View {
     @Bindable var model: HomeViewModel
+    /// Week, Month and All Time sit beside the title when the toolbar holds the pages' tabs, and in the toolbar
+    /// otherwise.
+    var showsPeriodChips = true
     @State private var metric = HomeSummary.MapMetric.words
     var calendar = Calendar.current
     /// For drawing the window as it looks with the pointer on the line, on today's square and on a transcript.
@@ -28,7 +31,14 @@ struct HomeView: View {
                         .tracking(-0.4)
                         .contentTransition(.opacity)
                     Spacer(minLength: 8)
-                    HomeChips(values: HomeSummary.Period.allCases, selection: $model.period) { $0.title }
+                    if showsPeriodChips {
+                        HomeChips(values: HomeSummary.Period.allCases, selection: $model.period) { $0.title }
+                    } else if let range = model.periodRange {
+                        Text(range)
+                            .font(.system(size: 14))
+                            .foregroundStyle(HomePalette.soft)
+                            .contentTransition(.opacity)
+                    }
                 }
                 .padding(.bottom, 14)
 
@@ -57,9 +67,9 @@ struct HomeView: View {
                 HomeColumns(spans: Array(repeating: 6 / max(wide.count, 1), count: wide.count)) {
                     ForEach(Array(wide.enumerated()), id: \.offset) { _, tile in
                         switch tile {
-                        case .timeSaved: HomeTimeSavedTile(summary: summary, isAccent: summary.accentTile == .timeSaved)
+                        case .timeSaved: HomeTimeSavedTile(summary: summary)
                         case .fixes: HomeFixesTile(fixes: summary.fixes, period: summary.period)
-                        case .english: HomeEnglishTile(summary: summary, isAccent: summary.accentTile == .english)
+                        case .english: HomeEnglishTile(summary: summary)
                         case .apps: HomeAppsTile(summary: summary) { model.appURL(named: $0) }
                         case .englishInvite: HomeEnglishInviteTile(keys: model.proofreadKeys, isAlone: wide.count == 1)
                         }
@@ -73,7 +83,10 @@ struct HomeView: View {
                 )
                 .padding(.top, HomeMetrics.gap)
 
-                HomeTranscripts(model: model, pointingAt: showsPointer ? model.transcripts.dropFirst().first?.id : nil)
+                HomeTranscripts(
+                    model: model, title: "Recent Dictations",
+                    pointingAt: showsPointer ? model.transcripts.dropFirst().first?.id : nil
+                )
                     .padding(.top, 22)
             }
             .padding(.horizontal, HomeMetrics.sideMargin)

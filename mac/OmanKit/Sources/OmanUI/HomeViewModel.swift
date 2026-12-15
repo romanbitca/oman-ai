@@ -6,12 +6,36 @@ import OmanCore
 @MainActor
 @Observable
 public final class HomeViewModel {
+    /// The window's pages, listed in the sidebar or in the toolbar's tabs.
+    public enum Page: String, CaseIterable, Identifiable, Sendable {
+        case home, dictations
+
+        public var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .home: "Home"
+            case .dictations: "Dictations"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .home: "house"
+            case .dictations: "waveform"
+            }
+        }
+    }
+
     /// The transcripts of one day, under its heading.
     struct Day: Identifiable, Equatable {
         let title: String
         let items: [SavedDictation]
         var id: String { title }
     }
+
+    /// Posted by Settings when the window's layout is chosen, so an open window switches at once.
+    public static let layoutDidChange = Notification.Name("OmanHomeLayoutDidChange")
 
     @ObservationIgnored private let services: AppServices
     @ObservationIgnored private var copiedTask: Task<Void, Never>?
@@ -23,6 +47,12 @@ public final class HomeViewModel {
     /// Opens Settings. The app shell, which owns that window, sets it.
     @ObservationIgnored public var openSettings: @MainActor () -> Void = {}
 
+    /// The page on show. Each page starts without a search.
+    public var page = Page.home {
+        didSet { if page != oldValue { search = "" } }
+    }
+    /// Where the window puts its pages, as chosen in Settings.
+    public private(set) var layout = HomeLayout.sidebar
     private(set) var summary = HomeSummary()
     private(set) var transcripts: [SavedDictation] = []
     private(set) var history: DictationHistory = .all
@@ -69,10 +99,12 @@ public final class HomeViewModel {
         shownCount = pageSize
     }
 
-    /// Reads only how many transcripts to show, which Settings may have changed while this window was open.
-    public func readTranscriptPageSize() {
+    /// Reads only what Settings may have changed about the window while it was open: how many transcripts to show,
+    /// and its layout.
+    public func readWindowPreferences() {
         guard let preferences = try? services.settings.preferences() else { return }
         setPageSize(preferences.homeTranscripts)
+        layout = preferences.homeLayout
     }
 
     private func setPageSize(_ size: Int) {
@@ -82,11 +114,31 @@ public final class HomeViewModel {
     }
 
     /// The drawn transcripts day by day, newest first.
-    var days: [Day] {
+    var days: [Day] { days(of: shownTranscripts.prefix(shownCount)) }
+
+    /// Every transcript that matches the search, day by day, for the Dictations page.
+    var allDays: [Day] { days(of: shownTranscripts[...]) }
+
+    /// The days the stretch on show covers, such as "14 – 20 December", or since when it counts for All time.
+    var periodRange: String? {
+        let interval: DateInterval?
+        switch period {
+        case .week: interval = calendar.dateInterval(of: .weekOfYear, for: now)
+        case .month: interval = calendar.dateInterval(of: .month, for: now)
+        case .all:
+            return summary.countedSince.map { "Since \($0.formatted(.dateTime.month(.wide).year()))" }
+        }
+        guard let interval else { return nil }
+        // The interval ends at the next stretch's first moment; its last day is the one before.
+        let last = interval.end.addingTimeInterval(-1)
+        return (interval.start..<last).formatted(.interval.day().month(.wide))
+    }
+
+    private func days(of transcripts: ArraySlice<SavedDictation>) -> [Day] {
         var days: [Day] = []
         var title = ""
         var items: [SavedDictation] = []
-        for dictation in shownTranscripts.prefix(shownCount) {
+        for dictation in transcripts {
             let heading = HomeFormat.day(dictation.date, now: now, calendar: calendar)
             if heading != title, !items.isEmpty {
                 days.append(Day(title: title, items: items))
@@ -109,6 +161,7 @@ public final class HomeViewModel {
             let preferences = (try? services.settings.preferences()) ?? AppPreferences()
             history = preferences.dictationHistory
             setPageSize(preferences.homeTranscripts)
+            layout = preferences.homeLayout
             proofreadKeys = preferences.combo(for: .proofread)?.displayString
             dictationKeys = (preferences.dictationHoldKey ?? preferences.dictationLongKey)?.displayName
                 ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString

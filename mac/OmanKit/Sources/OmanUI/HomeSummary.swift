@@ -191,14 +191,6 @@ struct HomeSummary: Equatable {
         return [WideTile.timeSaved, .fixes, .english, .apps, .englishInvite].filter { kept.contains(Self.order($0)) }
     }
 
-    /// The one tile of the second row in colour.
-    var accentTile: WideTile? {
-        let tiles = wideTiles
-        if tiles.contains(.english) { return .english }
-        if tiles.contains(.timeSaved) { return .timeSaved }
-        return nil
-    }
-
     private static func order(_ tile: WideTile) -> Int {
         switch tile {
         case .timeSaved: 0

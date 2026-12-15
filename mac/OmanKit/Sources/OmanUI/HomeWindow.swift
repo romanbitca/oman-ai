@@ -1,35 +1,50 @@
 #if os(macOS)
 import AppKit
+import Observation
+import OmanCore
 import SwiftUI
 
-/// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again: a plain macOS window
-/// whose toolbar opens Settings. Search is in the page, over the transcripts it searches.
+/// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again. Its pages, Home and
+/// Dictations, are listed in a sidebar or as tabs in the toolbar, as chosen in Settings, and the toolbar opens
+/// Settings. Search is in each page, over the transcripts it searches.
 @MainActor
 public final class HomeWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
     private let model: HomeViewModel
+    private var layout: HomeLayout
+
     static let settingsItem = NSToolbarItem.Identifier("OmanHomeSettings")
+    static let periodItem = NSToolbarItem.Identifier("OmanHomePeriod")
+    static let pagesItem = NSToolbarItem.Identifier("OmanHomePages")
+
+    static let sidebarWidth: CGFloat = 200
 
     public init(model: HomeViewModel) {
         self.model = model
-        let window = NSWindow(contentViewController: NSHostingController(rootView: HomeView(model: model)))
+        layout = model.layout
+        let window = NSWindow(
+            contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
+        )
         window.title = "OmanAI"
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.titleVisibility = .hidden
         // The bar above the page is the page's own colour, so the window reads as one sheet.
         window.titlebarAppearsTransparent = true
         window.backgroundColor = HomePalette.pageNSColor
         window.isReleasedWhenClosed = false
-        let visible = NSScreen.main?.visibleFrame.height ?? HomeMetrics.windowSize.height
-        window.setContentSize(NSSize(width: HomeMetrics.windowSize.width, height: min(HomeMetrics.windowSize.height, visible - 80)))
-        window.contentMinSize = HomeMetrics.minWindowSize
-        window.center()
         super.init(window: window)
         window.delegate = self
 
-        let toolbar = NSToolbar(identifier: "OmanHome")
-        toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
-        window.toolbar = toolbar
-        window.toolbarStyle = .unified
+        install(layout)
+        let visible = NSScreen.main?.visibleFrame.height ?? HomeMetrics.windowSize.height
+        window.setContentSize(NSSize(
+            width: HomeMetrics.windowSize.width + extraWidth(for: layout),
+            height: min(HomeMetrics.windowSize.height, visible - 80)
+        ))
+        window.center()
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(layoutWasChosen), name: HomeViewModel.layoutDidChange, object: nil
+        )
+        watchModel()
     }
 
     @available(*, unavailable)
@@ -38,8 +53,88 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
         fatalError("init(coder:) is not used")
     }
 
+    // MARK: Layout
+
+    /// The width the sidebar adds to the window.
+    private func extraWidth(for layout: HomeLayout) -> CGFloat {
+        layout == .sidebar ? Self.sidebarWidth : 0
+    }
+
+    /// Puts the pages in the window as `layout` lays them out, with its toolbar.
+    private func install(_ layout: HomeLayout) {
+        guard let window else { return }
+        let pages = NSHostingController(rootView: HomePages(model: model, layout: layout))
+        // The window keeps the size it is given; the pages fit themselves to it.
+        pages.sizingOptions = []
+        switch layout {
+        case .sidebar:
+            let sidebarHost = NSHostingController(rootView: HomeSidebar(model: model))
+            sidebarHost.sizingOptions = []
+            let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
+            sidebar.minimumThickness = 170
+            sidebar.maximumThickness = 280
+            sidebar.canCollapse = true
+            let content = NSSplitViewItem(viewController: pages)
+            content.minimumThickness = HomeMetrics.minWindowSize.width
+            let split = NSSplitViewController()
+            split.addSplitViewItem(sidebar)
+            split.addSplitViewItem(content)
+            split.splitView.autosaveName = "OmanHomeSidebar"
+            // The sidebar runs to the top of the window, under the traffic lights.
+            window.styleMask.insert(.fullSizeContentView)
+            window.contentViewController = split
+        case .tabs:
+            window.styleMask.remove(.fullSizeContentView)
+            window.contentViewController = pages
+        }
+        window.contentMinSize = NSSize(
+            width: HomeMetrics.minWindowSize.width + extraWidth(for: layout), height: HomeMetrics.minWindowSize.height
+        )
+
+        let toolbar = NSToolbar(identifier: "OmanHome.\(layout.rawValue)")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.centeredItemIdentifiers = [layout == .sidebar ? Self.periodItem : Self.pagesItem]
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
+        updateToolbar()
+    }
+
+    /// Switches to the layout chosen in Settings, if it changed. The page area keeps its width: the window grows or
+    /// shrinks by the sidebar, within the screen.
+    private func followChosenLayout() {
+        let chosen = model.layout
+        guard chosen != layout, let window else { return }
+        let frame = window.frame
+        let change = extraWidth(for: chosen) - extraWidth(for: layout)
+        layout = chosen
+        install(chosen)
+        var target = frame
+        target.size.width = max(frame.width + change, window.contentMinSize.width)
+        if let visible = window.screen?.visibleFrame {
+            target.size.width = min(target.width, visible.width)
+            target.origin.x = min(max(target.minX, visible.minX), visible.maxX - target.width)
+        }
+        window.setFrame(target, display: true)
+        restFocus()
+    }
+
+    @objc private func layoutWasChosen() {
+        model.readWindowPreferences()
+        followChosenLayout()
+    }
+
+    // MARK: Toolbar
+
+    private static let periodTitles = ["Week", "Month", "All Time"]
+
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, Self.settingsItem]
+        switch layout {
+        case .sidebar:
+            [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.periodItem, .flexibleSpace, Self.settingsItem]
+        case .tabs:
+            [.flexibleSpace, Self.pagesItem, .flexibleSpace, Self.settingsItem]
+        }
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -49,25 +144,99 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
     public func toolbar(
         _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
-        guard identifier == Self.settingsItem else { return nil }
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Settings")
-        item.label = "Settings"
-        item.toolTip = "OmanAI Settings"
-        item.isBordered = true
-        item.target = self
-        item.action = #selector(openSettings)
-        return item
+        switch identifier {
+        case Self.settingsItem:
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Settings")
+            item.label = "Settings"
+            item.toolTip = "OmanAI Settings"
+            item.isBordered = true
+            item.target = self
+            item.action = #selector(openSettings)
+            return item
+        case Self.periodItem:
+            let group = NSToolbarItemGroup(
+                itemIdentifier: identifier, titles: Self.periodTitles, selectionMode: .selectOne,
+                labels: Self.periodTitles, target: self, action: #selector(periodChosen(_:))
+            )
+            group.label = "Period"
+            group.controlRepresentation = .expanded
+            group.selectedIndex = HomeSummary.Period.allCases.firstIndex(of: model.period) ?? 0
+            return group
+        case Self.pagesItem:
+            let titles = HomeViewModel.Page.allCases.map(\.title)
+            let group = NSToolbarItemGroup(
+                itemIdentifier: identifier, titles: titles, selectionMode: .selectOne,
+                labels: titles, target: self, action: #selector(pageChosen(_:))
+            )
+            group.label = "Pages"
+            group.controlRepresentation = .expanded
+            group.selectedIndex = HomeViewModel.Page.allCases.firstIndex(of: model.page) ?? 0
+            return group
+        default:
+            return nil
+        }
+    }
+
+    @objc private func periodChosen(_ sender: NSToolbarItemGroup) {
+        let periods = HomeSummary.Period.allCases
+        guard periods.indices.contains(sender.selectedIndex) else { return }
+        model.period = periods[sender.selectedIndex]
+    }
+
+    @objc private func pageChosen(_ sender: NSToolbarItemGroup) {
+        let pages = HomeViewModel.Page.allCases
+        guard pages.indices.contains(sender.selectedIndex) else { return }
+        model.page = pages[sender.selectedIndex]
     }
 
     @objc func openSettings() {
         model.openSettings()
     }
 
+    /// Keeps the toolbar in step with the page: Week, Month and All Time belong to Home, and in the sidebar layout
+    /// they are in the toolbar only while Home is on show.
+    private func updateToolbar() {
+        guard let toolbar = window?.toolbar else { return }
+        if layout == .sidebar {
+            let index = toolbar.items.firstIndex { $0.itemIdentifier == Self.periodItem }
+            if model.page == .home, index == nil,
+               let space = toolbar.items.firstIndex(where: { $0.itemIdentifier == .flexibleSpace }) {
+                toolbar.insertItem(withItemIdentifier: Self.periodItem, at: space + 1)
+            } else if model.page != .home, let index {
+                toolbar.removeItem(at: index)
+            }
+        }
+        for item in toolbar.items {
+            guard let group = item as? NSToolbarItemGroup else { continue }
+            if item.itemIdentifier == Self.periodItem {
+                group.selectedIndex = HomeSummary.Period.allCases.firstIndex(of: model.period) ?? 0
+            } else if item.itemIdentifier == Self.pagesItem {
+                group.selectedIndex = HomeViewModel.Page.allCases.firstIndex(of: model.page) ?? 0
+            }
+        }
+    }
+
+    /// Follows the page and the period, which the sidebar and the pages change as well as the toolbar.
+    private func watchModel() {
+        withObservationTracking {
+            _ = model.page
+            _ = model.period
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.updateToolbar()
+                self?.watchModel()
+            }
+        }
+    }
+
+    // MARK: Showing
+
     /// Brings the window to the front. Nothing in it starts with the keyboard: left to AppKit, the search field
     /// would take it, and show its ring, every time the window opens.
     public func show() {
         model.showFirstTranscripts()
+        followChosenLayout()
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
         restFocus()
@@ -76,7 +245,8 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
     /// Picks up what changed elsewhere while the window was behind, such as how many transcripts to show, chosen in
     /// Settings, which doesn't make the app active again.
     public func windowDidBecomeKey(_ notification: Notification) {
-        model.readTranscriptPageSize()
+        model.readWindowPreferences()
+        followChosenLayout()
     }
 
     /// Hands the keyboard back to the window itself.

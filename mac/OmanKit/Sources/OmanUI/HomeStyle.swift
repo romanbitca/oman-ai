@@ -5,9 +5,10 @@ import UIKit
 #endif
 import SwiftUI
 
-/// The colours of OmanAI's own window, each in a light and a dark form, and the brand's two gradients.
+/// The colours of OmanAI's own window, each in a light and a dark form: white cards on a quiet grey page, with one
+/// accent, blue, for everything that is drawn in colour.
 enum HomePalette {
-    static let page = dynamic(light: 0xF4F6FA, dark: 0x17181B)
+    static let page = dynamic(light: 0xF5F5F7, dark: 0x17181B)
     static let card = dynamic(light: 0xFFFFFF, dark: 0x232428)
     static let ink = dynamic(light: 0x0E1116, dark: 0xF3F4F6)
     static let dim = dynamic(light: 0x56606E, dark: 0xA3ACB9)
@@ -19,66 +20,29 @@ enum HomePalette {
     static let edge = dynamic(light: 0x0E1116, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.07)
     static let chip = dynamic(light: 0x0E1116, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.07)
     static let track = dynamic(light: 0x0E1116, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.08)
-    static let hover = dynamic(light: 0x17CF9B, dark: 0x17CF9B, lightAlpha: 0.10, darkAlpha: 0.16)
-    static let shadow = dynamic(light: 0x10224A, dark: 0x000000, lightAlpha: 0.10, darkAlpha: 0.45)
-    static let green = dynamic(light: 0x067A5F, dark: 0x3DDCAE)
-    static let violet = dynamic(light: 0x5B4CF5, dark: 0xA59CFF)
-    static let teal = dynamic(light: 0x0A9AA0, dark: 0x35C6CC)
-    static let orange = Color(hex: 0xF76707)
-    static let mint = Color(hex: 0x17CF9B)
-    static let blue = Color(hex: 0x1F6FD0)
-    static let copy = Color(hex: 0x0AA37F)
+    static let hover = dynamic(light: 0x0E1116, dark: 0xFFFFFF, lightAlpha: 0.045, darkAlpha: 0.06)
+    static let shadow = dynamic(light: 0x10224A, dark: 0x000000, lightAlpha: 0.04, darkAlpha: 0.30)
+    /// The window's one colour.
+    static let accent = dynamic(light: 0x1B66C9, dark: 0x4C93F0)
+    /// The accent made light, for a second part beside the accent, such as rewritten beside proofread.
+    static let accentSoft = dynamic(light: 0x9DBBE8, dark: 0x2F5E9E)
+    static let accentPale = dynamic(light: 0xCFDDF3, dark: 0x1E3354)
 
-    /// The year map's four shades for words, mint into blue, and for fixes, in violet.
-    static let map1 = dynamic(light: 0xB9F1E0, dark: 0x1D5C57)
-    static let map2 = dynamic(light: 0x5CDCB8, dark: 0x178F7F)
-    static let map3 = dynamic(light: 0x12B3A0, dark: 0x17CF9B)
-    static let map4 = dynamic(light: 0x1F6FD0, dark: 0x6FB1FF)
-    static let fix1 = dynamic(light: 0xDDD6FF, dark: 0x3A3470)
-    static let fix2 = dynamic(light: 0xB3A5FB, dark: 0x5A4FC0)
-    static let fix3 = dynamic(light: 0x8A72F6, dark: 0x8A7BF6)
-    static let fix4 = dynamic(light: 0x5B4CF5, dark: 0xB9B0FF)
+    /// The year map's four shades, light into the accent, for words and for fixes alike.
+    static let map1 = accentPale
+    static let map2 = accentSoft
+    static let map3 = dynamic(light: 0x5E8FD6, dark: 0x3A78CC)
+    static let map4 = accent
+    static let fix1 = map1
+    static let fix2 = map2
+    static let fix3 = map3
+    static let fix4 = map4
 
     #if os(macOS)
-    static var pageNSColor: NSColor { nsDynamic(light: 0xF4F6FA, dark: 0x17181B) }
+    static var pageNSColor: NSColor { nsDynamic(light: 0xF5F5F7, dark: 0x17181B) }
     #endif
 
-    /// The first tile: OmanAI's teal into blue, with violet rising from one corner and light falling on the other.
-    static var heroFill: some View {
-        ZStack {
-            LinearGradient(
-                stops: [
-                    .init(color: Color(hex: 0x19D3A2), location: 0),
-                    .init(color: Color(hex: 0x0C9EA3), location: 0.5),
-                    .init(color: blue, location: 1),
-                ],
-                startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 0.9)
-            )
-            // Violet only rises from the far corner, so the tile stays OmanAI's teal for most of its width.
-            RadialGradient(
-                colors: [Color(hex: 0x5B4CF5), Color(hex: 0x5B4CF5).opacity(0)],
-                center: .bottomTrailing, startRadius: 0, endRadius: 270
-            )
-            RadialGradient(colors: [.white.opacity(0.20), .white.opacity(0)], center: .topLeading, startRadius: 0, endRadius: 330)
-        }
-    }
-
-    /// The one coloured tile of the second row: violet into pink.
-    static var accentFill: some View {
-        ZStack {
-            LinearGradient(
-                stops: [
-                    .init(color: Color(hex: 0x7B5CF7), location: 0),
-                    .init(color: Color(hex: 0xC14FD0), location: 0.55),
-                    .init(color: Color(hex: 0xF0568B), location: 1),
-                ],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            )
-            RadialGradient(colors: [.white.opacity(0.18), .white.opacity(0)], center: .topLeading, startRadius: 0, endRadius: 200)
-        }
-    }
-
-    static let barFill = LinearGradient(colors: [mint, blue], startPoint: .leading, endPoint: .trailing)
+    static let barFill = accent
 
     #if os(macOS)
     private static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
@@ -163,7 +127,7 @@ struct HomeColumns: Layout {
     }
 }
 
-/// A tile: a rounded card, white or in colour.
+/// A tile: a white rounded card.
 struct HomeTile<Fill: View, Content: View>: View {
     var height: CGFloat
     var glow: Color = HomePalette.shadow
@@ -206,7 +170,7 @@ struct HomeLabel: View {
     }
 }
 
-/// A large rounded figure with its unit beside it.
+/// A large figure with its unit beside it.
 struct HomeFigure: View {
     let value: String
     var unit: String?
@@ -216,7 +180,7 @@ struct HomeFigure: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(value)
-                .font(.system(size: size, weight: .bold, design: .rounded))
+                .font(.system(size: size, weight: .bold))
                 .tracking(-size / 32)
                 .contentTransition(.numericText())
             if let unit {

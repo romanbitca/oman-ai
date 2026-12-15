@@ -43,8 +43,8 @@ struct HomeChips<Value: Hashable & Identifiable>: View {
 
 // MARK: The first tile
 
-/// The stretch's line: a smooth curve through what each step held, lit from below, with a mark on now. Moving the
-/// pointer along it says what each step held.
+/// The stretch's line: a smooth curve through what each step held, faintly filled below, that stops at now with a
+/// mark; the steps still to come are a dotted line. Moving the pointer along it says what each step held.
 struct HomeVoice: View {
     let values: [Int]
     let nowIndex: Int?
@@ -82,10 +82,11 @@ struct HomeVoice: View {
         }
     }
 
-    private func curve(_ points: [CGPoint], width: CGFloat) -> Path {
+    /// Through `points`, from the tile's left edge, and on to its right edge only when `reachesEnd`.
+    private func curve(_ points: [CGPoint], width: CGFloat, reachesEnd: Bool) -> Path {
         var path = Path()
         guard let first = points.first, let last = points.last else { return path }
-        let all = [CGPoint(x: 0, y: first.y)] + points + [CGPoint(x: width, y: last.y)]
+        let all = [CGPoint(x: 0, y: first.y)] + points + (reachesEnd ? [CGPoint(x: width, y: last.y)] : [])
         path.move(to: all[0])
         for (from, to) in zip(all, all.dropFirst()) {
             let middle = (from.x + to.x) / 2
@@ -98,27 +99,43 @@ struct HomeVoice: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let points = points(in: width)
-            let line = curve(points, width: width)
+            // The steps after now haven't happened: the line stops at now.
+            let drawn = nowIndex.map { Array(points.prefix($0 + 1)) } ?? points
+            let reachesEnd = drawn.count == points.count
+            let line = curve(drawn, width: width, reachesEnd: reachesEnd)
+            let lineEnd = reachesEnd ? width : (drawn.last?.x ?? 0)
             ZStack(alignment: .topLeading) {
                 Group {
                     Path { path in
                         path.addPath(line)
-                        path.addLine(to: CGPoint(x: width, y: Self.lineHeight))
+                        path.addLine(to: CGPoint(x: lineEnd, y: Self.lineHeight))
                         path.addLine(to: CGPoint(x: 0, y: Self.lineHeight))
                         path.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [.white.opacity(0.30), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [HomePalette.accent.opacity(0.14), HomePalette.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
                     .frame(height: Self.lineHeight, alignment: .top)
 
-                    line.stroke(.white.opacity(0.55), style: StrokeStyle(lineWidth: 7, lineCap: .round)).blur(radius: 5)
-                    line.stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    Path { path in
+                        path.move(to: CGPoint(x: 0, y: Self.lineHeight))
+                        path.addLine(to: CGPoint(x: lineEnd, y: Self.lineHeight))
+                    }
+                    .stroke(HomePalette.line, lineWidth: 1)
+                    if !reachesEnd {
+                        Path { path in
+                            path.move(to: CGPoint(x: lineEnd + 8, y: Self.lineHeight))
+                            path.addLine(to: CGPoint(x: width, y: Self.lineHeight))
+                        }
+                        .stroke(HomePalette.soft.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [1.5, 4]))
+                    }
 
-                    ForEach(Array(points.enumerated()), id: \.offset) { index, point in
+                    line.stroke(HomePalette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+
+                    ForEach(Array(drawn.enumerated()), id: \.offset) { index, point in
                         if index == nowIndex {
-                            Circle().fill(.white.opacity(0.22)).frame(width: 22, height: 22).position(point)
-                            Circle().fill(.white).frame(width: 11, height: 11).position(point)
+                            Circle().fill(HomePalette.accent.opacity(0.2)).frame(width: 20, height: 20).position(point)
+                            Circle().fill(HomePalette.accent).frame(width: 10, height: 10).position(point)
                         } else if points.count <= 8 {
-                            Circle().fill(.white.opacity(values[index] > 0 ? 0.75 : 0.4)).frame(width: 6, height: 6).position(point)
+                            Circle().fill(HomePalette.accent).frame(width: 6, height: 6).position(point)
                         }
                     }
 
@@ -126,16 +143,12 @@ struct HomeVoice: View {
                         let x = width / CGFloat(max(values.count, 1)) * (CGFloat(label.step) + 0.5)
                         Group {
                             if label.isNow {
-                                Text(label.text)
-                                    .foregroundStyle(Color(hex: 0x0C7F8E))
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(.white).shadow(color: Color(hex: 0x083A5E).opacity(0.25), radius: 4, y: 2))
+                                Text(label.text).fontWeight(.bold).foregroundStyle(HomePalette.ink)
                             } else {
-                                Text(label.text).foregroundStyle(.white.opacity(0.62))
+                                Text(label.text).foregroundStyle(HomePalette.soft)
                             }
                         }
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .medium))
                         .fixedSize()
                         // Kept inside the tile at its two ends.
                         .position(x: min(max(x, label.text.count > 4 ? 52 : 38), width - (label.text.count > 4 ? 52 : 38)), y: Self.height - 18)
@@ -150,9 +163,9 @@ struct HomeVoice: View {
                         path.move(to: point)
                         path.addLine(to: CGPoint(x: point.x, y: Self.lineHeight))
                     }
-                    .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                    Circle().fill(.white.opacity(0.25)).frame(width: 22, height: 22).position(point)
-                    Circle().fill(.white).frame(width: 11, height: 11).position(point)
+                    .stroke(HomePalette.soft.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    Circle().fill(HomePalette.accent.opacity(0.2)).frame(width: 20, height: 20).position(point)
+                    Circle().fill(HomePalette.accent).frame(width: 10, height: 10).position(point)
                     let said = tip(hovered)
                     HomeTip(title: said.when, text: said.what)
                         // To the right of the mark where there is room, else to its left, and never past the tile.
@@ -228,7 +241,7 @@ struct HomeHeroTile: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HomeMetrics.tileRadius, style: .continuous)
         ZStack(alignment: .bottom) {
-            HomePalette.heroFill
+            HomePalette.card
             words
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
@@ -244,7 +257,7 @@ struct HomeHeroTile: View {
         .frame(maxWidth: .infinity, minHeight: HomeMetrics.heroHeight, maxHeight: HomeMetrics.heroHeight)
         .clipShape(shape)
         .overlay { shape.strokeBorder(HomePalette.edge, lineWidth: 1) }
-        .shadow(color: Color(hex: 0x143CA0).opacity(0.32), radius: 10, x: 0, y: 6)
+        .shadow(color: HomePalette.shadow, radius: 10, x: 0, y: 6)
     }
 
     private var words: some View {
@@ -255,25 +268,25 @@ struct HomeHeroTile: View {
                     .frame(width: 16, height: 16)
                 Text(title).font(.system(size: 13, weight: .semibold))
             }
-            .foregroundStyle(.white.opacity(0.9))
+            .foregroundStyle(HomePalette.dim)
             .padding(.top, 4)
 
             if summary.hero == .welcome {
                 Text("Speak or fix your first text")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold))
                     .tracking(-0.8)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomePalette.ink)
                     .padding(.top, 10)
                 Text(welcome)
                     .font(.system(size: 14))
-                    .foregroundStyle(.white.opacity(0.86))
+                    .foregroundStyle(HomePalette.dim)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             } else {
                 Text((summary.hero == .fixes ? summary.fixes.total : summary.words).formatted())
-                    .font(.system(size: 84, weight: .bold, design: .rounded))
+                    .font(.system(size: 84, weight: .bold))
                     .tracking(-3)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HomePalette.ink)
                     .contentTransition(.numericText())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -281,7 +294,7 @@ struct HomeHeroTile: View {
                     .padding(.top, 2)
                 Text(summary.hero == .fixes ? fixesDetail : HomeFormat.heroDetail(summary))
                     .font(.system(size: 14))
-                    .foregroundStyle(.white.opacity(0.86))
+                    .foregroundStyle(HomePalette.dim)
                     .lineLimit(1)
                     .padding(.top, 2)
             }
@@ -307,7 +320,7 @@ struct HomeStreakTile: View {
     var body: some View {
         HomeTile(height: HomeMetrics.smallHeight) {
             VStack(alignment: .leading, spacing: 0) {
-                HomeLabel(symbol: "flame.fill", title: "Streak", color: HomePalette.orange)
+                HomeLabel(symbol: "flame", title: "Streak")
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     HomeFigure(value: streak.days.formatted(), unit: HomeFormat.days(streak.days))
                     Spacer(minLength: 4)
@@ -322,11 +335,15 @@ struct HomeStreakTile: View {
                         let isOn = index < streak.week.count && streak.week[index]
                         VStack(spacing: 4) {
                             Circle()
-                                .fill(isOn
-                                    ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xFFB347), HomePalette.orange], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    : AnyShapeStyle(HomePalette.off))
-                                .frame(width: 16, height: 16)
-                                .shadow(color: isOn ? HomePalette.orange.opacity(0.45) : .clear, radius: 3, y: 2)
+                                .fill(isOn ? HomePalette.accent : HomePalette.off)
+                                .frame(width: 12, height: 12)
+                                // Today has a ring, done or not.
+                                .padding(3)
+                                .overlay {
+                                    if index == streak.todayIndex {
+                                        Circle().strokeBorder(HomePalette.ink, lineWidth: 1.5)
+                                    }
+                                }
                             Text(letters[index])
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(index == streak.todayIndex ? HomePalette.ink : HomePalette.soft)
@@ -349,7 +366,7 @@ struct HomeSpeedTile: View {
         HomeTile(height: HomeMetrics.smallHeight) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    HomeLabel(symbol: "bolt.fill", title: "Speed", color: HomePalette.teal)
+                    HomeLabel(symbol: "bolt", title: "Speed")
                     Spacer(minLength: 4)
                     if let times = summary.timesFasterThanTyping {
                         // On a phone's narrow tile only the figure fits; the bars below say against what.
@@ -384,11 +401,8 @@ struct HomeSpeedTile: View {
     private func timesChip(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(HomePalette.teal)
+            .foregroundStyle(HomePalette.accent)
             .lineLimit(1)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(HomePalette.copy.opacity(0.13)))
             .fixedSize()
     }
 
@@ -421,7 +435,7 @@ struct HomeDictateTipTile: View {
     var body: some View {
         HomeTile(height: HomeMetrics.smallHeight) {
             VStack(alignment: .leading, spacing: 0) {
-                HomeLabel(symbol: "mic.fill", title: "Dictate", color: HomePalette.teal)
+                HomeLabel(symbol: "mic", title: "Dictate")
                 Text(Self.title(keys: keys))
                     .font(.system(size: 15, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
@@ -440,15 +454,12 @@ struct HomeDictateTipTile: View {
 
 struct HomeTimeSavedTile: View {
     let summary: HomeSummary
-    let isAccent: Bool
 
     var body: some View {
         let saved = HomeFormat.saved(minutes: summary.minutesSaved)
-        HomeAccentTile(isAccent: isAccent) {
-            HomeClockRings().frame(width: 128, height: 128).offset(x: 34, y: 40).opacity(isAccent ? 0.8 : 0)
-        } content: { ink, note in
+        HomeAccentTile { ink, note in
             VStack(alignment: .leading, spacing: 0) {
-                HomeLabel(symbol: "clock", title: "Time saved", color: isAccent ? .white.opacity(0.92) : HomePalette.violet)
+                HomeLabel(symbol: "clock", title: "Time saved")
                 HomeFigure(value: saved.value, unit: saved.unit, size: 50, unitColor: ink).foregroundStyle(ink).padding(.top, 4)
                 Text(summary.words > 0 ? "against typing the same\n\(summary.words.formatted()) words" : "against typing the same words")
                     .font(.system(size: 12.5))
@@ -462,41 +473,16 @@ struct HomeTimeSavedTile: View {
     }
 }
 
-/// A tile of the second row that is drawn in colour when it is the row's accent, and as a white card otherwise.
-struct HomeAccentTile<Decoration: View, Content: View>: View {
-    let isAccent: Bool
-    @ViewBuilder var decoration: Decoration
+/// A tile of the second row whose figure stands out. Every tile is a white card now; the one in colour went with
+/// the quiet look.
+struct HomeAccentTile<Content: View>: View {
     /// Given the colours for the figure and for the note under it.
     @ViewBuilder var content: (Color, Color) -> Content
 
     var body: some View {
-        HomeTile(
-            height: HomeMetrics.wideHeight,
-            glow: isAccent ? Color(hex: 0xAA3CAA).opacity(0.32) : HomePalette.shadow
-        ) {
-            ZStack(alignment: .bottomTrailing) {
-                if isAccent { HomePalette.accentFill } else { HomePalette.card }
-                decoration
-            }
-        } content: {
-            content(isAccent ? .white : HomePalette.ink, isAccent ? .white.opacity(0.88) : HomePalette.dim)
+        HomeTile(height: HomeMetrics.wideHeight) {
+            content(HomePalette.ink, HomePalette.dim)
         }
-    }
-}
-
-private struct HomeClockRings: View {
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(.white.opacity(0.16), lineWidth: 2)
-            Circle().strokeBorder(.white.opacity(0.2), lineWidth: 2).padding(17)
-            Path { path in
-                path.move(to: CGPoint(x: 64, y: 32))
-                path.addLine(to: CGPoint(x: 64, y: 64))
-                path.addLine(to: CGPoint(x: 85, y: 77))
-            }
-            .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -506,16 +492,16 @@ struct HomeFixesTile: View {
 
     private var kinds: [(name: String, count: Int, color: Color)] {
         [
-            ("proofread", fixes.proofread, Color(hex: 0x0AA37F)),
-            ("rewritten", fixes.rewritten, HomePalette.mint),
-            ("composed", fixes.composed, Color(hex: 0x9BE8D0)),
+            ("proofread", fixes.proofread, HomePalette.accent),
+            ("rewritten", fixes.rewritten, HomePalette.accentSoft),
+            ("composed", fixes.composed, HomePalette.accentPale),
         ].filter { $0.count > 0 }
     }
 
     var body: some View {
         HomeTile(height: HomeMetrics.wideHeight) {
             VStack(alignment: .leading, spacing: 0) {
-                HomeLabel(symbol: "checkmark", title: "Fixes", color: HomePalette.green)
+                HomeLabel(symbol: "checkmark", title: "Fixes")
                 HomeFigure(value: fixes.total.formatted(), size: 50).padding(.top, 4)
                 if kinds.isEmpty {
                     Text(period == .week ? "None put back this week" : "None put back in this stretch")
@@ -556,18 +542,15 @@ struct HomeFixesTile: View {
 
 struct HomeEnglishTile: View {
     let summary: HomeSummary
-    let isAccent: Bool
 
     var body: some View {
-        HomeAccentTile(isAccent: isAccent) {
-            EmptyView()
-        } content: { ink, note in
+        HomeAccentTile { ink, note in
             VStack(alignment: .leading, spacing: 0) {
-                HomeLabel(symbol: "sparkles", title: "Your English", color: isAccent ? .white.opacity(0.92) : HomePalette.violet)
+                HomeLabel(symbol: "text.badge.checkmark", title: "Your English")
                 if let english = summary.english {
                     HStack(alignment: .center, spacing: 10) {
                         HomeFigure(value: HomeFormat.corrections(english.average), size: 50).foregroundStyle(ink)
-                        HomeTrendLine(values: english.weeks.compactMap { $0 }, color: ink)
+                        HomeTrendLine(values: english.weeks.compactMap { $0 }, color: HomePalette.accent)
                             .frame(maxWidth: 104, maxHeight: 40)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -617,7 +600,7 @@ struct HomeTrendLine: View {
                             path.addCurve(to: to, control1: CGPoint(x: middle, y: from.y), control2: CGPoint(x: middle, y: to.y))
                         }
                     }
-                    .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     if let last = points.last {
                         Circle().fill(color.opacity(0.25)).frame(width: 20, height: 20).position(last)
                         Circle().fill(color).frame(width: 9, height: 9).position(last)
@@ -662,7 +645,7 @@ struct HomeAppsTile: View {
     var body: some View {
         HomeTile(height: HomeMetrics.wideHeight) {
             VStack(alignment: .leading, spacing: 0) {
-                HomeLabel(title: summary.hero == .fixes ? "Where you fix" : "Where you dictate")
+                HomeLabel(symbol: "square.grid.2x2", title: summary.hero == .fixes ? "Where you fix" : "Where you dictate")
                 if summary.apps.isEmpty {
                     Text(summary.period == .week ? "Nothing this week yet" : "Nothing in this stretch yet")
                         .font(.system(size: 12.5))
@@ -709,7 +692,7 @@ struct HomeEnglishInviteTile: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HomeLabel(symbol: "sparkles", title: "Your English", color: HomePalette.violet)
+            HomeLabel(symbol: "text.badge.checkmark", title: "Your English")
             Text("Proofread a message and see how many corrections it needed, week by week.")
                 .font(.system(size: 12.5))
                 .foregroundStyle(HomePalette.dim)
@@ -729,24 +712,12 @@ struct HomeEnglishInviteTile: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
-        .background(
-            Capsule()
-                .fill(LinearGradient(colors: [Color(hex: 0x5B4CF5), Color(hex: 0x8A5CF6)], startPoint: .leading, endPoint: .trailing))
-                .shadow(color: Color(hex: 0x5B4CF5).opacity(0.5), radius: 5, y: 3)
-        )
+        .background(Capsule().fill(HomePalette.accent))
         .fixedSize()
     }
 
     var body: some View {
         HomeTile(height: isAlone ? 84 : HomeMetrics.wideHeight) {
-            ZStack {
-                HomePalette.card
-                LinearGradient(
-                    stops: [.init(color: HomePalette.violet.opacity(0.11), location: 0), .init(color: HomePalette.violet.opacity(0), location: 0.7)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
-            }
-        } content: {
             Group {
                 if isAlone {
                     HStack(alignment: .center, spacing: 16) {

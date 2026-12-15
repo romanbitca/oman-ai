@@ -234,6 +234,15 @@ The pill's chip names and switches the language as well as the model; extra dict
 
 Spellings learned from the fixes the person makes, kept in Your words and used by dictation and the writing tools.
 
+## W21: OmanAI's window redesign [IN PROGRESS]
+
+Step 1 of the meetings build (see DECISIONS.md, 2026-12-15): Home in the quiet tiles look, a Dictations page, and a sidebar or tabs layout chosen in Settings with a picture of each.
+
+Acceptance:
+- Home and Dictations are in the sidebar by default, and in the toolbar's tabs with Tabs chosen; switching in Settings changes an open window at once
+- Home keeps the last few transcripts with Show More; Dictations lists them all and searches all
+- Nothing jumps when a row shows Copy, and search stays in the list's heading
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).

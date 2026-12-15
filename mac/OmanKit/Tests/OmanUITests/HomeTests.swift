@@ -311,13 +311,11 @@ import Testing
         #expect(new.hero == .welcome)
         #expect(new.smallTiles == [.streak, .dictateTip])
         #expect(new.wideTiles == [.englishInvite])
-        #expect(new.accentTile == nil)
 
         let dictating = summary(.week, counts: [said(now, words: 1_100, seconds: 600)], now: now, calendar)
         #expect(dictating.hero == .words)
         #expect(dictating.smallTiles == [.streak, .speed])
         #expect(dictating.wideTiles == [.timeSaved, .apps, .englishInvite])
-        #expect(dictating.accentTile == .timeSaved)
         #expect(HomeFormat.heroDetail(dictating) == "1 dictation · 10 min · about 4 pages")
 
         // With fixes and measured proofreads there is more to say than fits, so time saved moves under the number.
@@ -325,7 +323,6 @@ import Testing
             .week, counts: [said(now, words: 1_100, seconds: 600)], actions: [proofread(now, changes: 2)], now: now, calendar
         )
         #expect(both.wideTiles == [.fixes, .english, .apps])
-        #expect(both.accentTile == .english)
         #expect(HomeFormat.heroDetail(both) == "1 dictation · 10 min · about 18 min saved")
 
         let writing = summary(.week, actions: [proofread(now, changes: 2)], now: now, calendar)
@@ -466,10 +463,47 @@ import Testing
         var preferences = try harness.settings.preferences()
         preferences.homeTranscripts = 10
         try harness.settings.setPreferences(preferences)
-        home.readTranscriptPageSize()
+        home.readWindowPreferences()
         #expect(home.days.flatMap(\.items).count == 10)
         home.showMore()
         #expect(home.hiddenCount == 0)
+    }
+
+    @Test func theDictationsPageListsEveryMatchingTranscriptAndAPageStartsWithoutASearch() throws {
+        let harness = Harness()
+        let said = (0..<12).map { dictation(TimeInterval(60 * $0), "Said \($0)") }
+        harness.dictations.seed(said)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+
+        #expect(home.days.flatMap(\.items).count == 5)
+        #expect(home.allDays.flatMap(\.items).map(\.text) == (0...11).reversed().map { "Said \($0)" })
+        home.search = "Said 1"
+        #expect(home.allDays.flatMap(\.items).count == 3)
+
+        home.page = .dictations
+        #expect(home.search.isEmpty)
+        #expect(home.allDays.flatMap(\.items).count == 12)
+    }
+
+    @Test func theWindowsLayoutIsSavedAndReadWhileTheWindowIsOpen() throws {
+        #expect(AppPreferences().homeLayout == .sidebar)
+        let old = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"keepsPanelOpen":true}"#.utf8))
+        #expect(old.homeLayout == .sidebar)
+        let odd = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"homeLayout":"columns"}"#.utf8))
+        #expect(odd.homeLayout == .sidebar)
+
+        let harness = Harness()
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        #expect(home.layout == .sidebar)
+        var preferences = try harness.settings.preferences()
+        preferences.homeLayout = .tabs
+        try harness.settings.setPreferences(preferences)
+        home.readWindowPreferences()
+        #expect(home.layout == .tabs)
+        let data = try JSONEncoder().encode(preferences)
+        #expect(try JSONDecoder().decode(AppPreferences.self, from: data).homeLayout == .tabs)
     }
 
     @Test func theCountOfTranscriptsShownIsSavedAndOnlyAChoiceIsKept() throws {

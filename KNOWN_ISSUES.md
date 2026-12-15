@@ -4,6 +4,17 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — The window redesign (W21): what has been tried
+
+Tried:
+- Unit tests: the Dictations page lists every matching transcript, a page starts without a search, and the layout is saved, defaults to Sidebar and is read while the window is open.
+
+Not yet tried:
+- Any of it on screen: the sidebar under the traffic lights, the toolbar's centred controls, switching layouts with the window open, the window's width after a switch, dark mode, and the Settings pictures. The window was built from code alone.
+- The toolbar's controls on macOS 26, where they should be glass, and on macOS 14.
+
+---
+
 ## 2026-12-15 — The window shows the last few transcripts: what has been tried
 
 The maintainer reported that the window lagged with 229 transcripts kept. Every row was laid out at once, in a plain stack inside the page's scroll view.
