@@ -431,6 +431,59 @@ import Testing
         #expect(home.transcripts.count == 10)
     }
 
+    @Test func onlyTheFirstFewTranscriptsAreDrawnAndShowMoreAddsAsManyAgain() throws {
+        let harness = Harness()
+        // Twelve a minute apart, so they fall on one day whatever the time zone.
+        let said = (0..<12).map { dictation(TimeInterval(60 * $0), "Said \($0)") }
+        harness.dictations.seed(said)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+
+        #expect(home.pageSize == 5)
+        #expect(home.days.flatMap(\.items).map(\.text) == (7...11).reversed().map { "Said \($0)" })
+        #expect(home.hiddenCount == 7)
+        home.showMore()
+        #expect(home.days.flatMap(\.items).count == 10)
+        #expect(home.hiddenCount == 2)
+        home.showMore()
+        #expect(home.days.flatMap(\.items).count == 12)
+        #expect(home.hiddenCount == 0)
+
+        // A search looks through every transcript, and starts again from the first few of what it finds.
+        home.search = "Said 1"
+        #expect(home.shownTranscripts.count == 3)
+        #expect(home.days.flatMap(\.items).count == 3)
+        home.search = "Said"
+        #expect(home.days.flatMap(\.items).count == 5)
+        home.search = ""
+
+        // Opening the window again starts from the first few.
+        home.showMore()
+        home.showFirstTranscripts()
+        #expect(home.days.flatMap(\.items).count == 5)
+
+        // A count chosen in Settings is picked up while the window is open.
+        var preferences = try harness.settings.preferences()
+        preferences.homeTranscripts = 10
+        try harness.settings.setPreferences(preferences)
+        home.readTranscriptPageSize()
+        #expect(home.days.flatMap(\.items).count == 10)
+        home.showMore()
+        #expect(home.hiddenCount == 0)
+    }
+
+    @Test func theCountOfTranscriptsShownIsSavedAndOnlyAChoiceIsKept() throws {
+        var preferences = AppPreferences()
+        #expect(preferences.homeTranscripts == 5)
+        preferences.homeTranscripts = 20
+        let data = try JSONEncoder().encode(preferences)
+        #expect(try JSONDecoder().decode(AppPreferences.self, from: data).homeTranscripts == 20)
+        let odd = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"homeTranscripts":7}"#.utf8))
+        #expect(odd.homeTranscripts == 5)
+        let old = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"keepsPanelOpen":true}"#.utf8))
+        #expect(old.homeTranscripts == 5)
+    }
+
     @Test func transcriptsAreShownDayByDayAndTheStretchChangesTheNumbers() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Chisinau"))

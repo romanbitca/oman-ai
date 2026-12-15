@@ -94,6 +94,10 @@ struct HomeTranscripts: View {
                     }
                 }
             }
+            let hidden = model.hiddenCount
+            if hidden > 0 {
+                showMoreButton(adding: min(model.pageSize, hidden), of: hidden)
+            }
         }
         .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,6 +105,28 @@ struct HomeTranscripts: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(HomePalette.edge, lineWidth: 1) }
         .shadow(color: HomePalette.shadow, radius: 12, x: 0, y: 8)
+    }
+
+    /// Under the last row, in the look of the menu beside the search. Only the drawn rows are laid out, so each
+    /// press adds a few more instead of drawing every transcript kept.
+    private func showMoreButton(adding count: Int, of hidden: Int) -> some View {
+        Button { model.showMore() } label: {
+            HStack(spacing: 5) {
+                Text("Show \(count.formatted()) More")
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(HomePalette.dim)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(HomePalette.chip))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .help(hidden == 1 ? "1 older transcript isn't shown" : "\(hidden.formatted()) older transcripts aren't shown")
     }
 
     private var emptyText: String {

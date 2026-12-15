@@ -33,7 +33,13 @@ public final class HomeViewModel {
     private(set) var dictationKeys: String?
     /// Transcripts shown in full.
     var expanded: Set<UUID> = []
-    var search = ""
+    var search = "" {
+        didSet { if search != oldValue { shownCount = pageSize } }
+    }
+    /// How many transcripts show at first and how many more each Show More adds, as chosen in Settings.
+    private(set) var pageSize = AppPreferences.homeTranscriptChoices[0]
+    /// How many of the matching transcripts are drawn. Only these are laid out, so hundreds kept don't slow the window.
+    private(set) var shownCount = AppPreferences.homeTranscriptChoices[0]
     var period = HomeSummary.Period.week {
         didSet { if period != oldValue { summarize() } }
     }
@@ -51,12 +57,36 @@ public final class HomeViewModel {
         }
     }
 
-    /// The shown transcripts day by day, newest first.
+    /// How many matching transcripts Show More would still reveal.
+    var hiddenCount: Int { max(shownTranscripts.count - shownCount, 0) }
+
+    func showMore() {
+        shownCount += pageSize
+    }
+
+    /// Back to the first few, for when the window opens again.
+    public func showFirstTranscripts() {
+        shownCount = pageSize
+    }
+
+    /// Reads only how many transcripts to show, which Settings may have changed while this window was open.
+    public func readTranscriptPageSize() {
+        guard let preferences = try? services.settings.preferences() else { return }
+        setPageSize(preferences.homeTranscripts)
+    }
+
+    private func setPageSize(_ size: Int) {
+        guard size != pageSize else { return }
+        pageSize = size
+        shownCount = size
+    }
+
+    /// The drawn transcripts day by day, newest first.
     var days: [Day] {
         var days: [Day] = []
         var title = ""
         var items: [SavedDictation] = []
-        for dictation in shownTranscripts {
+        for dictation in shownTranscripts.prefix(shownCount) {
             let heading = HomeFormat.day(dictation.date, now: now, calendar: calendar)
             if heading != title, !items.isEmpty {
                 days.append(Day(title: title, items: items))
@@ -78,6 +108,7 @@ public final class HomeViewModel {
             actions = try services.actions?.actions(since: .distantPast) ?? []
             let preferences = (try? services.settings.preferences()) ?? AppPreferences()
             history = preferences.dictationHistory
+            setPageSize(preferences.homeTranscripts)
             proofreadKeys = preferences.combo(for: .proofread)?.displayString
             dictationKeys = (preferences.dictationHoldKey ?? preferences.dictationLongKey)?.displayName
                 ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString

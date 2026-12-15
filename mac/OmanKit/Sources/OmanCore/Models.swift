@@ -404,6 +404,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var dictationPillPosition: DictationPillPosition = .menuBar
     public var dictationPillStyle: DictationPillStyle = .card
     public var dictationHistory: DictationHistory = .all
+    /// How many transcripts OmanAI's window shows at first, newest first, and how many more each Show More adds.
+    public var homeTranscripts = AppPreferences.homeTranscriptChoices[0]
     /// Control, Option or Command keys on their own, one or several held together: the chord held down to dictate
     /// and the chord tapped for a long dictation. Each works beside that action's ordinary shortcut.
     public var dictationHoldKey: ModifierChord?
@@ -425,6 +427,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         ShortcutAction.tryAgain.storageKey: KeyCombo(keyCode: 15, modifiers: KeyCombo.command),
         ShortcutAction.toggleOriginal.storageKey: KeyCombo(keyCode: 31, modifiers: KeyCombo.command),
     ]
+
+    /// The choices for `homeTranscripts`. There is no "all": drawing hundreds of rows at once made the window lag.
+    public static let homeTranscriptChoices = [5, 10, 20, 50]
 
     public init() {}
 
@@ -462,6 +467,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             ?? defaults.dictationPillStyle
         dictationHistory =
             (try? values.decodeIfPresent(DictationHistory.self, forKey: .dictationHistory)) ?? defaults.dictationHistory
+        homeTranscripts = (try? values.decodeIfPresent(Int.self, forKey: .homeTranscripts))
+            .flatMap { Self.homeTranscriptChoices.contains($0) ? $0 : nil } ?? defaults.homeTranscripts
         dictationHoldKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationHoldKey)
         dictationLongKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationLongKey)
         dictationMicrophone = try? values.decodeIfPresent(String.self, forKey: .dictationMicrophone)

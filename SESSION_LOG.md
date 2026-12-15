@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — The window shows the last 5 transcripts, with Show More
+
+- The maintainer reported the window's list of 229 transcripts lagged, and asked for the last 5, a way to show more, and a setting for how many. Branch `claude/project-thread-fh4fan`, from `main` at 003382c. The choices are in DECISIONS.md
+- The window lays out only the transcripts on show: 5 at first, and "Show 5 More" adds as many again. Search still covers all of them. Settings, General, has "Transcripts shown": 5, 10, 20 or 50
+- Two tests: the paging with search, reopening and a count changed in Settings, and the setting saved and read back. The docs describe both
+- Not yet seen on screen (see KNOWN_ISSUES.md)
+
+---
+
 ## 2026-11-30 — PRs #30 and #31 merged into `main`
 
 - The maintainer said yes to merging PR #30 (`pill-model-switch`, the instruction fix and the pill's model switch) and PR #31 (`panel-copied-at-top`, Copied at the top of a result). Both went in by fast-forward, #30 first; no release

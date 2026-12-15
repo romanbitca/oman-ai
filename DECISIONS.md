@@ -671,3 +671,13 @@ The maintainer sent a screenshot of a result with an arrow from the "Copied" lin
 - **A line already under the text stays when Copy is pressed,** such as "Hidden characters were removed from this result." Before, Copied took its place; taking it away now would move the buttons up.
 - **A new result, Back, or the panel opening again clears it,** so Copied never stands over text that wasn't copied.
 - Replaced and Inserted, which a pinned panel shows under the text after putting a result in, stay where they are: the request was about Copied.
+
+## 2026-12-15 — The window shows the last few transcripts, with Show More
+
+The maintainer reported that the window's list of transcripts, 229 of them, lagged, and asked for the last 5 with a way to show more, and a setting for how many. The details are the assistant's.
+
+- **Only the transcripts on show are laid out.** The window draws the newest 5, then a "Show 5 More" button in the look of the menu beside the search. Each press adds as many again. All transcripts are still read, so the count beside the search and the search itself cover every one.
+- **A search looks through all of them** and shows the first 5 it finds, with Show More for the rest. Changing the search starts again from 5.
+- **Opening the window starts again from the first few.** Coming back to it from another app keeps what was shown, so a list someone opened up doesn't close while they look elsewhere.
+- **Settings, General, has "Transcripts shown" under "OmanAI's window": the last 5, 10, 20 or 50, 5 by default.** There is no "all", which would bring the lag back; Show More reaches every one. A change shows the next time the window becomes the front window. A saved count that isn't one of these falls back to 5.
+- The rows stay in the page's own scroll view rather than a lazy list: with at most 50 at first, laying them out is cheap, and the page keeps scrolling as one.

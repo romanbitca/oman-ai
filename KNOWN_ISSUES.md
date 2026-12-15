@@ -4,6 +4,18 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — The window shows the last few transcripts: what has been tried
+
+The maintainer reported that the window lagged with 229 transcripts kept. Every row was laid out at once, in a plain stack inside the page's scroll view.
+
+Tried:
+- Unit tests: the first 5 are drawn, Show More adds 5 at a time, a search looks through all and starts again from 5, reopening the window starts again, a count chosen in Settings is picked up while the window is open, and settings from an older version or with an odd count fall back to 5.
+
+Not yet tried:
+- The window with 229 transcripts on screen, to feel that the lag is gone, and the Show More button and the new Settings row on screen.
+
+---
+
 ## 2026-11-16 — Instructions first, and the pill's model switch: what has been tried
 
 Tried:

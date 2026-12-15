@@ -4,7 +4,7 @@ import SwiftUI
 /// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again: a plain macOS window
 /// whose toolbar opens Settings. Search is in the page, over the transcripts it searches.
 @MainActor
-public final class HomeWindowController: NSWindowController, NSToolbarDelegate {
+public final class HomeWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
     private let model: HomeViewModel
     static let settingsItem = NSToolbarItem.Identifier("OmanHomeSettings")
 
@@ -22,6 +22,7 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate {
         window.contentMinSize = HomeMetrics.minWindowSize
         window.center()
         super.init(window: window)
+        window.delegate = self
 
         let toolbar = NSToolbar(identifier: "OmanHome")
         toolbar.delegate = self
@@ -65,9 +66,16 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate {
     /// Brings the window to the front. Nothing in it starts with the keyboard: left to AppKit, the search field
     /// would take it, and show its ring, every time the window opens.
     public func show() {
+        model.showFirstTranscripts()
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
         restFocus()
+    }
+
+    /// Picks up what changed elsewhere while the window was behind, such as how many transcripts to show, chosen in
+    /// Settings, which doesn't make the app active again.
+    public func windowDidBecomeKey(_ notification: Notification) {
+        model.readTranscriptPageSize()
     }
 
     /// Hands the keyboard back to the window itself.

@@ -54,6 +54,17 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            Section("OmanAI's window") {
+                Picker(selection: model.preference(\.homeTranscripts)) {
+                    ForEach(AppPreferences.homeTranscriptChoices, id: \.self) { count in
+                        Text("The last \(count)").tag(count)
+                    }
+                } label: {
+                    Text("Transcripts shown")
+                    Text("The newest first. Show More under them adds as many again.")
+                }
+            }
+
             if model.canUpdate {
                 Section("Updates") {
                     Toggle(
