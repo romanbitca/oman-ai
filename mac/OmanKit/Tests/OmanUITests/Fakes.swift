@@ -708,6 +708,33 @@ final class FakeQuickFixPresenter: QuickFixPresenting {
 }
 
 @MainActor
+final class FakeSpokenChangePresenter: SpokenChangePresenting {
+    var statuses: [QuickFixStatus] = []
+    var announcements: [String] = []
+    var pillShown = 0
+    var pillHidden = 0
+    var panelOpenings = 0
+
+    func showChangePill(at position: DictationPillPosition) { pillShown += 1 }
+    func hideChangePill() { pillHidden += 1 }
+
+    func showSpokenChangeStatus(_ status: QuickFixStatus, announcement: String?) {
+        statuses.append(status)
+        if let announcement { announcements.append(announcement) }
+    }
+
+    func openSpokenChangeInPanel() { panelOpenings += 1 }
+}
+
+/// A clock a test moves by hand.
+@MainActor
+final class TestClock {
+    var date = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func advance(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds) }
+}
+
+@MainActor
 final class Harness {
     let writing = FakeWriting()
     let styles = FakeStyles()
@@ -723,6 +750,7 @@ final class Harness {
     let customActions = FakeCustomActions()
     let dictationPresenter = FakeDictationPresenter()
     let quickFixPresenter = FakeQuickFixPresenter()
+    let changePresenter = FakeSpokenChangePresenter()
 
     static let slack = SourceApp(name: "Slack", bundleID: "com.tinyspeck.slackmacgap", processID: 42)
 
@@ -763,6 +791,20 @@ final class Harness {
         let controller = QuickFixController(services: services, presenter: quickFixPresenter)
         panel?.quickFix = controller
         return controller
+    }
+
+    /// Say a change wired to a dictation and a panel, as the app shell does it.
+    func makeSpokenChange(
+        panel: PanelViewModel? = nil, clock: TestClock? = nil
+    ) -> (change: SpokenChangeController, dictation: DictationController) {
+        let dictation = makeDictation(panel: panel)
+        let change = SpokenChangeController(
+            services: services, presenter: changePresenter, now: clock.map { clock in { clock.date } } ?? Date.init
+        )
+        change.dictation = dictation
+        dictation.spokenChange = change
+        panel?.spokenChange = change
+        return (change, dictation)
     }
 
     func makeSettings() -> SettingsViewModel {

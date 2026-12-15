@@ -469,6 +469,16 @@ public final class SettingsViewModel {
         }
     }
 
+    /// A spoken change waits in the pill for Replace, or goes straight in.
+    func setShowsChangeBeforeApplying(_ shows: Bool) {
+        updatePreferences { $0.showsChangeBeforeApplying = shows }
+    }
+
+    /// With text selected, Hold to dictate says a change to it.
+    func setHoldToDictateSaysChange(_ enabled: Bool) {
+        updatePreferences { $0.holdToDictateSaysChange = enabled }
+    }
+
     /// Proofread's shortcut puts the corrections straight back over the selection, without the panel.
     func setProofreadQuickFix(_ enabled: Bool) {
         updatePreferences { $0.proofreadQuickFix = enabled }
@@ -497,6 +507,7 @@ public final class SettingsViewModel {
         case .dictateHold: "Hold to dictate"
         case .dictateLong: "Start or stop a long dictation"
         case .cancelDictation: "Cancel a dictation"
+        case .sayChange: "Say a change"
         }
     }
 
@@ -542,15 +553,26 @@ public final class SettingsViewModel {
 
     /// The keys held on their own for holding to dictate, or for a long dictation.
     func dictationKeys(for action: ShortcutAction) -> ModifierChord? {
-        action == .dictateLong ? preferences.dictationLongKey : preferences.dictationHoldKey
+        switch action {
+        case .dictateLong: preferences.dictationLongKey
+        case .sayChange: preferences.sayChangeKey
+        default: preferences.dictationHoldKey
+        }
     }
 
     func setDictationKeys(_ chord: ModifierChord?, for action: ShortcutAction) {
         updatePreferences {
-            if action == .dictateLong {
-                $0.dictationLongKey = chord
-            } else {
-                $0.dictationHoldKey = chord
+            // Keys that say a change can't also dictate, and the other way round: they move to the row just set.
+            if let chord, action == .sayChange {
+                if $0.dictationHoldKey == chord { $0.dictationHoldKey = nil }
+                if $0.dictationLongKey == chord { $0.dictationLongKey = nil }
+            } else if let chord, $0.sayChangeKey == chord {
+                $0.sayChangeKey = nil
+            }
+            switch action {
+            case .dictateLong: $0.dictationLongKey = chord
+            case .sayChange: $0.sayChangeKey = chord
+            default: $0.dictationHoldKey = chord
             }
         }
         services.system.watchModifierKeys(preferences.dictationChords)

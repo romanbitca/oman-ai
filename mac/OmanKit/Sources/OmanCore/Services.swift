@@ -171,6 +171,19 @@ public protocol QuickFixPresenting: AnyObject {
     func showQuickFixStatus(_ status: QuickFixStatus, announcement: String?)
 }
 
+/// Implemented by the app shell, which shows a spoken change in the dictation pill and its progress on the menu bar
+/// icon, as a quick fix's.
+@MainActor
+public protocol SpokenChangePresenting: AnyObject {
+    /// The pill stays on screen after the words were heard, to show the change being written and then for review.
+    func showChangePill(at position: DictationPillPosition)
+    func hideChangePill()
+    /// `announcement` is a sentence for VoiceOver to say, when there is something to tell.
+    func showSpokenChangeStatus(_ status: QuickFixStatus, announcement: String?)
+    /// Opens the panel on the change, with Replace, Copy, Try again and Make a change.
+    func openSpokenChangeInPanel()
+}
+
 /// Implemented by the app shell. Builds without an update signing key don't have one.
 @MainActor
 public protocol AppUpdating: AnyObject {

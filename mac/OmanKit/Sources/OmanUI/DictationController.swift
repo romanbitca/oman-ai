@@ -19,6 +19,14 @@ public enum DictationMode: Equatable, Sendable {
     case long
 }
 
+/// What a dictation's words are for.
+public enum DictationPurpose: Equatable, Sendable {
+    /// Words to put in, as they were said.
+    case words
+    /// What to change in the selected text, or what to write at the cursor: Say a change.
+    case change
+}
+
 public enum DictationPhase: Equatable, Sendable {
     case idle
     /// Checking the microphone and loading the model.
@@ -54,6 +62,10 @@ public final class DictationController {
     @ObservationIgnored private let services: AppServices
     @ObservationIgnored private weak var presenter: (any DictationPresenting)?
     @ObservationIgnored public weak var panel: PanelViewModel?
+    /// Set by the app shell. Takes the words of a dictation that says a change.
+    @ObservationIgnored public weak var spokenChange: SpokenChangeController?
+    /// The words of a change were heard and handed on, so the pill stays for the change.
+    @ObservationIgnored private var handingOverChange = false
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var session: (any DictationSession)?
     @ObservationIgnored private(set) var startTask: Task<Void, Never>?
@@ -88,6 +100,7 @@ public final class DictationController {
 
     public private(set) var phase: DictationPhase = .idle
     public private(set) var mode: DictationMode?
+    public private(set) var purpose: DictationPurpose = .words
     /// The panel's field the words go to, or nil for the app in front.
     public private(set) var field: PanelField?
     public private(set) var transcript = LiveTranscript()
@@ -124,7 +137,7 @@ public final class DictationController {
     /// The pill offers its model switch: turned on in Settings, with another model ready, while a dictation into an
     /// app listens. Not while it starts: a start begun again could leave two sessions on the microphone.
     public var offersModelSwitch: Bool {
-        showsModelSwitch && readyModels.count > 1 && field == nil && phase == .listening
+        showsModelSwitch && readyModels.count > 1 && field == nil && phase == .listening && purpose == .words
     }
 
     /// The words of the last dictation: this one's since OmanAI started, or else the newest transcript kept.
@@ -165,9 +178,22 @@ public final class DictationController {
 
     /// The pill's ✨ button: finishes, and opens the panel with the words to proofread or rewrite them first.
     public func improveNow() {
-        guard field == nil, phase == .starting || phase == .listening else { return }
+        guard field == nil, purpose == .words, phase == .starting || phase == .listening else { return }
         improvesAfter = true
         finish()
+    }
+
+    /// Say a change: listens while the key is held, for what to change in the selection or to write at the cursor.
+    /// The selection is read by the change itself.
+    public func startChange() {
+        guard !isActive else { return }
+        start(.hold, into: nil, purpose: .change)
+    }
+
+    /// Hold to dictate found text selected, with Settings saying that this says a change to it.
+    func becomeChange() {
+        guard isActive, field == nil, purpose == .words else { return }
+        purpose = .change
     }
 
     /// A tap on a key that both holds and starts a long dictation: it keeps listening after the key comes up.
@@ -232,7 +258,7 @@ public final class DictationController {
         }
     }
 
-    private func start(_ mode: DictationMode, into field: PanelField?) {
+    private func start(_ mode: DictationMode, into field: PanelField?, purpose: DictationPurpose = .words) {
         // Words still waiting for a field are copied, so a new dictation never loses them.
         let wasHolding = phase == .holding
         if wasHolding, let heldText {
@@ -244,8 +270,14 @@ public final class DictationController {
         heldText = nil
         noticeTask?.cancel()
         notice = nil
+        if purpose == .words {
+            // A change on show in the pill gives way to the words.
+            spokenChange?.wordsDictationStarting()
+        }
         self.mode = mode
         self.field = field
+        self.purpose = purpose
+        handingOverChange = false
         transcript = LiveTranscript()
         level = 0
         finishWhenStarted = false
@@ -283,6 +315,10 @@ public final class DictationController {
         }
         startTask = Task { [weak self] in
             await self?.begin(preferences: preferences)
+        }
+        // With text selected, holding Hold to dictate may say a change to it, if Settings says so.
+        if purpose == .words, mode == .hold, field == nil, preferences.holdToDictateSaysChange {
+            spokenChange?.dictateKeyStarted()
         }
     }
 
@@ -533,11 +569,19 @@ public final class DictationController {
             return
         }
         let duration = startedAt.map { now().timeIntervalSince($0) } ?? 0
-        lastText = text
         restoreOutput()
         if preferences.playsDictationSounds {
             services.system.playSound(.finish)
         }
+        // Words that say a change are an instruction, not text to keep: they go to the change and no transcript is
+        // kept of them.
+        if purpose == .change, let spokenChange {
+            handingOverChange = true
+            end()
+            spokenChange.heard(text)
+            return
+        }
+        lastText = text
         if let field, let panel {
             panel.setText(LiveTranscript.join(panelBase, text), in: field)
             save(text, duration: duration, appName: "OmanAI")
@@ -711,6 +755,17 @@ public final class DictationController {
         level = 0
         listeningSince = nil
         isLoadingModel = false
+        let wasChange = purpose == .change
+        purpose = .words
+        if wasChange {
+            // The pill stays for the change: being written, or back to the one in review.
+            let keepsPill = handingOverChange || (spokenChange?.listeningStopped() ?? false)
+            handingOverChange = false
+            if keepsPill {
+                field = nil
+                return
+            }
+        }
 
         guard let message else {
             presenter?.hideDictationPill()

@@ -24,6 +24,15 @@ struct ShortcutsSettingsView: View {
                 ForEach(ShortcutAction.dictationActions, id: \.self) { action in
                     ShortcutRow(model: model, action: action)
                     ModifierKeyRow(model: model, action: action)
+                    if action == .dictateHold {
+                        Toggle(isOn: Binding(
+                            get: { model.preferences.holdToDictateSaysChange },
+                            set: { model.setHoldToDictateSaysChange($0) }
+                        )) {
+                            Text("With text selected, Hold to dictate says a change")
+                            Text("What you say then changes the selected text, as Say a change does, instead of replacing it.")
+                        }
+                    }
                 }
                 LabeledContent("Cancel a dictation") {
                     Text("Esc").foregroundStyle(.secondary)
@@ -32,6 +41,24 @@ struct ShortcutsSettingsView: View {
                 Text("Dictation")
             } footer: {
                 Text("Hold the first while you speak, and let go to put the words in. For a longer dictation, press the second to start and again to finish. Keys on their own, such as Right ⌥ or Right ⌥ with Right ⌘, still work in shortcuts such as ⌥E. With the same keys for both, a tap starts a long dictation and holding them dictates until you let go.")
+            }
+
+            Section {
+                ForEach(ShortcutAction.changeActions, id: \.self) { action in
+                    ShortcutRow(model: model, action: action)
+                    ModifierKeyRow(model: model, action: action)
+                }
+                Toggle(isOn: Binding(
+                    get: { model.preferences.showsChangeBeforeApplying },
+                    set: { model.setShowsChangeBeforeApplying($0) }
+                )) {
+                    Text("Show the change before it goes in")
+                    Text("The change waits in the pill for Replace or another tap of the key. Off, it goes straight in, and ⌘Z in the app brings back what you wrote.")
+                }
+            } header: {
+                Text("Say a change")
+            } footer: {
+                Text("Select text in any app, hold the shortcut and say what to change, such as \u{201C}shorter\u{201D} or \u{201C}change 5 to 6\u{201D}, then let go. Name Proofread, Rewrite, Explain or one of your actions to run it. Hold it again to change the result further. With nothing selected, say what to write at the cursor.")
             }
 
             Section("While a result is showing") {
@@ -116,6 +143,14 @@ struct ModifierKeyRow: View {
     let action: ShortcutAction
 
     private var isRecording: Bool { model.recordingKeysFor == action }
+
+    private var keysLabel: String {
+        switch action {
+        case .dictateLong: "Or tap keys on their own"
+        case .sayChange: "Or hold or tap keys on their own"
+        default: "Or hold keys on their own"
+        }
+    }
     private var chord: ModifierChord? { model.dictationKeys(for: action) }
 
     var body: some View {
@@ -146,7 +181,7 @@ struct ModifierKeyRow: View {
                 }
             }
         } label: {
-            Text(action == .dictateLong ? "Or tap keys on their own" : "Or hold keys on their own")
+            Text(keysLabel)
             if isRecording {
                 Text("Hold Control, Option or Command, one or more together, then let go. Esc stops.")
             }

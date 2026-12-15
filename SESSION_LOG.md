@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — Say a change (W16)
+
+- Built W16 on branch `say-a-change`, from `main` at ba6566a. The choices are in DECISIONS.md and what hasn't been seen on screen is in KNOWN_ISSUES.md
+- Select text, hold a shortcut and say what to change; the change waits in the pill, marked, for Replace, a further change, or Keep mine. With nothing selected it writes at the cursor. Naming Proofread, Rewrite, Explain or an action runs it
+- A Say a change section in Settings, Shortcuts, Show Last Change in the menu, and an option for Hold to dictate to say a change when text is selected
+- Tests: 33 new, 702 in all, every one passing; the Mac app builds. Four live cases on Haiku, 8 answers, none failed. Not merged or released
+
+---
+
 ## 2026-11-30 — PRs #30 and #31 merged into `main`
 
 - The maintainer said yes to merging PR #30 (`pill-model-switch`, the instruction fix and the pill's model switch) and PR #31 (`panel-copied-at-top`, Copied at the top of a result). Both went in by fast-forward, #30 first; no release

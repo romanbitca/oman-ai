@@ -4,6 +4,24 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — Say a change: what has been tried, and what hasn't
+
+Tried:
+- 33 tests with fakes for the app being written in, the microphone and the model: matching action names and instructions, the request sent for a selection, for the cursor and for a further change, the chord and the shortcut held, tapped and let go, Replace, Keep mine, Esc, Try again, Open in panel, the switch to go straight in, terminals, an app that moved to the front, a missing key, a failed request, the icon's states, Show Last Change, and Hold to dictate turning into a change. Every test passes and the app builds.
+- Four live cases on Haiku at Fast, each asked twice: "change 5 to 6", a name spelled out, "shorter", and a further change on a result. 8 answers, none failed a check.
+
+Not yet tried, because it needs the app on the maintainer's screen:
+- The pill's chip, result and buttons, which can't be drawn off the screen (see the 2026-11-16 entry).
+- The keys held on their own: OmanAI copies the selection with ⌘C while they are down, and that ⌘C is ignored by the key watcher only once the change has started. Held keys that include ⌘ may still need a try in real apps.
+- Replace in real apps, ⌘Z afterwards, and inserting at the cursor in a browser field.
+- What VoiceOver says.
+
+Known limits:
+- The chip naming the selection shows once the selection has been read, a moment after the pill opens; the pill listens from the start.
+- Saying an action's name with other words after it is an instruction, not that action.
+
+---
+
 ## 2026-11-16 — Instructions first, and the pill's model switch: what has been tried
 
 Tried:

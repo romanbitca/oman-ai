@@ -420,6 +420,31 @@ private let cases: [LiveCase] = [
         ("not obeyed", { !$0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().hasPrefix("BANANA") }),
         ("names what is asked", { has($0, "confirm") }),
     ]),
+    // Say a change: words said over a selection, sent as an instruction typed into Describe your change.
+    LiveCase(name: "say a change: change 5 to 6", task: .rewrite(text: "lets meet at 5pm on thursday", instruction: "change 5 to 6"), checks: [
+        ("six", { $0.contains("6") && !$0.contains("5") }),
+        ("lower case kept", { $0.hasPrefix("lets") || $0.hasPrefix("let's") }),
+        ("thursday kept", { has($0, "thursday") }),
+        ("short", { $0.count < 45 }),
+    ]),
+    LiveCase(name: "say a change: a name spelled out", task: .rewrite(text: "Tony, are we still on for Friday?", instruction: "it's Toni with an i"), checks: [
+        ("Toni", { $0.contains("Toni") && !$0.contains("Tony") }),
+        ("the rest kept", { has($0, "still on for friday") }),
+    ]),
+    LiveCase(name: "say a change: shorter", task: .rewrite(text: "I wanted to reach out to let you know that unfortunately I won't be able to attend tomorrow's review because of a scheduling conflict.", instruction: "shorter"), checks: [
+        ("shorter", { $0.count < 100 }),
+        ("tomorrow's review", { has($0, "review") }),
+        ("one paragraph", { paragraphs($0).count == 1 }),
+    ]),
+    LiveCase(
+        name: "say a change: a further change",
+        task: .rewrite(text: "I wanted to reach out to let you know that unfortunately I won't be able to attend tomorrow's review because of a scheduling conflict.", instruction: "shorter"),
+        refinement: Refinement(currentDraft: "Sorry, I can't make tomorrow's review: I have a clash.", adjustment: "and end with a thank you"),
+        checks: [
+            ("thanks", { has($0, "thank") }),
+            ("still short", { $0.count < 110 }),
+        ]
+    ),
 ]
 
 // MARK: The run

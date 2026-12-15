@@ -73,22 +73,33 @@ public enum DictationPillMetrics {
 }
 
 public struct DictationPillView: View {
-    private let controller: DictationController
+    let controller: DictationController
     private let state: DictationPillState
-    @Environment(\.floatingBackdrop) private var backdrop
+    /// Say a change, which shows in the same pill.
+    let change: SpokenChangeController?
+    @Environment(\.floatingBackdrop) var backdrop
     /// The model chip was clicked: the list of models shows where the words are, until one is chosen.
     @State private var choosingModel = false
+    /// The count of changes was clicked: the words the change replaced show struck through.
+    @State var showsOldWords = false
+    @Environment(\.accessibilityDifferentiateWithoutColor) var differentiateWithoutColor
 
-    public init(controller: DictationController, state: DictationPillState) {
+    public init(controller: DictationController, state: DictationPillState, change: SpokenChangeController? = nil) {
         self.controller = controller
         self.state = state
+        self.change = change
     }
 
     /// `choosingModel` starts with the list of models open, for drawing the pill that way.
-    init(controller: DictationController, state: DictationPillState, choosingModel: Bool) {
+    init(
+        controller: DictationController, state: DictationPillState, change: SpokenChangeController? = nil,
+        choosingModel: Bool = false, showsOldWords: Bool = false
+    ) {
         self.controller = controller
         self.state = state
+        self.change = change
         _choosingModel = State(initialValue: choosingModel)
+        _showsOldWords = State(initialValue: showsOldWords)
     }
 
     private var atTop: Bool { state.position == .menuBar }
@@ -112,12 +123,17 @@ public struct DictationPillView: View {
     @ViewBuilder
     private var pill: some View {
         Group {
-            switch controller.pillStyle {
-            case .card: card
-            case .floating: floating
+            if let change, showsChange {
+                changePill(change)
+            } else {
+                switch controller.pillStyle {
+                case .card: card
+                case .floating: floating
+                }
             }
         }
         .frame(width: DictationPillMetrics.width)
+        .animation(.easeOut(duration: 0.16), value: change?.phase)
         .animation(.easeOut(duration: 0.16), value: controller.phase)
         .animation(.easeOut(duration: 0.16), value: controller.notice)
         .animation(.easeOut(duration: 0.16), value: choosingModel)
@@ -127,6 +143,10 @@ public struct DictationPillView: View {
     }
 
     private var showsModelChip: Bool { controller.offersModelSwitch && !showsWaiting }
+    /// A spoken change is being written, waits for review, or failed. The dictation for it is over.
+    private var showsChange: Bool { change?.isShowing == true && !controller.isActive }
+    /// The dictation listens for what to change.
+    var listensForChange: Bool { controller.purpose == .change && controller.isActive }
     private var showsModelList: Bool { choosingModel && controller.offersModelSwitch }
 
     // MARK: Card: the wave, the seconds and Done on top, the words below in a glass card
@@ -150,6 +170,9 @@ public struct DictationPillView: View {
                 }
                 if showsModelChip {
                     modelChip.transition(.opacity)
+                }
+                if listensForChange, let change, let target = change.target {
+                    targetChip(target).transition(.opacity)
                 }
                 Spacer(minLength: 0)
                 buttons
@@ -197,6 +220,9 @@ public struct DictationPillView: View {
                 .liquidGlass(in: Capsule())
                 if showsModelChip {
                     modelChip
+                }
+                if listensForChange, let change, let target = change.target {
+                    targetChip(target)
                 }
                 buttons
             }
@@ -298,7 +324,14 @@ public struct DictationPillView: View {
     /// Cancel, ✨ and Done during a long dictation, or ×, Copy and Paste while the words wait for a field.
     @ViewBuilder
     private var buttons: some View {
-        if showsDone {
+        if listensForChange, controller.phase == .starting || controller.phase == .listening {
+            // A change started with a tap also gets Done.
+            Group {
+                cancelButton
+                if controller.mode == .long { doneButton }
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.8)))
+        } else if showsDone {
             Group {
                 cancelButton
                 if controller.field == nil { improveButton }
@@ -365,7 +398,7 @@ public struct DictationPillView: View {
         return "\(total / 60):" + String(format: "%02d", total % 60)
     }
 
-    private var cancelButton: some View {
+    var cancelButton: some View {
         Button {
             controller.cancel()
         } label: {
@@ -427,7 +460,7 @@ public struct DictationPillView: View {
         .accessibilityLabel("Paste")
     }
 
-    private var doneButton: some View {
+    var doneButton: some View {
         Button {
             controller.finishNow()
         } label: {
@@ -467,6 +500,17 @@ public struct DictationPillView: View {
             } else if controller.isLoadingModel, controller.transcript.isEmpty {
                 Text("Getting \(controller.modelName) ready…")
                     .foregroundStyle(.secondary)
+            } else if listensForChange, controller.transcript.isEmpty, controller.phase != .finishing {
+                Text(change?.insertsAtCursor == true ? "Say what to write" : "Say what to change")
+                    .foregroundStyle(.secondary)
+            } else if listensForChange {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Liquid.accent)
+                        .accessibilityHidden(true)
+                    LiveWords(transcript: controller.transcript, alignment: alignment)
+                }
             } else if controller.transcript.isEmpty {
                 Text(controller.phase == .finishing ? "Finishing…" : "Listening…")
                     .foregroundStyle(.secondary)
@@ -599,7 +643,7 @@ private struct AnyButtonStyle: ButtonStyle {
     }
 }
 
-private extension View {
+extension View {
     /// A round glass control. The glass alone is lit from above, so its sides look darker than its top and bottom
     /// and the circle reads a little wide; an even ring around it keeps it round.
     func pillCircle(tint: Color? = nil, interactive: Bool = true) -> some View {

@@ -12,6 +12,8 @@ public final class ModifierKeyDictation {
     static let tapLimit: TimeInterval = 0.35
 
     private let controller: DictationController
+    /// Set by the app shell, for the keys that say a change.
+    public weak var change: SpokenChangeController?
     private let preferences: () -> AppPreferences
     private let now: () -> Date
     /// A hold dictation starts this long after the chord goes down, so a quick ⌥E never starts one.
@@ -21,6 +23,8 @@ public final class ModifierKeyDictation {
     private var usedWithOtherKey = false
     private var startedHold = false
     private var holdTask: Task<Void, Never>?
+    /// The Say a change keys were confirmed as held on their own, and the change was told.
+    private var toldChange = false
 
     public init(
         controller: DictationController,
@@ -42,7 +46,18 @@ public final class ModifierKeyDictation {
             pressedAt = now()
             usedWithOtherKey = false
             startedHold = false
+            toldChange = false
             holdTask?.cancel()
+            if chord == preferences().sayChangeKey, let change {
+                let delay = holdDelay
+                holdTask = Task { [weak self] in
+                    try? await Task.sleep(for: delay)
+                    guard let self, !Task.isCancelled, self.pressed == chord, !self.usedWithOtherKey else { return }
+                    self.toldChange = true
+                    change.pressed(since: self.pressedAt)
+                }
+                return
+            }
             guard chord == preferences().dictationHoldKey, !controller.isActive else { return }
             let delay = holdDelay
             holdTask = Task { [weak self] in
@@ -55,6 +70,9 @@ public final class ModifierKeyDictation {
             }
         case .otherKey:
             guard pressed != nil else { return }
+            // Once a change listens, the keys are its own: the ⌘C OmanAI presses to read the selection arrives
+            // here too, and must not stop it.
+            if toldChange { return }
             usedWithOtherKey = true
             holdTask?.cancel()
             if startedHold {
@@ -66,6 +84,17 @@ public final class ModifierKeyDictation {
             pressed = nil
             holdTask?.cancel()
             let isTap = now().timeIntervalSince(pressedAt) < Self.tapLimit && !usedWithOtherKey
+            if chord == preferences().sayChangeKey, let change {
+                if toldChange {
+                    change.released()
+                } else if isTap {
+                    // Let go before the hold began: a tap.
+                    change.pressed(since: pressedAt)
+                    change.released()
+                }
+                toldChange = false
+                return
+            }
             let longChord = preferences().dictationLongKey
             if startedHold {
                 if isTap, chord == longChord {

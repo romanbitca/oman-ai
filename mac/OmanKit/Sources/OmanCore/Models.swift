@@ -327,16 +327,21 @@ public enum ShortcutAction: Hashable, Sendable {
     case dictateLong
     /// Escape, taken only while a dictation runs. It is never saved, so it is in no list below.
     case cancelDictation
+    /// Held over selected text while the person says what to change, or tapped to start and again to finish.
+    /// With nothing selected, what is said is written at the cursor.
+    case sayChange
 
     public static let globalActions: [ShortcutAction] = [.openPanel, .proofread, .rewrite, .explain, .compose]
     public static let panelActions: [ShortcutAction] = [.acceptResult, .copyResult, .tryAgain, .toggleOriginal]
     /// Set under Dictation in Settings rather than with the other shortcuts.
     public static let dictationActions: [ShortcutAction] = [.dictateHold, .dictateLong]
+    /// Listed after the dictation rows, in the Shortcuts tab.
+    public static let changeActions: [ShortcutAction] = [.sayChange]
 
     public var isGlobal: Bool {
         switch self {
         case .openPanel, .proofread, .rewrite, .explain, .compose, .style, .custom: true
-        case .dictateHold, .dictateLong, .cancelDictation: true
+        case .dictateHold, .dictateLong, .cancelDictation, .sayChange: true
         case .acceptResult, .copyResult, .tryAgain, .toggleOriginal: false
         }
     }
@@ -364,6 +369,7 @@ public enum ShortcutAction: Hashable, Sendable {
         case .dictateHold: "dictateHold"
         case .dictateLong: "dictateLong"
         case .cancelDictation: "cancelDictation"
+        case .sayChange: "sayChange"
         }
     }
 
@@ -374,7 +380,7 @@ public enum ShortcutAction: Hashable, Sendable {
             self = make(id)
             return
         }
-        let saved = Self.globalActions + Self.panelActions + Self.dictationActions
+        let saved = Self.globalActions + Self.panelActions + Self.dictationActions + Self.changeActions
         guard let match = saved.first(where: { $0.storageKey == storageKey }) else {
             return nil
         }
@@ -408,6 +414,12 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// and the chord tapped for a long dictation. Each works beside that action's ordinary shortcut.
     public var dictationHoldKey: ModifierChord?
     public var dictationLongKey: ModifierChord?
+    /// Keys held on their own to say a change, or tapped to start and again to finish.
+    public var sayChangeKey: ModifierChord?
+    /// A spoken change waits in the pill for Replace. Off, it goes straight in, as a quick fix does.
+    public var showsChangeBeforeApplying = true
+    /// With text selected, holding Hold to dictate says a change to it instead of dictating over it.
+    public var holdToDictateSaysChange = false
     /// The microphone's identifier, or nil for the one chosen in System Settings.
     public var dictationMicrophone: String?
     public var playsDictationSounds = false
@@ -464,6 +476,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent(DictationHistory.self, forKey: .dictationHistory)) ?? defaults.dictationHistory
         dictationHoldKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationHoldKey)
         dictationLongKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationLongKey)
+        sayChangeKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .sayChangeKey)
+        showsChangeBeforeApplying =
+            (try? values.decodeIfPresent(Bool.self, forKey: .showsChangeBeforeApplying)) ?? defaults.showsChangeBeforeApplying
+        holdToDictateSaysChange =
+            (try? values.decodeIfPresent(Bool.self, forKey: .holdToDictateSaysChange)) ?? defaults.holdToDictateSaysChange
         dictationMicrophone = try? values.decodeIfPresent(String.self, forKey: .dictationMicrophone)
         playsDictationSounds =
             (try? values.decodeIfPresent(Bool.self, forKey: .playsDictationSounds)) ?? defaults.playsDictationSounds
@@ -482,7 +499,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
 
     /// Option or Command keys that dictate on their own, to be watched.
     public var dictationChords: Set<ModifierChord> {
-        Set([dictationHoldKey, dictationLongKey].compactMap { $0 })
+        Set([dictationHoldKey, dictationLongKey, sayChangeKey].compactMap { $0 })
     }
 
     public func dictationLanguage(for model: DictationModel) -> DictationLanguage? {
