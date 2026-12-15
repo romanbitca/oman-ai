@@ -149,6 +149,7 @@ Known limits:
 - Changes from another device arrive when OmanAI starts, comes to the front or every five minutes. A push from iCloud can bring them sooner on the iPhone, which hasn't been tried.
 - Two edits to the same style on two devices before either syncs keep only the newer one.
 - A setting whose value an older version can't read, such as a choice added later, keeps that version's own value on its device.
+- Added 2026-12-15, after rebasing onto `main`: the settings that came with Say a change, Tidy, the language beside the model, words that learn and Shortcuts are neither shown in the iPhone's Settings nor synced through iCloud; only the eight in `SharedSettings` sync. On the iPhone, words that learn never watch a field, since no other app's field can be read, and a spoken change has no pill to show in.
 
 ---
 

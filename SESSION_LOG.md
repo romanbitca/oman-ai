@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — `iphone` (PR #29) rebased onto `main`
+
+- Rebased the nine commits of `iphone` onto `main` at 829af47. Conflicts: `DictationSettingsView.swift` kept main's Paste a List sheet inside the iPhone's `#if os(macOS)`; General Settings kept main's "OmanAI's window" section and the iPhone's iCloud section after it; KNOWN_ISSUES.md and SESSION_LOG.md kept both sides, newest first. DECISIONS.md and PLAN.md merged by themselves
+- The iPhone app didn't build against main's new code: words that learn imported AppKit for the spelling check, which now uses `UITextChecker` on the iPhone, and the iPhone's system bridge gained main's take back and field watching, which do nothing there
+- The iPhone's footer under How long Claude thinks still says what the Mac's says
+- Every test passes (810) and the Mac and iPhone apps build. Not merged or released
+
+---
+
 ## 2026-12-15 — PRs #32 and #34 to #38 merged, 0.4.8 released
 
 - The maintainer asked for everything to be merged and released at once. #32 (the decisions) and the stack #34 to #38 (W16 to W19 and the Mac half of W20) were merged into `main`; the notes files kept both sides where they met. #29 (`iphone`) is still a draft and was left out

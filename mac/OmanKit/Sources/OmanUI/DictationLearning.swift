@@ -1,4 +1,8 @@
+#if canImport(AppKit)
 import AppKit
+#else
+import UIKit
+#endif
 import Foundation
 import OmanCore
 
@@ -53,8 +57,14 @@ struct FieldWatch {
 enum WordChecker {
     /// Whether macOS's spelling dictionary knows the word, as typed in lower case.
     @MainActor static func isCommonWord(_ word: String) -> Bool {
+        #if canImport(AppKit)
         let checker = NSSpellChecker.shared
         let range = checker.checkSpelling(of: word, startingAt: 0, language: "en", wrap: false, inSpellDocumentWithTag: 0, wordCount: nil)
+        #else
+        let range = UITextChecker().rangeOfMisspelledWord(
+            in: word, range: NSRange(location: 0, length: (word as NSString).length), startingAt: 0, wrap: false, language: "en"
+        )
+        #endif
         return range.location == NSNotFound
     }
 }

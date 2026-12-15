@@ -75,6 +75,16 @@ final class MobileSystemBridge: SystemBridging {
         return .inserted
     }
 
+    /// Nothing was pasted into another app, so there is nothing to take back.
+    func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome {
+        .sourceUnavailable
+    }
+
+    /// No other app's field can be read, so words the person fixes are never watched.
+    func watchField(in app: SourceApp) async -> String? { nil }
+    func watchedField() async -> WatchedField? { nil }
+    func stopWatchingField() {}
+
     func textFocus() async -> TextFocus { .takesText }
 
     @discardableResult
