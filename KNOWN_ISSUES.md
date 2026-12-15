@@ -4,6 +4,12 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — The sidebar measures 192 points on macOS 26
+
+The Release run for 0.4.9 stopped in its tests on GitHub's macOS 26 machines: in a window made and never shown, the sidebar's own view measured 192 points, not 200, while the page kept its width. On the maintainer's Mac (macOS 27) it measures 200. The test now checks the window's and the page's widths instead. Not seen on screen on macOS 26: whether the 8 points show as a gap or are the sidebar's inset.
+
+---
+
 ## 2026-12-15 — Meeting recording (W22): what has been tried
 
 Tried:

@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — 0.4.9 stopped at its tests, so the release is 0.4.10
+
+- The maintainer wanted to try meeting recording and chose a release. Wrote its notes and brought `main` to them; the tag was pushed from the maintainer's Mac, because only their account may create tags
+- The Release run for v0.4.9 failed in its tests on macOS 26, before anything was built: the window test that keeps the page's width read the sidebar's own view as 192 points, not 200. It passed on the maintainer's Mac (macOS 27). The test now checks the window's and the page's widths instead. See KNOWN_ISSUES.md
+- 0.4.9 is never published. Its notes are now 0.4.10's, for a tag on `main` from the maintainer's Mac
+
+---
+
 ## 2026-12-15 — Meeting recording, folders and copy (W22), step 2 of the meetings build
 
 - Branch `claude/project-thread-cqv13z`, from `main` at 01ed162. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md. The parked `archive/meeting-recorder` branch is the Electron app, so nothing in it could be reused

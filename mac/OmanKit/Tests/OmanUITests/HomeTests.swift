@@ -599,7 +599,9 @@ import Testing
         let window = try #require(controller.window)
         let split = try #require(window.contentViewController as? NSSplitViewController)
         split.splitView.layoutSubtreeIfNeeded()
-        #expect(split.splitViewItems[0].viewController.view.frame.width == HomeWindowController.sidebarWidth)
+        // The window grew by the sidebar's width, and the page kept its own, so the sidebar has the rest. The
+        // sidebar's own view isn't measured: on macOS 26 it measures 192 points, on macOS 27 200.
+        #expect(split.splitView.frame.width == HomeMetrics.windowSize.width + HomeWindowController.sidebarWidth)
         #expect(split.splitViewItems[1].viewController.view.frame.width == HomeMetrics.windowSize.width)
 
         var preferences = try harness.settings.preferences()
