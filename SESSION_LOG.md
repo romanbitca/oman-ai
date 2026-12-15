@@ -9,6 +9,7 @@ Date-stamped log of what each work session accomplished.
 - The maintainer wanted to try meeting recording and chose a release. Wrote its notes and brought `main` to them; the tag was pushed from the maintainer's Mac, because only their account may create tags
 - The Release run for v0.4.9 failed in its tests on macOS 26, before anything was built: the window test that keeps the page's width read the sidebar's own view as 192 points, not 200. It passed on the maintainer's Mac (macOS 27). The test now checks the window's and the page's widths instead. See KNOWN_ISSUES.md
 - 0.4.9 is never published. Its notes are now 0.4.10's, for a tag on `main` from the maintainer's Mac
+- 0.4.10 was tagged on `main` at ab77915 from the maintainer's Mac. Its first two Release runs got no GitHub macOS runner and were dropped after 15 minutes without starting; the third published it at 23:44 UTC. Checked from outside: the feed offers 0.4.10 (build 4010), and the zip's size and signature match the feed and the update key that 0.4.8 carries. Not yet installed or tried with a real call
 
 ---
 
