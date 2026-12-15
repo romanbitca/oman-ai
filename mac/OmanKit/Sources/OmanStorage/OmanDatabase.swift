@@ -178,6 +178,10 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 );
                 """)
         }
+        migrator.registerMigration("v9-heard-text") { db in
+            // A tidied dictation keeps the words as heard beside what went in.
+            try db.execute(sql: "ALTER TABLE dictations ADD COLUMN heard_text TEXT")
+        }
         return migrator
     }
 
@@ -486,12 +490,12 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
         try writer.write { db in
             try db.execute(
                 sql: """
-                    INSERT INTO dictations (id, created_at, body, duration, model, language, app_name)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO dictations (id, created_at, body, duration, model, language, app_name, heard_text)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                 arguments: [
                     dictation.id.uuidString, dictation.date.timeIntervalSince1970, dictation.text,
-                    dictation.duration, dictation.model, dictation.language, dictation.appName,
+                    dictation.duration, dictation.model, dictation.language, dictation.appName, dictation.heardText,
                 ]
             )
         }
@@ -510,7 +514,7 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
             try Row.fetchAll(
                 db,
                 sql: """
-                    SELECT id, created_at, body, duration, model, language, app_name
+                    SELECT id, created_at, body, duration, model, language, app_name, heard_text
                     FROM dictations ORDER BY created_at DESC, rowid DESC LIMIT ?
                     """,
                 arguments: [limit ?? -1]
@@ -522,7 +526,8 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                     duration: row["duration"],
                     model: row["model"],
                     language: row["language"],
-                    appName: row["app_name"]
+                    appName: row["app_name"],
+                    heardText: row["heard_text"]
                 )
             }
         }

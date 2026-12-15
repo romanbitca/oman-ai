@@ -47,7 +47,7 @@ enum RequestBuilder {
 
     private static func takesCare(_ request: WritingRequest) -> Bool {
         switch request.task {
-        case .proofread, .custom: true
+        case .proofread, .custom, .tidy: true
         case .rewrite(_, let instruction): instruction?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         case .compose, .explain: false
         }

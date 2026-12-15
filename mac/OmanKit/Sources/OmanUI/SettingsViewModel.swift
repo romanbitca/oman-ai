@@ -376,6 +376,33 @@ public final class SettingsViewModel {
         services.writing.unavailableReason(for: model)
     }
 
+    /// The model that tidies dictated words with the engine chosen, or nil when none can.
+    var tidyModel: WritingModel? {
+        DictationTidy.model(
+            engine: preferences.tidyEngine,
+            appleUnavailable: unavailableReason(for: .appleOnDevice),
+            hasAPIKey: hasAPIKey
+        )
+    }
+
+    /// Why nothing tidies, for the Words page.
+    var tidyUnavailableReason: String? {
+        DictationTidy.unavailableReason(
+            engine: preferences.tidyEngine,
+            appleUnavailable: unavailableReason(for: .appleOnDevice),
+            hasAPIKey: hasAPIKey
+        )
+    }
+
+    /// What leaves the Mac with the model that tidies.
+    var tidyPrivacyLine: String {
+        switch tidyModel {
+        case .appleOnDevice: "Apple's model tidies your words on this Mac. Nothing leaves it."
+        case .some: "Your words, never the sound, are sent to Claude to be tidied, as text from the panel is."
+        case nil: "Nothing tidies your words yet."
+        }
+    }
+
     func setModel(_ model: WritingModel) {
         if let reason = unavailableReason(for: model) {
             modelError = reason

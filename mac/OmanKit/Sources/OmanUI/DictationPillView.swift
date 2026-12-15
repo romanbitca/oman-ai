@@ -80,6 +80,8 @@ public struct DictationPillView: View {
     @Environment(\.floatingBackdrop) var backdrop
     /// The model chip was clicked: the list of models shows where the words are, until one is chosen.
     @State private var choosingModel = false
+    /// The tidy tag was clicked: the ways to tidy show where the words are, until one is chosen.
+    @State var choosingTidy = false
     /// The count of changes was clicked: the words the change replaced show struck through.
     @State var showsOldWords = false
     @Environment(\.accessibilityDifferentiateWithoutColor) var differentiateWithoutColor
@@ -125,6 +127,10 @@ public struct DictationPillView: View {
         Group {
             if let change, showsChange {
                 changePill(change)
+            } else if let line = controller.tidyLine, controller.phase == .idle {
+                tidyLineRow(line)
+            } else if let review = controller.tidyReview, controller.phase == .reviewing {
+                tidyReviewCard(review)
             } else {
                 switch controller.pillStyle {
                 case .card: card
@@ -137,8 +143,19 @@ public struct DictationPillView: View {
         .animation(.easeOut(duration: 0.16), value: controller.phase)
         .animation(.easeOut(duration: 0.16), value: controller.notice)
         .animation(.easeOut(duration: 0.16), value: choosingModel)
+        .animation(.easeOut(duration: 0.16), value: choosingTidy)
+        .animation(.easeOut(duration: 0.16), value: controller.tidyLine)
         .onChange(of: controller.offersModelSwitch) { _, offers in
             if !offers { choosingModel = false }
+        }
+        .onChange(of: controller.offersTidyChoice) { _, offers in
+            if !offers { choosingTidy = false }
+        }
+        .onChange(of: choosingModel) { _, choosing in
+            if choosing { choosingTidy = false }
+        }
+        .onChange(of: choosingTidy) { _, choosing in
+            if choosing { choosingModel = false }
         }
     }
 
@@ -148,6 +165,7 @@ public struct DictationPillView: View {
     /// The dictation listens for what to change.
     var listensForChange: Bool { controller.purpose == .change && controller.isActive }
     private var showsModelList: Bool { choosingModel && controller.offersModelSwitch }
+    private var showsTidyList: Bool { choosingTidy && controller.offersTidyChoice }
 
     // MARK: Card: the wave, the seconds and Done on top, the words below in a glass card
 
@@ -180,6 +198,15 @@ public struct DictationPillView: View {
             Group {
                 if showsModelList {
                     modelList
+                } else if showsTidyList {
+                    tidyList
+                } else if showsTidyTag {
+                    VStack(alignment: .leading, spacing: 0) {
+                        tidyTag
+                            .padding(.leading, 14)
+                            .padding(.top, 9)
+                        wordsArea(alignment: .leading, padding: EdgeInsets(top: 4, leading: 14, bottom: 10, trailing: 14))
+                    }
                 } else {
                     wordsArea(alignment: .leading, padding: EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
                 }
@@ -199,11 +226,16 @@ public struct DictationPillView: View {
 
     private var floating: some View {
         VStack(spacing: 6) {
-            if showsModelList {
-                modelList
-                    .frame(width: DictationPillMetrics.width)
-                    .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), reading: true)
+            if showsModelList || showsTidyList {
+                Group {
+                    if showsModelList { modelList } else { tidyList }
+                }
+                .frame(width: DictationPillMetrics.width)
+                .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous), reading: true)
             } else {
+                if showsTidyTag {
+                    tidyTag
+                }
                 floatingWords
             }
             HStack(spacing: DictationPillMetrics.gap) {

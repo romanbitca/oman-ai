@@ -37,6 +37,8 @@ public enum DictationPhase: Equatable, Sendable {
     /// The words are ready, but nothing that takes text had the cursor. They wait in the pill until a field gets it,
     /// Paste, Copy, × or Escape is pressed, or a minute passes.
     case holding
+    /// The tidied words wait in the pill for Put in or As said, as Settings asks.
+    case reviewing
 }
 
 /// Runs one dictation at a time: from a shortcut, the menu bar icon or a microphone button in the panel, to the
@@ -51,6 +53,14 @@ public final class DictationController {
     static let submitDelay = Duration.milliseconds(150)
     static let copiedNotice = "There was nowhere to paste, so your words were copied."
     static let waitedNotice = "No field was chosen, so your words were copied."
+
+    /// How long a tidy may take before the words go in as said, and how long the line after it stays.
+    struct TidyTiming {
+        var limit = Duration.seconds(4)
+        var lineShownFor = Duration.seconds(4)
+        /// After As said, how long the line saying what happened stays.
+        var afterTakeBack = Duration.seconds(2)
+    }
 
     /// While words wait for a field: how often the app in front is asked what has the cursor, and how long the words
     /// wait before they are copied instead.
@@ -97,6 +107,12 @@ public final class DictationController {
     /// given them, and the new one never starts.
     @ObservationIgnored private var finishAfterSwitch = false
     @ObservationIgnored private var readyTask: Task<Void, Never>?
+    @ObservationIgnored var tidyTiming = TidyTiming()
+    /// What the pill shows once the words are pasted: set before the paste, shown after it.
+    @ObservationIgnored private var pendingTidyLine: TidyLine?
+    /// The tidy's entry on the Spending page, marked once the tidied words go in.
+    @ObservationIgnored private var tidyActionID: UUID?
+    @ObservationIgnored private var reviewDuration: TimeInterval = 0
 
     public private(set) var phase: DictationPhase = .idle
     public private(set) var mode: DictationMode?
@@ -123,6 +139,16 @@ public final class DictationController {
     public private(set) var showsModelSwitch = true
     /// The words of the last dictation put in, for Copy last transcript, whether or not transcripts are kept.
     public private(set) var lastText: String?
+    /// This dictation will be tidied before it goes in: the pill's tag shows how.
+    public private(set) var tidyOffer: TidyOffer?
+    /// The ways to tidy, for the tag's list.
+    public private(set) var tidyOptions: [TidyOption] = []
+    /// The words are being tidied.
+    public private(set) var isTidying = false
+    /// After the words went in: tidied, with As said, or put in as said and why.
+    public private(set) var tidyLine: TidyLine?
+    /// The tidied words waiting for Put in or As said.
+    public private(set) var tidyReview: TidyReview?
 
     public init(services: AppServices, presenter: any DictationPresenting, now: @escaping () -> Date = Date.init) {
         self.services = services
@@ -133,6 +159,12 @@ public final class DictationController {
     /// Listening, or putting the words in. Words waiting for a field don't count: meanwhile the menu bar icon and the
     /// shortcuts work as usual, and copy the words before they start anything.
     public var isActive: Bool { phase != .idle && phase != .holding }
+
+    /// The pill's tag offers the ways to tidy while the words are heard, and until the tidy starts.
+    public var offersTidyChoice: Bool {
+        tidyOffer != nil && field == nil && purpose == .words && !isTidying
+            && (phase == .starting || phase == .listening)
+    }
 
     /// The pill offers its model switch: turned on in Settings, with another model ready, while a dictation into an
     /// app listens. Not while it starts: a start begun again could leave two sessions on the microphone.
@@ -165,7 +197,7 @@ public final class DictationController {
             start(.long, into: field)
         case .starting, .listening:
             if mode == .long { finish() }
-        case .finishing:
+        case .finishing, .reviewing:
             break
         }
     }
@@ -194,6 +226,7 @@ public final class DictationController {
     func becomeChange() {
         guard isActive, field == nil, purpose == .words else { return }
         purpose = .change
+        tidyOffer = nil
     }
 
     /// A tap on a key that both holds and starts a long dictation: it keeps listening after the key comes up.
@@ -270,6 +303,11 @@ public final class DictationController {
         heldText = nil
         noticeTask?.cancel()
         notice = nil
+        tidyLine = nil
+        tidyReview = nil
+        pendingTidyLine = nil
+        tidyActionID = nil
+        isTidying = false
         if purpose == .words {
             // A change on show in the pill gives way to the words.
             spokenChange?.wordsDictationStarting()
@@ -305,6 +343,7 @@ public final class DictationController {
         unloadAfter = preferences.modelUnloadDelay.seconds
         targetApp = field == nil ? services.system.frontmostApp : nil
         panelBase = field.flatMap { panel?.text(in: $0) } ?? ""
+        prepareTidy(preferences)
 
         services.system.setTemporaryShortcut(Self.escape, for: .cancelDictation)
         presenter?.setDictationActive(true)
@@ -399,7 +438,7 @@ public final class DictationController {
             return
         case .listening:
             break
-        case .idle, .finishing, .holding:
+        case .idle, .finishing, .holding, .reviewing:
             return
         }
         guard let session else {
@@ -596,16 +635,222 @@ public final class DictationController {
             return
         }
 
+        var putIn = text
+        var said: String?
+        if let offer = tidyOffer, offer.choice != .asSaid, DictationCount.words(in: text) >= DictationTidy.fewestWords {
+            isTidying = true
+            let outcome = await tidy(text, with: offer)
+            isTidying = false
+            // Escape meanwhile: nothing goes in and nothing is kept.
+            guard phase == .finishing else { return }
+            switch outcome {
+            case .tidied(let tidied) where tidied != text:
+                putIn = tidied
+                said = text
+                pendingTidyLine = TidyLine(
+                    text: offer.choice == .asWritten ? "Tidied" : "Tidied in \(offer.label)",
+                    heard: text, pasted: tidied, app: targetApp, pressedReturn: false
+                )
+            case .tidied:
+                break
+            case .asSaid(let reason):
+                pendingTidyLine = TidyLine(
+                    text: "Put in as said: \(reason)", heard: nil, pasted: text, app: targetApp, pressedReturn: false
+                )
+            }
+            if let said, preferences.showsTidyBeforeInsert {
+                review(heard: said, tidied: putIn, label: offer.label, duration: duration)
+                return
+            }
+        }
+        lastText = putIn
+        await putInWords(putIn, heard: said, duration: duration)
+    }
+
+    /// Pastes the words, or keeps them in the pill when nothing takes text, and keeps the transcript.
+    private func putInWords(_ text: String, heard: String?, duration: TimeInterval) async {
         // Where nothing takes text, such as on the desktop or in a list, the words wait in the pill for a field
         // instead of being pasted into nowhere. An app that can't say is pasted into as before.
         let focus = await services.system.textFocus()
         // Escape meanwhile: nothing goes in and nothing is kept, as before the paste.
         guard phase == .finishing else { return }
-        save(text, duration: duration, appName: targetApp?.name)
+        save(text, duration: duration, appName: targetApp?.name, heard: heard)
+        if heard != nil, let tidyActionID {
+            try? services.actions?.markActionApplied(id: tidyActionID)
+        }
         if focus == .cannotTakeText {
             hold(text)
         } else {
             await paste(text)
+        }
+    }
+
+    // MARK: Tidying
+
+    enum TidyOutcome: Equatable {
+        case tidied(String)
+        /// Put in as said, with the reason the pill gives.
+        case asSaid(String)
+    }
+
+    /// Works out whether this dictation will be tidied, and how, so the pill's tag can show it while it listens.
+    private func prepareTidy(_ preferences: AppPreferences) {
+        tidyOffer = nil
+        tidyOptions = []
+        guard field == nil, purpose == .words, preferences.tidiesDictation else { return }
+        let hasKey = (try? services.apiKeys.hasAPIKey()) ?? false
+        guard let model = DictationTidy.model(
+            engine: preferences.tidyEngine,
+            appleUnavailable: services.writing.unavailableReason(for: .appleOnDevice),
+            hasAPIKey: hasKey
+        ) else { return }
+        let styles = (try? services.styles.loadStyles()) ?? []
+        let choice = DictationTidy.choice(for: targetApp, styles: styles, preferences: preferences, store: services.styles)
+        tidyOptions = DictationTidy.options(styles: styles)
+        tidyOffer = TidyOffer(
+            choice: choice,
+            label: DictationTidy.label(of: choice, styles: styles),
+            appKey: TemplateMemory.key(for: targetApp),
+            model: model,
+            style: styles.first { TidyChoice.style($0.id) == choice }
+        )
+    }
+
+    /// The tag's list: tidies this dictation another way, and the next ones in this app too.
+    public func chooseTidy(_ choice: TidyChoice) {
+        guard var offer = tidyOffer, offersTidyChoice else { return }
+        var stored = (try? services.settings.preferences()) ?? preferences
+        stored.tidyChoices[offer.appKey] = choice
+        try? services.settings.setPreferences(stored)
+        preferences.tidyChoices[offer.appKey] = choice
+        let styles = (try? services.styles.loadStyles()) ?? []
+        offer.choice = choice
+        offer.label = DictationTidy.label(of: choice, styles: styles)
+        offer.style = styles.first { TidyChoice.style($0.id) == choice }
+        tidyOffer = offer
+    }
+
+    /// Asks the model for the tidy, within the time limit. A failure, a slow answer or a tidy that rewrote the
+    /// words puts them in as said.
+    private func tidy(_ text: String, with offer: TidyOffer) async -> TidyOutcome {
+        let apiKey: String
+        if offer.model.isLocal {
+            apiKey = ""
+        } else if let key = try? services.apiKeys.loadAPIKey(), !key.isEmpty {
+            apiKey = key
+        } else {
+            return .asSaid("the Claude key couldn't be read")
+        }
+        let request = WritingRequest(
+            task: .tidy(text: text),
+            style: offer.choice == .asWritten ? nil : offer.style,
+            model: offer.model,
+            quality: preferences.quality
+        )
+        let writing = services.writing
+        let limit = tidyTiming.limit
+        let answer: Result<String, any Error>? = await withTaskGroup(of: Result<String, any Error>?.self) { group in
+            group.addTask {
+                do {
+                    var draft = ""
+                    for try await delta in writing.stream(request, apiKey: apiKey) {
+                        draft += delta
+                    }
+                    return .success(draft)
+                } catch {
+                    return .failure(error)
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let answer else {
+            let seconds = max(1, Int(limit.components.seconds))
+            return .asSaid("no answer in \(seconds) second\(seconds == 1 ? "" : "s")")
+        }
+        let draft: String
+        switch answer {
+        case .success(let text):
+            draft = text
+        case .failure(let error):
+            dictationLog.error("Tidying failed: \(error.localizedDescription, privacy: .public)")
+            // Apple's model refuses languages it doesn't know, and some sensitive text.
+            return .asSaid(offer.model.isLocal ? "Apple's model couldn't tidy it" : "the tidy didn't work")
+        }
+        let tidied = ResultCleaner.clean(draft, source: text).text.trimmingCharacters(in: .whitespacesAndNewlines)
+        recordTidy(model: offer.model)
+        guard !tidied.isEmpty else { return .asSaid("the tidy came back empty") }
+        guard !DictationTidy.changedTooMuch(from: text, to: tidied) else {
+            return .asSaid("the tidy changed too much")
+        }
+        return .tidied(tidied)
+    }
+
+    /// Notes the tidy for the Spending page, as text written by a model. Never the words.
+    private func recordTidy(model: WritingModel) {
+        tidyActionID = nil
+        guard let store = services.actions else { return }
+        let action = WritingAction(date: now(), kind: .tidy, model: model.rawValue, appName: targetApp?.name)
+        do {
+            try store.recordAction(action)
+            tidyActionID = action.id
+        } catch {
+            dictationLog.error("Noting a tidy failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Shows the tidied words in the pill, beside the words as heard, for Put in or As said.
+    private func review(heard: String, tidied: String, label: String, duration: TimeInterval) {
+        pendingTidyLine = nil
+        reviewDuration = duration
+        tidyReview = TidyReview(heard: heard, tidied: tidied, label: label)
+        phase = .reviewing
+    }
+
+    /// The pill's Put in, or As said, while the tidied words wait.
+    public func putInReviewed(asSaid: Bool) {
+        guard phase == .reviewing, let review = tidyReview else { return }
+        let text = asSaid ? review.heard : review.tidied
+        tidyReview = nil
+        phase = .finishing
+        lastText = text
+        let duration = reviewDuration
+        holdTask = Task { [weak self] in
+            await self?.putInWords(text, heard: asSaid ? nil : review.heard, duration: duration)
+        }
+    }
+
+    /// The pill's As said, a moment after tidied words went in: puts the words as heard in place of the tidy, if
+    /// the same field still has the cursor right after them. Otherwise, or after Return, they are copied.
+    public func takeBackTidy() {
+        guard phase == .idle, var line = tidyLine, let heard = line.heard else { return }
+        noticeTask?.cancel()
+        line.heard = nil
+        tidyLine = line
+        let replacement = preferences.addsSpaceAfterDictation ? heard + " " : heard
+        noticeTask = Task { [weak self] in
+            guard let self else { return }
+            var putBack = false
+            if !line.pressedReturn, let app = line.app {
+                putBack = await services.system.takeBack(line.pasted, with: replacement, in: app) == .inserted
+            }
+            guard !Task.isCancelled, phase == .idle else { return }
+            if putBack {
+                lastText = heard
+                tidyLine?.text = "Put in as said"
+            } else {
+                services.system.copyToClipboard(heard)
+                tidyLine?.text = "Copied what you said"
+            }
+            try? await Task.sleep(for: tidyTiming.afterTakeBack)
+            guard !Task.isCancelled, phase == .idle else { return }
+            tidyLine = nil
+            presenter?.hideDictationPill()
         }
     }
 
@@ -622,7 +867,10 @@ public final class DictationController {
                 guard phase == .finishing else { return }
                 services.system.pressReturn(withCommand: preferences.dictationSubmit == .commandReturn)
             }
-            end()
+            var line = pendingTidyLine
+            line?.pasted = pasted
+            line?.pressedReturn = preferences.dictationSubmit != .off
+            end(showing: line)
         case .permissionMissing:
             services.system.copyToClipboard(text)
             end(notice: "OmanAI needs Accessibility to paste. Your words were copied instead.")
@@ -681,7 +929,7 @@ public final class DictationController {
         end(notice: Self.waitedNotice)
     }
 
-    private func save(_ text: String, duration: TimeInterval, appName: String?) {
+    private func save(_ text: String, duration: TimeInterval, appName: String?, heard: String? = nil) {
         guard let store = services.dictations else { return }
         let dictation = SavedDictation(
             date: startedAt ?? now(),
@@ -689,7 +937,8 @@ public final class DictationController {
             duration: duration,
             model: model.rawValue,
             language: language.isAutomatic ? nil : language.id,
-            appName: appName
+            appName: appName,
+            heardText: heard
         )
         do {
             // Counted whatever is kept: the numbers in OmanAI's window need no words.
@@ -725,7 +974,10 @@ public final class DictationController {
     }
 
     /// Back to idle. With a notice, the sentence stays on screen for a moment.
-    private func end(notice message: String? = nil) {
+    private func end(notice message: String? = nil, showing line: TidyLine? = nil) {
+        tidyReview = nil
+        isTidying = false
+        pendingTidyLine = nil
         holdTask?.cancel()
         holdTask = nil
         heldText = nil
@@ -767,6 +1019,20 @@ public final class DictationController {
             }
         }
 
+        if let line, message == nil {
+            // A moment to take the tidy back, or to read why the words went in as said.
+            field = nil
+            tidyLine = line
+            presenter?.showDictationPill(at: position)
+            let shownFor = tidyTiming.lineShownFor
+            noticeTask = Task { [weak self] in
+                try? await Task.sleep(for: shownFor)
+                guard let self, !Task.isCancelled, self.phase == .idle else { return }
+                self.tidyLine = nil
+                self.presenter?.hideDictationPill()
+            }
+            return
+        }
         guard let message else {
             presenter?.hideDictationPill()
             field = nil

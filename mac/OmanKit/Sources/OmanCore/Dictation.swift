@@ -91,6 +91,8 @@ public struct SavedDictation: Identifiable, Equatable, Sendable {
     public let model: String
     public let language: String?
     public let appName: String?
+    /// The words as they were heard, when what went in was tidied. Nil when the words went in as said.
+    public let heardText: String?
 
     public init(
         id: UUID = UUID(),
@@ -99,7 +101,8 @@ public struct SavedDictation: Identifiable, Equatable, Sendable {
         duration: TimeInterval,
         model: String,
         language: String?,
-        appName: String?
+        appName: String?,
+        heardText: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -108,6 +111,7 @@ public struct SavedDictation: Identifiable, Equatable, Sendable {
         self.model = model
         self.language = language
         self.appName = appName
+        self.heardText = heardText
     }
 }
 

@@ -20,7 +20,21 @@ struct DictationStorageTests {
     @Test func theTableKeepsTextButNoSound() throws {
         let database = try OmanDatabase.inMemory()
         let columns = try database.writer.read { db in try db.columns(in: "dictations").map(\.name) }
-        #expect(columns == ["id", "created_at", "body", "duration", "model", "language", "app_name"])
+        #expect(columns == ["id", "created_at", "body", "duration", "model", "language", "app_name", "heard_text"])
+    }
+
+    @Test func aTidiedDictationKeepsTheWordsAsHeard() throws {
+        let database = try OmanDatabase.inMemory()
+        let tidied = SavedDictation(
+            date: Date(timeIntervalSince1970: 300), text: "so yeah i can do friday", duration: 4,
+            model: DictationModel.apple.rawValue, language: nil, appName: "Slack",
+            heardText: "So yeah, I can do Thursday. No, wait, Friday works better."
+        )
+        try database.saveDictation(tidied)
+        try database.saveDictation(dictation("As said", at: 100))
+        let saved = try database.savedDictations()
+        #expect(saved.first == tidied)
+        #expect(saved.last?.heardText == nil)
     }
 
     @Test func dictationsComeBackNewestFirst() throws {
@@ -63,9 +77,12 @@ struct DictationStorageTests {
 
         let earlier = try OmanDatabase.open(path: path)
         try earlier.record(UsageEntry(date: Date(timeIntervalSince1970: 5), model: "claude-haiku-5-5", tokens: TokenUsage(input: 1), cost: 0))
-        // As 0.3.6 left it: the v3 migration not yet run.
+        // As 0.3.6 left it: the v3 migration not yet run, nor the later one that adds to its table.
         try earlier.writer.write { db in
-            try db.execute(sql: "DROP TABLE dictations; DELETE FROM grdb_migrations WHERE identifier = 'v3'")
+            try db.execute(sql: """
+                DROP TABLE dictations;
+                DELETE FROM grdb_migrations WHERE identifier IN ('v3', 'v9-heard-text');
+                """)
         }
 
         let upgraded = try OmanDatabase.open(path: path)

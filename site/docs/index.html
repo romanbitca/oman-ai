@@ -247,7 +247,7 @@
 
     <section id="dictation">
       <h2>Dictation</h2>
-      <p>Dictation turns what you say into text wherever your cursor is: in a chat, an email, a document or OmanAI's own panel. Every model runs on your Mac, so the sound never leaves it, and the sound is never kept.</p>
+      <p>Dictation turns what you say into text wherever your cursor is: in a chat, an email, a document or OmanAI's own panel. Every model runs on your Mac, so the sound never leaves it, and the sound is never kept. When Claude tidies what you say, the words, never the sound, are sent to Anthropic, as text from the panel is.</p>
       <h3>Starting and finishing</h3>
       <dl class="controls">
         <div><dt>Hold to dictate</dt><dd>Hold its shortcut, or keys on their own such as Right ⌥, or Right ⌥ with Right ⌘, while you speak. Let go and the words go in at your cursor.</dd></div>
@@ -267,6 +267,14 @@
         <div><dt>The seconds</dt><dd>How long it has listened. A spinner in place of the wave means the model is still loading. It listens all the while, and your words follow.</dd></div>
         <div><dt>The model</dt><dd>After the seconds, when you have more than one model downloaded: the name of the model listening. Click it and the models you can use show in place of your words. Choose one and it listens from there on: the words so far stay, and the new model hears what follows. It stays chosen for your next dictations too. Turn the chip off in Settings, under Dictation, Model.</dd></div>
       </dl>
+      <h3>Tidy what I say</h3>
+      <p>Before your words go into another app, OmanAI tidies them: it takes out false starts, keeps only what you meant when you correct yourself (&ldquo;Thursday, no, Friday&rdquo;), follows &ldquo;new line&rdquo; and &ldquo;new paragraph&rdquo;, makes a list said as first, second, third into a numbered list, and punctuates. It keeps your wording: it never rewords, shortens or adds anything, and names, numbers and links stay as they are. Three words or fewer go in as said.</p>
+      <dl class="controls">
+        <div><dt>The tag over your words</dt><dd>How they will be tidied in this app: <strong>As said</strong>, exactly what you said; <strong>As written</strong>, tidied with ordinary capitals and punctuation; or one of your styles, whose habits with capitals, apostrophes and full stops it follows. Each app starts on the style the panel uses there, and terminals on As said. Click the tag to choose another; the app keeps your choice.</dd></div>
+        <div><dt>As said <small>after the words go in</small></dt><dd>For four seconds the pill says how they were tidied. Click the curved arrow to put exactly what you said in place of the tidy, if the cursor is still right after it; otherwise your words as said are copied.</dd></div>
+        <div><dt>Put in as said</dt><dd>When the tidy takes more than four seconds, fails, or changes most of your words, the words go in as said, and the pill says why.</dd></div>
+      </dl>
+      <p>Tidy is on from the start. It uses Apple's on-device model where Apple Intelligence is on, and otherwise Claude Haiku when a key is saved; with neither, it is off and Settings says why. Turn it off, choose the model, or have the tidy wait in the pill for <strong>Put in</strong>, in Settings, under Dictation, Words. Your transcripts keep both what went in and what you said.</p>
       <p>Choose the look and where it shows in Settings, under Dictation, Look. The Floating look darkens only what is bright behind the words, as much as white words need, and leaves dark windows alone.</p>
       <div class="pair">
         <figure>
@@ -402,7 +410,7 @@
       <dl class="controls">
         <div><dt>Model</dt><dd>The language the chosen model listens for, and when to free the memory a downloaded model takes: right away, after a while or never. A model kept in memory starts at once. Below, every model, in three groups: Live, Accurate and Small. Click one to choose it; the ⋯ menu deletes a download. <strong>Switch models from the pill</strong> shows the model in the pill during a dictation, to change it there.</dd></div>
         <div><dt>Look</dt><dd>Card or Floating, each with a picture, and where the words show: under the menu bar icon or at the bottom of the screen.</dd></div>
-        <div><dt>Words</dt><dd>Your own words, such as names, written your way when a model hears something close. Remove filler words such as um and uh. Add a space after. Then press Return or ⌘Return, to send a message in apps where that sends.</dd></div>
+        <div><dt>Words</dt><dd>Your own words, such as names, written your way when a model hears something close. Remove filler words such as um and uh. Add a space after. Then press Return or ⌘Return, to send a message in apps where that sends. Tidy what I say, the model that tidies, and whether the tidy waits for Put in.</dd></div>
         <div><dt>Sound</dt><dd>The microphone: the one in System Settings, or one you choose, used whenever it is connected. A sound when listening starts and stops. Mute the Mac while you dictate, so music and videos go quiet and come back when you finish.</dd></div>
       </dl>
 

@@ -283,6 +283,7 @@ import Testing
         let harness = Harness()
         var preferences = AppPreferences()
         preferences.dictationWords = ["AxiaPOS"]
+        preferences.tidiesDictation = false
         try harness.settings.setPreferences(preferences)
         let controller = harness.makeDictation()
 

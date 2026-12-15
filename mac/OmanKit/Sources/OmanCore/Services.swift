@@ -107,6 +107,9 @@ public protocol SystemBridging: AnyObject {
     func captureSelection() async -> SelectionCapture
     func replaceSelection(expected: String, with text: String, in app: SourceApp) async -> InsertOutcome
     func insertAtCursor(_ text: String, in app: SourceApp?) async -> InsertOutcome
+    /// Puts `text` in place of `pasted`, the words just pasted at the cursor, if nothing was typed since and the
+    /// same app is in front. Otherwise nothing changes, and the outcome says why.
+    func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome
     /// What has the cursor in the app in front, read through Accessibility without touching it, so that dictated
     /// words aren't pasted where nothing can take them.
     func textFocus() async -> TextFocus

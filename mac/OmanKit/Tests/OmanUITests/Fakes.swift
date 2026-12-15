@@ -224,6 +224,14 @@ final class FakeSystem: SystemBridging {
         return insertOutcome
     }
 
+    var takeBackCalls: [(pasted: String, text: String, app: SourceApp)] = []
+    var takeBackOutcome: InsertOutcome = .inserted
+
+    func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome {
+        takeBackCalls.append((pasted, text, app))
+        return takeBackOutcome
+    }
+
     /// What has the cursor in the app in front. A field, unless a test says otherwise.
     var focus: TextFocus = .takesText
     var focusChecks = 0
@@ -756,6 +764,10 @@ final class Harness {
 
     init(key: String? = "sk-test") {
         keys = FakeKeys(key: key)
+        // The dictation tests were written before Tidy what I say, which is on by default. Its own tests turn it on.
+        var preferences = AppPreferences()
+        preferences.tidiesDictation = false
+        try? settings.setPreferences(preferences)
     }
 
     var services: AppServices {

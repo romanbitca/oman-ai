@@ -120,7 +120,8 @@ struct CustomActionStorageTests {
                 try earlier.writer.write { db in
                     try db.execute(sql: """
                         DROP TABLE custom_actions;
-                        DELETE FROM grdb_migrations WHERE identifier = 'v8';
+                        ALTER TABLE dictations DROP COLUMN heard_text;
+                        DELETE FROM grdb_migrations WHERE identifier IN ('v8', 'v9-heard-text');
                         """)
                 }
                 let migrations = try earlier.writer.read { db in

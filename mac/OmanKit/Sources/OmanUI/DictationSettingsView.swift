@@ -217,6 +217,34 @@ struct DictationSettingsView: View {
         } header: {
             Text("When your words go in")
         }
+        Section {
+            Toggle(isOn: model.preference(\.tidiesDictation)) {
+                Text("Tidy what I say")
+                Text("Takes out false starts, keeps what you meant when you correct yourself, follows \u{201C}new paragraph\u{201D}, makes spoken lists into lists and punctuates, in the style the panel uses in each app. Your wording stays.")
+            }
+            if model.preferences.tidiesDictation {
+                Picker(selection: model.preference(\.tidyEngine)) {
+                    ForEach(TidyEngine.allCases) { engine in
+                        Text(engine.displayName).tag(engine)
+                    }
+                } label: {
+                    Text("Tidy with")
+                    Text(model.tidyPrivacyLine)
+                }
+                Toggle(isOn: model.preference(\.showsTidyBeforeInsert)) {
+                    Text("Show the tidy before it goes in")
+                    Text("The tidied words wait in the pill, with what changed marked, for Put in or As said.")
+                }
+            }
+        } header: {
+            Text("Tidy")
+        } footer: {
+            if model.preferences.tidiesDictation, let reason = model.tidyUnavailableReason {
+                Text(reason)
+            } else {
+                Text("Over your words in the pill, choose As said, As written or one of your styles. Each app keeps its choice, and terminals start on As said. For a few seconds after the words go in, As said puts back exactly what you said.")
+            }
+        }
     }
 
     // MARK: Sound

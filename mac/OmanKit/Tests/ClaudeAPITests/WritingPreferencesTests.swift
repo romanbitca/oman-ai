@@ -39,6 +39,39 @@ struct WritingPreferencesTests {
         #expect(!text.contains("<preferences"))
     }
 
+    @Test func tidyKeepsTheWordingAndIgnoresPreferences() throws {
+        let request = WritingRequest(task: .tidy(text: "Um so yeah. New paragraph. Thanks."), outputLanguage: "English", customInstructions: "Be brief.")
+        let text = PromptBuilder.userText(for: request, code: "CODE")
+        #expect(!text.contains("<preferences"))
+        #expect(text.contains("<source_text-CODE>Um so yeah. New paragraph. Thanks.</source_text-CODE>"))
+        #expect(text.contains("never reword"))
+        #expect(text.contains("\"Thursday, no, Friday\""))
+        #expect(text.contains("numbered list"))
+        #expect(text.contains("Use capital letters and punctuation as careful writing does."))
+        // Thought through first, as a proofread is, and not told to answer at once.
+        let json = try body(of: request)
+        #expect((json["output_config"] as? [String: Any])?["effort"] as? String == "high")
+        let system = PromptBuilder.systemBlocks(for: request).map(\.text).joined()
+        #expect(!system.contains("begin your visible answer immediately"))
+    }
+
+    @Test func tidyFollowsATemplatesHabits() {
+        let texting = WritingStyle(name: "Texting", samples: [StyleSample(text: "cant talk rn"), StyleSample(text: "im on my way")])
+        let request = WritingRequest(task: .tidy(text: "I can't talk right now."), style: texting)
+        let text = PromptBuilder.userText(for: request, code: "CODE")
+        #expect(text.contains("They start sentences in lower case"))
+        #expect(text.contains("They leave apostrophes out"))
+        #expect(PromptBuilder.systemBlocks(for: request).count == 2)
+    }
+
+    @Test func onDeviceTidyKeepsTheWording() {
+        let request = WritingRequest(task: .tidy(text: "first eggs second milk"), model: .appleOnDevice, customInstructions: "Be brief.")
+        let instructions = AppleOnDeviceClient.instructions(for: request)
+        #expect(instructions.contains("Never reword"))
+        #expect(!instructions.contains("Be brief."))
+        #expect(AppleOnDeviceClient.prompt(for: request) == "Tidy this dictated text and change nothing else:\n\nfirst eggs second milk")
+    }
+
     @Test func blankPreferencesAddNothing() {
         let text = PromptBuilder.userText(
             for: WritingRequest(task: .rewrite(text: "hi", instruction: nil), outputLanguage: "  ", customInstructions: ""),

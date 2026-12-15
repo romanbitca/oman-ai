@@ -188,6 +188,19 @@ public final class MacSystemBridge: SystemBridging {
         return .inserted
     }
 
+    public func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome {
+        guard AXIsProcessTrusted() else { return .permissionMissing }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processID else { return .focusMoved }
+        guard let focused = SelectionReader.focusedElement(processID: app.processID),
+              SelectionReader.selectTextBeforeCursor(pasted, in: focused)
+        else {
+            return .selectionChanged
+        }
+        await Waiting.pause(Self.keyWindowSettle)
+        await clipboard.paste(text)
+        return .inserted
+    }
+
     public func insertAtCursor(_ text: String, in app: SourceApp?) async -> InsertOutcome {
         guard AXIsProcessTrusted() else { return .permissionMissing }
         if let app {

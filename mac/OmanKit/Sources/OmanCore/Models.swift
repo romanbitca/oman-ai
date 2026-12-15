@@ -161,6 +161,8 @@ public enum WritingTask: Equatable, Sendable {
     /// One of the person's own actions, carried out on the text. With `.paste` it is sent as the rewrite that typing
     /// its instruction into the panel sends. With `.read` the answer is for the person alone, as Explain's is.
     case custom(text: String, instruction: String, output: CustomAction.Output)
+    /// Dictated words made into written text, keeping the person's wording: Tidy what I say.
+    case tidy(text: String)
 }
 
 public struct Refinement: Equatable, Sendable {
@@ -420,6 +422,13 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var showsChangeBeforeApplying = true
     /// With text selected, holding Hold to dictate says a change to it instead of dictating over it.
     public var holdToDictateSaysChange = false
+    /// Each dictation into another app is tidied before it goes in, as a proofread made for speech.
+    public var tidiesDictation = true
+    public var tidyEngine: TidyEngine = .automatic
+    /// The tidied words wait in the pill for Put in, beside the words as said.
+    public var showsTidyBeforeInsert = false
+    /// The tidy chosen in the pill for each app, keyed as the panel keys its style for an app.
+    public var tidyChoices: [String: TidyChoice] = [:]
     /// The microphone's identifier, or nil for the one chosen in System Settings.
     public var dictationMicrophone: String?
     public var playsDictationSounds = false
@@ -481,6 +490,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent(Bool.self, forKey: .showsChangeBeforeApplying)) ?? defaults.showsChangeBeforeApplying
         holdToDictateSaysChange =
             (try? values.decodeIfPresent(Bool.self, forKey: .holdToDictateSaysChange)) ?? defaults.holdToDictateSaysChange
+        tidiesDictation = (try? values.decodeIfPresent(Bool.self, forKey: .tidiesDictation)) ?? defaults.tidiesDictation
+        tidyEngine = (try? values.decodeIfPresent(TidyEngine.self, forKey: .tidyEngine)) ?? defaults.tidyEngine
+        showsTidyBeforeInsert =
+            (try? values.decodeIfPresent(Bool.self, forKey: .showsTidyBeforeInsert)) ?? defaults.showsTidyBeforeInsert
+        tidyChoices = (try? values.decodeIfPresent([String: TidyChoice].self, forKey: .tidyChoices)) ?? defaults.tidyChoices
         dictationMicrophone = try? values.decodeIfPresent(String.self, forKey: .dictationMicrophone)
         playsDictationSounds =
             (try? values.decodeIfPresent(Bool.self, forKey: .playsDictationSounds)) ?? defaults.playsDictationSounds

@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — Tidy what I say (W17)
+
+- Built W17 on branch `tidy-what-i-say`, from `say-a-change`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- Dictated words are tidied before they go into another app, on Apple's model or Claude Haiku, in the style the panel uses there; on by default. A tag over the words chooses As said, As written or a style per app; As said takes the tidy back for four seconds; guards put the words in as said; the tidy can wait in the pill for Put in
+- The transcripts table keeps the words as heard in a new column. The docs and the website's privacy lines say what leaves the Mac when Claude tidies
+- Tests: 27 new, 729 in all, every one passing; the Mac app builds. Live: 18 tidy answers on Haiku, none failed. Not merged or released
+
+---
+
 ## 2026-12-15 — Say a change (W16)
 
 - Built W16 on branch `say-a-change`, from `main` at ba6566a. The choices are in DECISIONS.md and what hasn't been seen on screen is in KNOWN_ISSUES.md

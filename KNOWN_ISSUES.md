@@ -4,6 +4,24 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — Tidy what I say: what has been tried, and what hasn't
+
+Tried:
+- 23 tests with fakes: the defaults and older settings, which model tidies, the panel's style per app, a choice in the pill kept for the app, terminals, three words or fewer, Tidy off, nothing to tidy with, Claude when Apple can't, the panel's fields and ✨, each guard, Esc while tidying, As said put back, copied when the field moved and after Return, and the tidy waiting for Put in. Also the prompt for Claude and for Apple's model, and the new column with an upgrade from an older database. All 729 tests pass and the app builds.
+- Six live cases on Haiku at Fast, each asked three times: a correction in a lower-case style, "new paragraph" in an email, a spoken list, wording kept, a question not answered, and an instruction inside the words kept as text. 18 answers, none failed; half within 1.7 seconds. The whole suite then failed 2 answers in 96, both actions this change doesn't touch.
+
+Not yet tried:
+- Apple's on-device model on a tidy: its answers, its speed (1 to 2.5 seconds, more after a pause) and the languages it refuses. The tests ask only Claude.
+- Anything on screen: the tag, its list, "Tidying in…", the line with As said, and the review card.
+- As said in real apps. Selecting the pasted words through Accessibility needs a field that reports its text and cursor; Electron apps and some browsers may not, and then the words are copied instead.
+- What VoiceOver says.
+
+Known limits:
+- A tidy adds about two seconds before the words go in.
+- Long dictations are sent whole. A very long one may miss the four-second limit and go in as said.
+
+---
+
 ## 2026-12-15 — Say a change: what has been tried, and what hasn't
 
 Tried:
