@@ -111,7 +111,7 @@ import Testing
         let harness = harness()
         let controller = dictation(harness)
         controller.longPressed(into: nil)
-        #expect(await eventually { controller.languageChoices.count == 3 })
+        #expect(await eventually { controller.phase == .listening && controller.languageChoices.count == 3 })
         let first = try #require(harness.speech.sessions.last)
         first.willFinish(with: "Hello there.")
         first.hears(Self.sound)
@@ -205,7 +205,9 @@ import Testing
         let controller = dictation(harness)
         controller.keyPressed(key, into: nil)
         controller.keyReleased(key, wasTap: true)
-        #expect(await eventually { controller.languageChoices.count == 3 && controller.readyModels.count > 1 })
+        #expect(await eventually {
+            controller.phase == .listening && controller.languageChoices.count == 3 && controller.readyModels.count > 1
+        })
         controller.switchModel(to: .nemotron)
         #expect(await eventually { harness.speech.sessions.count == 2 && !controller.isLoadingModel })
         // Nemotron knows Romanian, so the key's language stays.
