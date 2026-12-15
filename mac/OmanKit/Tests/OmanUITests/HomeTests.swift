@@ -580,7 +580,11 @@ import Testing
         let toolbar = try #require(controller.window?.toolbar)
 
         #expect(controller.window?.title == "OmanAI")
-        #expect(toolbar.items.map(\.itemIdentifier) == [.flexibleSpace, HomeWindowController.settingsItem])
+        // The default layout, Sidebar: the sidebar's button, the period centred while Home shows, and Settings.
+        #expect(toolbar.items.map(\.itemIdentifier) == [
+            .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, HomeWindowController.periodItem, .flexibleSpace,
+            HomeWindowController.settingsItem,
+        ])
         let settings = try #require(toolbar.items.last)
         #expect(settings.target === controller)
         controller.openSettings()
