@@ -44,6 +44,16 @@ struct PanelHomeView: View {
                 }
 
                 composeRow
+
+                #if os(macOS)
+                if let meetings = model.meetings, meetings.isAvailable {
+                    PanelMeetingRow(
+                        meetings: meetings,
+                        record: { model.recordMeeting() },
+                        stop: { model.stopMeeting() }
+                    )
+                }
+                #endif
             }
         }
     }
@@ -123,3 +133,41 @@ struct PanelHomeView: View {
         .buttonStyle(GlassPressStyle())
     }
 }
+
+#if os(macOS)
+/// Record Meeting, under Compose: "Call in progress" while OmanAI notices one, and Stop with the time while it records.
+private struct PanelMeetingRow: View {
+    let meetings: MeetingsController
+    let record: () -> Void
+    let stop: () -> Void
+
+    var body: some View {
+        let recording = meetings.recording
+        Button {
+            if recording == nil { record() } else { stop() }
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: recording == nil ? "circle.fill" : "stop.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.red)
+                    .frame(width: 14)
+                Text(recording == nil ? "Record Meeting" : "Stop Recording").font(.system(size: 13, weight: .semibold))
+                Spacer()
+                if let recording {
+                    MeetingElapsed(since: recording.startedAt)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                } else if meetings.call != nil {
+                    Text("Call in progress").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 15)
+            .frame(height: 42)
+            .contentShape(Capsule())
+            .liquidGlass(in: Capsule(), id: LiquidID.meeting, interactive: true)
+        }
+        .buttonStyle(GlassPressStyle())
+        .help(recording == nil ? "Records the call going on, or your mic and everything the Mac plays" : "Stops recording and writes the transcript")
+    }
+}
+#endif

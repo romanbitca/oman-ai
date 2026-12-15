@@ -1,0 +1,1193 @@
+#if os(macOS)
+import AppKit
+import OmanCore
+import SwiftUI
+
+/// The Meetings page of OmanAI's window: the meetings kept, one of them open, or the one being recorded.
+struct MeetingsPage: View {
+    @Bindable var model: HomeViewModel
+    let layout: HomeLayout
+    @State private var naming: MeetingNaming?
+
+    var body: some View {
+        Group {
+            if let meeting = model.openMeeting {
+                if let recording = model.openRecording {
+                    MeetingRecordingPage(model: model, meeting: meeting, recording: recording, layout: layout, naming: $naming)
+                } else {
+                    MeetingPage(model: model, meeting: meeting, layout: layout, naming: $naming)
+                }
+            } else {
+                MeetingsList(model: model, layout: layout, naming: $naming)
+            }
+        }
+        .foregroundStyle(HomePalette.ink)
+        .background(HomePalette.page)
+        .meetingNaming($naming, model: model)
+        .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in
+            model.reload()
+        }
+        .withoutSystemWritingTools()
+    }
+}
+
+// MARK: - The list
+
+/// Every meeting kept, or one folder's, day by day. In the Tabs layout the folders are chips over the list.
+private struct MeetingsList: View {
+    @Bindable var model: HomeViewModel
+    let layout: HomeLayout
+    @Binding var naming: MeetingNaming?
+    @State private var hovered: UUID?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 10) {
+                    Text(layout == .tabs ? "Meetings" : model.meetingsTitle)
+                        .font(.system(size: 26, weight: .bold))
+                        .tracking(-0.4)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    HomeSearchField(text: $model.search)
+                        .help("Search your meetings, by their names, their app or what was said")
+                    Text(countText)
+                        .font(.system(size: 13))
+                        .monospacedDigit()
+                        .foregroundStyle(HomePalette.soft)
+                }
+                if layout == .tabs {
+                    folderChips
+                }
+                MeetingsNotice(model: model)
+                sheet
+                if let error = model.error {
+                    Text(error).font(.callout).foregroundStyle(.red)
+                }
+            }
+            .padding(.horizontal, HomeMetrics.sideMargin)
+            .padding(.top, 6)
+            .padding(.bottom, 24)
+            .frame(maxWidth: HomeMetrics.maxContentWidth)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var countText: String {
+        let count = model.meetingCount(in: model.meetingFolder)
+        return count == 1 ? "1 meeting" : "\(count.formatted()) meetings"
+    }
+
+    private var folderChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 2) {
+                folderChip("All", count: model.meetingCount(in: nil), folder: nil)
+                ForEach(model.folders) { folder in
+                    folderChip(folder.name, count: model.meetingCount(in: folder.id), folder: folder.id)
+                        .contextMenu { MeetingFolderMenuItems(model: model, folder: folder, naming: $naming) }
+                }
+                Button {
+                    naming = .newFolder
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(HomePalette.dim)
+                        .frame(width: 30, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("New Folder")
+                .accessibilityLabel("New Folder")
+            }
+        }
+    }
+
+    private func folderChip(_ title: String, count: Int, folder: UUID?) -> some View {
+        let isOn = model.meetingFolder == folder
+        return Button {
+            model.showMeetings(in: folder)
+        } label: {
+            HStack(spacing: 6) {
+                Text(title).fontWeight(isOn ? .semibold : .regular)
+                Text(count.formatted()).monospacedDigit().foregroundStyle(HomePalette.soft)
+            }
+            .font(.system(size: 13.5))
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(Capsule().fill(isOn ? HomePalette.chip : Color.clear))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var sheet: some View {
+        let days = model.meetingDays
+        let timeWidth = HomeTranscripts.currentTimeWidth()
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            if days.isEmpty {
+                Text(emptyText)
+                    .foregroundStyle(HomePalette.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 16)
+            }
+            ForEach(days) { day in
+                Text(day.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(HomePalette.dim)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 10)
+                    .padding(.bottom, 2)
+                ForEach(Array(day.items.enumerated()), id: \.element.id) { index, meeting in
+                    let isHovered = hovered == meeting.id
+                    let above = index > 0 ? day.items[index - 1].id : nil
+                    MeetingRow(
+                        meeting: meeting,
+                        folderName: model.meetingFolder == nil ? model.folder(meeting.folderID)?.name : nil,
+                        timeWidth: timeWidth,
+                        isRecording: model.meetingsController?.recording?.id == meeting.id,
+                        isHovered: isHovered,
+                        isCopied: model.copiedID == meeting.id,
+                        showsLine: index > 0 && !isHovered && hovered != above,
+                        open: { model.showMeeting(meeting.id) },
+                        copy: { model.copyMeeting(meeting) }
+                    )
+                    .onHover { inside in
+                        if inside { hovered = meeting.id } else if hovered == meeting.id { hovered = nil }
+                    }
+                    .contextMenu {
+                        Button("Open") { model.showMeeting(meeting.id) }
+                        MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
+                    }
+                }
+            }
+        }
+        .padding(6)
+        .meetingSheet()
+    }
+
+    private var emptyText: String {
+        if model.meetings.isEmpty {
+            if model.meetingsController?.isAvailable != true {
+                return "Recording meetings needs macOS 14.4 or later."
+            }
+            return "No meetings yet. Press Record, or join a call in Google Meet, Microsoft Teams or Zoom, and OmanAI "
+                + "offers to record it. Only the text is kept."
+        }
+        if !model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "No meeting has those words."
+        }
+        return "No meetings in this folder yet. A meeting's page or its menu moves it here."
+    }
+}
+
+/// One meeting in the list: when it started, its app, its name, its folder, and how long it ran, with Copy under
+/// the pointer.
+private struct MeetingRow: View {
+    let meeting: Meeting
+    let folderName: String?
+    let timeWidth: CGFloat
+    let isRecording: Bool
+    let isHovered: Bool
+    let isCopied: Bool
+    let showsLine: Bool
+    let open: () -> Void
+    let copy: () -> Void
+
+    /// Room for Copy or how long the meeting ran, which lie over this corner of the row, so that nothing moves
+    /// when the pointer comes.
+    private static let cornerWidth: CGFloat = 92
+
+    private var detail: String {
+        if isRecording { return "Recording now" }
+        switch meeting.state {
+        case .recording, .transcribing:
+            return "Writing the transcript…"
+        case .failed:
+            return "No transcript"
+        case .ready:
+            guard let app = meeting.app, app != .mac else { return "Recorded on this Mac" }
+            return app.name
+        }
+    }
+
+    private var canCopy: Bool { meeting.state == .ready && !isRecording }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Text(meeting.startedAt.formatted(date: .omitted, time: .shortened))
+                .font(.system(size: HomeTranscripts.timeFontSize))
+                .monospacedDigit()
+                .foregroundStyle(HomePalette.soft)
+                .frame(width: timeWidth, alignment: .leading)
+            MeetingAppBadge(app: meeting.app)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(meeting.title)
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .lineLimit(1)
+                Text(detail)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(isRecording || meeting.state == .failed ? Color.red : HomePalette.dim)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let folderName {
+                MeetingFolderChip(name: folderName)
+            }
+            Color.clear.frame(width: Self.cornerWidth, height: 1)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isHovered ? HomePalette.hover : .clear)
+        }
+        .overlay(alignment: .trailing) {
+            Group {
+                if canCopy, isHovered || isCopied {
+                    MeetingCopyButton(isCopied: isCopied, action: copy)
+                } else {
+                    trailing
+                }
+            }
+            .padding(.trailing, 14)
+        }
+        .overlay(alignment: .top) {
+            if showsLine {
+                Rectangle().fill(HomePalette.line).frame(height: 1).padding(.horizontal, 14)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: open)
+        .help("Click to open the transcript")
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: "Copy", copy)
+    }
+
+    @ViewBuilder private var trailing: some View {
+        if isRecording {
+            MeetingElapsed(since: meeting.startedAt)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.red)
+        } else if meeting.state == .transcribing || meeting.state == .recording {
+            ProgressView().controlSize(.small)
+        } else if meeting.endedAt != nil {
+            Text(MeetingFormat.duration(meeting.duration()))
+                .font(.system(size: 13))
+                .monospacedDigit()
+                .foregroundStyle(HomePalette.soft)
+        }
+    }
+}
+
+/// What is going on with recording that the list should say: a recording that couldn't start, or the speech model
+/// downloading for the first meeting.
+private struct MeetingsNotice: View {
+    let model: HomeViewModel
+
+    var body: some View {
+        if let controller = model.meetingsController {
+            if let error = controller.error {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.red)
+            }
+            if let progress = controller.modelDownload {
+                MeetingDownloadNote(progress: progress)
+            }
+        }
+    }
+}
+
+// MARK: - A meeting
+
+/// A meeting's page: its transcript, to copy whole or a turn at a time.
+private struct MeetingPage: View {
+    @Bindable var model: HomeViewModel
+    let meeting: Meeting
+    let layout: HomeLayout
+    @Binding var naming: MeetingNaming?
+    @State private var hovered: Int?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                MeetingPageBar(model: model, layout: layout) {
+                    if meeting.state == .ready, !model.openTurns.isEmpty {
+                        HomeSearchField(text: $model.transcriptSearch, width: 180)
+                            .help("Find words in this transcript")
+                    }
+                    MeetingMoreMenu(model: model, meeting: meeting, naming: $naming)
+                    copyMenu
+                }
+                .padding(.bottom, 14)
+                MeetingHeading(model: model, meeting: meeting, detail: MeetingsUI.when(meeting, model: model))
+                    .padding(.bottom, 18)
+                content
+            }
+            .padding(.horizontal, HomeMetrics.sideMargin)
+            .padding(.top, 6)
+            .padding(.bottom, 24)
+            .frame(maxWidth: HomeMetrics.maxContentWidth)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var copyMenu: some View {
+        let isCopied = model.copiedID == meeting.id
+        return Menu {
+            Button("Copy Without Times") { model.copyMeeting(meeting, style: .withoutTimes) }
+            Button("Copy Text Only") { model.copyMeeting(meeting, style: .textOnly) }
+        } label: {
+            Label(isCopied ? "Copied" : "Copy Transcript", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                .labelStyle(.titleAndIcon)
+        } primaryAction: {
+            model.copyMeeting(meeting)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderedProminent)
+        .fixedSize()
+        .disabled(meeting.state != .ready || model.openTurns.isEmpty)
+        .help("Copies the transcript with its name, date and times. The arrow copies it without times, or only the words.")
+    }
+
+    @ViewBuilder private var content: some View {
+        switch meeting.state {
+        case .ready:
+            if model.openTurns.isEmpty {
+                MeetingNote(
+                    symbol: "text.bubble", title: "Nothing was said",
+                    text: "OmanAI heard no words in this recording."
+                )
+            } else {
+                transcript
+            }
+        case .recording, .transcribing:
+            MeetingNote(symbol: "hourglass", title: "Writing the transcript…", text: writingText, showsProgress: true)
+        case .failed:
+            MeetingNote(
+                symbol: "exclamationmark.triangle", title: "No transcript",
+                text: meeting.problem ?? "OmanAI couldn't write this transcript."
+            ) {
+                if model.openSoundKept {
+                    Button("Try Again") { model.tryAgain(meeting.id) }
+                        .buttonStyle(.borderedProminent)
+                        .help("Writes the transcript again from the recording, which is kept until it is written")
+                }
+            }
+        }
+    }
+
+    private var writingText: String {
+        if let progress = model.meetingsController?.modelDownload {
+            return "First the speech model downloads, once: \(Int(progress * 100))%. Then Parakeet writes what was "
+                + "said, on this Mac."
+        }
+        return "Parakeet is writing what was said, on this Mac. The sound is deleted once the text is saved."
+    }
+
+    private var transcript: some View {
+        let turns = model.shownTurns
+        let timeWidth = MeetingTurnRow.timeWidth(upTo: model.openTurns.last?.start ?? 0)
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            if turns.isEmpty {
+                Text("No turn has those words.")
+                    .foregroundStyle(HomePalette.dim)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 16)
+            }
+            ForEach(turns) { shown in
+                MeetingTurnRow(
+                    shown: shown,
+                    timeWidth: timeWidth,
+                    isHovered: hovered == shown.id,
+                    isCopied: model.copiedTurn == shown.id,
+                    copy: { model.copyTurn(shown) }
+                )
+                .onHover { inside in
+                    if inside { hovered = shown.id } else if hovered == shown.id { hovered = nil }
+                }
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .meetingSheet()
+    }
+}
+
+/// One turn of a transcript: when it was said, who said it, and what, with a Copy button under the pointer.
+private struct MeetingTurnRow: View {
+    let shown: HomeViewModel.ShownTurn
+    let timeWidth: CGFloat
+    let isHovered: Bool
+    let isCopied: Bool
+    let copy: () -> Void
+
+    /// Wide enough for "59:59", or for "1:02:09" in a meeting that ran past an hour.
+    static func timeWidth(upTo seconds: TimeInterval) -> CGFloat { seconds >= 3600 ? 62 : 46 }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Text(MeetingFormat.clock(shown.turn.start))
+                .font(.system(size: 13))
+                .monospacedDigit()
+                .foregroundStyle(HomePalette.soft)
+                .frame(width: timeWidth, alignment: .leading)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(shown.turn.speaker.name)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(shown.turn.speaker == .you ? HomePalette.accent : HomePalette.ink)
+                Text(shown.turn.text)
+                    .font(.system(size: 14.5))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            // Room for the Copy button, so the words don't move when it shows.
+            Color.clear.frame(width: 28, height: 1)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isHovered ? HomePalette.hover : .clear)
+        }
+        .overlay(alignment: .topTrailing) {
+            if isHovered || isCopied {
+                Button(action: copy) {
+                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(isCopied ? HomePalette.accent : HomePalette.ink)
+                        .frame(width: 28, height: 26)
+                        .background {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(HomePalette.card)
+                                .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(HomePalette.edge, lineWidth: 1)
+                        }
+                }
+                .buttonStyle(.plain)
+                .help(isCopied ? "Copied" : "Copy what was said")
+                .accessibilityLabel("Copy")
+                .padding(.top, 8)
+                .padding(.trailing, 10)
+            }
+        }
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("Copy", action: copy)
+        }
+    }
+}
+
+// MARK: - Recording
+
+/// The meeting being recorded: how loud each side is, and with Live text on, what was said so far.
+private struct MeetingRecordingPage: View {
+    @Bindable var model: HomeViewModel
+    let meeting: Meeting
+    let recording: MeetingsController.Recording
+    let layout: HomeLayout
+    @Binding var naming: MeetingNaming?
+    @State private var hovered: Int?
+
+    private static let end = "live-end"
+
+    private var controller: MeetingsController? { model.meetingsController }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    MeetingPageBar(model: model, layout: layout) {
+                        if recording.isLive {
+                            let isCopied = model.copiedID == meeting.id
+                            Button {
+                                model.copyLiveText()
+                            } label: {
+                                Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                                    .labelStyle(.titleAndIcon)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(recording.liveTurns.isEmpty)
+                            .help("Copies what was said so far")
+                        }
+                        MeetingMoreMenu(model: model, meeting: meeting, naming: $naming)
+                        Button {
+                            model.stopRecording()
+                        } label: {
+                            Label("Stop", systemImage: "stop.fill").labelStyle(.titleAndIcon)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                        .help("Stops recording and writes the transcript")
+                    }
+                    .overlay {
+                        MeetingRecordingClock(startedAt: recording.startedAt)
+                    }
+                    .padding(.bottom, 14)
+                    MeetingHeading(model: model, meeting: meeting, detail: detail) {
+                        if recording.isLive {
+                            MeetingLevelLabel(title: "You", level: controller?.levels.you ?? 0)
+                            MeetingLevelLabel(title: "Others", level: controller?.levels.others ?? 0)
+                        }
+                    }
+                    .padding(.bottom, 18)
+                    if recording.isLive {
+                        liveText
+                    } else {
+                        recordingCard
+                    }
+                    footer
+                    Color.clear.frame(height: 1).id(Self.end)
+                }
+                .padding(.horizontal, HomeMetrics.sideMargin)
+                .padding(.top, 6)
+                .padding(.bottom, 24)
+                .frame(maxWidth: HomeMetrics.maxContentWidth)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: recording.liveTurns.count) {
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.end, anchor: .bottom) }
+            }
+        }
+    }
+
+    /// "Today, 16:00 · Google Meet"
+    private var detail: String {
+        var text = HomeFormat.day(meeting.startedAt, now: Date(), calendar: .current) + ", "
+            + meeting.startedAt.formatted(date: .omitted, time: .shortened)
+        if recording.app != .mac { text += " · " + recording.app.name }
+        return text
+    }
+
+    private var callTitle: String {
+        recording.app == .mac ? "Everything the Mac plays" : "The call's sound, from \(recording.app.name)"
+    }
+
+    private var recordingCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("The transcript comes when the call ends")
+                .font(.system(size: 17, weight: .semibold))
+                .padding(.bottom, 6)
+            Text(
+                "While the call runs, OmanAI only records, so the call keeps the Mac's power. Only the text is "
+                    + "kept: the sound is deleted once it is written."
+            )
+            .font(.system(size: 13.5))
+            .foregroundStyle(HomePalette.dim)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 10)
+            source(symbol: "mic", title: "Your mic", level: controller?.levels.you ?? 0)
+            Rectangle().fill(HomePalette.line).frame(height: 1)
+            source(symbol: "person.2", title: callTitle, level: controller?.levels.others ?? 0)
+            if let problem = controller?.recordingProblem {
+                Rectangle().fill(HomePalette.line).frame(height: 1)
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 12)
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 18)
+        .meetingSheet()
+    }
+
+    private func source(symbol: String, title: String, level: Float) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(HomePalette.accent)
+                .frame(width: 22)
+            Text(title).font(.system(size: 14))
+            Spacer(minLength: 8)
+            MeetingLevelBars(level: level)
+        }
+        .padding(.vertical, 12)
+    }
+
+    private var liveText: some View {
+        let turns = recording.liveTurns
+        let timeWidth = MeetingTurnRow.timeWidth(upTo: turns.last?.start ?? 0)
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            if turns.isEmpty {
+                Text(liveWaitText)
+                    .foregroundStyle(HomePalette.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 16)
+            }
+            ForEach(Array(turns.enumerated()), id: \.offset) { index, turn in
+                let shown = HomeViewModel.ShownTurn(id: index, turn: turn)
+                MeetingTurnRow(
+                    shown: shown,
+                    timeWidth: timeWidth,
+                    isHovered: hovered == index,
+                    isCopied: model.copiedTurn == index,
+                    copy: { model.copyTurn(shown) }
+                )
+                .onHover { inside in
+                    if inside { hovered = index } else if hovered == index { hovered = nil }
+                }
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .meetingSheet()
+    }
+
+    private var liveWaitText: String {
+        if let progress = controller?.modelDownload {
+            return "Live text starts once the speech model is downloaded: \(Int(progress * 100))%."
+        }
+        return "What is said shows here every few seconds. The whole transcript is written again when the call ends."
+    }
+
+    @ViewBuilder private var footer: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let progress = controller?.modelDownload, !recording.isLive {
+                MeetingDownloadNote(progress: progress)
+            }
+            if !recording.isLive {
+                HStack(spacing: 4) {
+                    Text("Live text is off. It's in Settings › Meetings › Transcribe.")
+                    Button("Open Settings") { model.openSettings() }
+                        .buttonStyle(.link)
+                }
+                .font(.system(size: 12.5))
+                .foregroundStyle(HomePalette.soft)
+            }
+        }
+        .padding(.top, 12)
+        .padding(.leading, 6)
+    }
+}
+
+// MARK: - Parts
+
+/// Over a meeting's page: back to the list on the left, the page's buttons on the right.
+private struct MeetingPageBar<Trailing: View>: View {
+    let model: HomeViewModel
+    let layout: HomeLayout
+    private let trailing: Trailing
+
+    init(model: HomeViewModel, layout: HomeLayout, @ViewBuilder trailing: () -> Trailing) {
+        self.model = model
+        self.layout = layout
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                model.openMeetingID = nil
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                    Text(layout == .tabs ? "Meetings" : model.meetingsTitle).lineLimit(1)
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(HomePalette.accent)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("[", modifiers: .command)
+            .help("Back to the list")
+            Spacer(minLength: 8)
+            trailing
+        }
+        .frame(height: 30)
+    }
+}
+
+/// A meeting's name, when it was, and its folder.
+private struct MeetingHeading<Extra: View>: View {
+    let model: HomeViewModel
+    let meeting: Meeting
+    let detail: String
+    private let extra: Extra
+
+    init(model: HomeViewModel, meeting: Meeting, detail: String, @ViewBuilder extra: () -> Extra) {
+        self.model = model
+        self.meeting = meeting
+        self.detail = detail
+        self.extra = extra()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(meeting.title)
+                .font(.system(size: 26, weight: .bold))
+                .tracking(-0.4)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            HStack(alignment: .center, spacing: 12) {
+                Text(detail)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(HomePalette.dim)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                extra
+                MeetingFolderPicker(model: model, meeting: meeting)
+            }
+        }
+    }
+}
+
+extension MeetingHeading where Extra == EmptyView {
+    init(model: HomeViewModel, meeting: Meeting, detail: String) {
+        self.init(model: model, meeting: meeting, detail: detail) { EmptyView() }
+    }
+}
+
+/// The folder a meeting is in, to choose another.
+private struct MeetingFolderPicker: View {
+    let model: HomeViewModel
+    let meeting: Meeting
+
+    var body: some View {
+        Picker("Folder", selection: Binding(
+            get: { meeting.folderID },
+            set: { model.moveMeeting(meeting.id, to: $0) }
+        )) {
+            Label("No Folder", systemImage: "folder").tag(UUID?.none)
+            ForEach(model.folders) { folder in
+                Label(folder.name, systemImage: "folder").tag(UUID?.some(folder.id))
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+        .help("The meeting's folder")
+    }
+}
+
+/// "…": rename, move or delete the meeting.
+private struct MeetingMoreMenu: View {
+    let model: HomeViewModel
+    let meeting: Meeting
+    @Binding var naming: MeetingNaming?
+
+    var body: some View {
+        Menu {
+            MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Rename, move or delete this meeting")
+        .accessibilityLabel("More")
+    }
+}
+
+/// What can be done to a meeting, in its menus.
+private struct MeetingMenuItems: View {
+    let model: HomeViewModel
+    let meeting: Meeting
+    @Binding var naming: MeetingNaming?
+
+    var body: some View {
+        Button("Copy Transcript") { model.copyMeeting(meeting) }
+            .disabled(meeting.state != .ready)
+        Button("Rename…") { naming = .meeting(meeting.id, meeting.title) }
+        Picker("Move to Folder", selection: Binding(
+            get: { meeting.folderID },
+            set: { model.moveMeeting(meeting.id, to: $0) }
+        )) {
+            Text("No Folder").tag(UUID?.none)
+            ForEach(model.folders) { folder in
+                Text(folder.name).tag(UUID?.some(folder.id))
+            }
+        }
+        Button("New Folder…") { naming = .newFolder }
+        Divider()
+        Button("Delete…", role: .destructive) { MeetingsUI.confirmDelete(meeting, model: model) }
+            .disabled(model.meetingsController?.recording?.id == meeting.id)
+    }
+}
+
+/// What can be done to a folder, in its menus.
+struct MeetingFolderMenuItems: View {
+    let model: HomeViewModel
+    let folder: MeetingFolder
+    @Binding var naming: MeetingNaming?
+
+    var body: some View {
+        Button("Rename…") { naming = .folder(folder.id, folder.name) }
+        Button("Delete…", role: .destructive) { MeetingsUI.confirmDelete(folder, model: model) }
+    }
+}
+
+/// A note in a card on a meeting's page: while its transcript is written, or when it couldn't be.
+private struct MeetingNote<Actions: View>: View {
+    let symbol: String
+    let title: String
+    let text: String
+    var showsProgress = false
+    private let actions: Actions
+
+    init(symbol: String, title: String, text: String, showsProgress: Bool = false, @ViewBuilder actions: () -> Actions) {
+        self.symbol = symbol
+        self.title = title
+        self.text = text
+        self.showsProgress = showsProgress
+        self.actions = actions()
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Group {
+                if showsProgress {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(HomePalette.accent)
+                }
+            }
+            .frame(width: 22, height: 22)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.system(size: 16, weight: .semibold))
+                Text(text)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(HomePalette.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+                actions.padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .meetingSheet()
+    }
+}
+
+extension MeetingNote where Actions == EmptyView {
+    init(symbol: String, title: String, text: String, showsProgress: Bool = false) {
+        self.init(symbol: symbol, title: title, text: text, showsProgress: showsProgress) { EmptyView() }
+    }
+}
+
+/// The speech model's download for the first meeting, and how far it has come.
+private struct MeetingDownloadNote: View {
+    let progress: Double
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView(value: min(max(progress, 0), 1))
+                .frame(width: 120)
+            Text("Downloading the speech model that writes meetings on this Mac, once: \(Int(progress * 100))%")
+                .font(.system(size: 12.5))
+                .foregroundStyle(HomePalette.soft)
+        }
+    }
+}
+
+/// Copy, over a row of the list.
+private struct MeetingCopyButton: View {
+    let isCopied: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: isCopied ? "checkmark" : "doc.on.doc").font(.system(size: 10.5, weight: .semibold))
+                Text(isCopied ? "Copied" : "Copy").font(.system(size: 12.5, weight: .medium))
+            }
+            .foregroundStyle(isCopied ? HomePalette.accent : HomePalette.ink)
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(HomePalette.card)
+                    .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(HomePalette.edge, lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .help("Copies the transcript with its name, date and times")
+        .accessibilityLabel("Copy")
+    }
+}
+
+/// A meeting's app as a small square with its letter, in the app's colour. A meeting recorded without a call shows
+/// a microphone.
+struct MeetingAppBadge: View {
+    let app: MeetingApp?
+    var size: CGFloat = 28
+
+    private static let styles: [String: (letter: String, red: Double, green: Double, blue: Double)] = [
+        MeetingApp.meet.id: ("M", 0.09, 0.50, 0.22),
+        MeetingApp.teams.id: ("T", 0.31, 0.35, 0.79),
+        MeetingApp.zoom.id: ("Z", 0.04, 0.36, 1.0),
+        MeetingApp.slack.id: ("S", 0.29, 0.08, 0.29),
+        MeetingApp.faceTime.id: ("F", 0.20, 0.70, 0.33),
+        MeetingApp.webex.id: ("W", 0.0, 0.55, 0.75),
+    ]
+
+    var body: some View {
+        let style = app.flatMap { Self.styles[$0.id] }
+        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+            .fill(style.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? HomePalette.off)
+            .frame(width: size, height: size)
+            .overlay {
+                if let style {
+                    Text(style.letter)
+                        .font(.system(size: size * 0.5, weight: .bold))
+                        .foregroundStyle(.white)
+                } else {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: size * 0.42, weight: .semibold))
+                        .foregroundStyle(HomePalette.dim)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A meeting's folder, beside its name in the list.
+private struct MeetingFolderChip: View {
+    let name: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "folder").font(.system(size: 10.5, weight: .medium))
+            Text(name).lineLimit(1)
+        }
+        .font(.system(size: 12.5, weight: .medium))
+        .foregroundStyle(HomePalette.dim)
+        .padding(.horizontal, 8)
+        .frame(height: 22)
+        .frame(maxWidth: 140)
+        .fixedSize()
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(HomePalette.chip))
+    }
+}
+
+/// How loud one side of a recording is, as five bars.
+struct MeetingLevelBars: View {
+    let level: Float
+    var color: Color = HomePalette.accent
+
+    private static let shape: [CGFloat] = [0.45, 0.75, 1, 0.75, 0.45]
+
+    var body: some View {
+        let loudness = CGFloat(min(max(level, 0), 1))
+        HStack(alignment: .center, spacing: 2.5) {
+            ForEach(Self.shape.indices, id: \.self) { index in
+                Capsule()
+                    .fill(color)
+                    .frame(width: 3.5, height: 4 + 14 * Self.shape[index] * loudness)
+            }
+        }
+        .frame(height: 18)
+        .animation(.easeOut(duration: 0.15), value: level)
+        .accessibilityHidden(true)
+    }
+}
+
+/// "You" or "Others" with how loud they are, beside a recording's name with Live text on.
+private struct MeetingLevelLabel: View {
+    let title: String
+    let level: Float
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: 13)).foregroundStyle(HomePalette.dim)
+            MeetingLevelBars(level: level)
+        }
+    }
+}
+
+/// "● Recording 12:48", over the recording's page.
+private struct MeetingRecordingClock: View {
+    let startedAt: Date
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(Color.red).frame(width: 8, height: 8)
+            Text("Recording")
+            MeetingElapsed(since: startedAt)
+        }
+        .font(.system(size: 13.5, weight: .semibold))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// How long since a recording started, ticking each second: "12:48".
+struct MeetingElapsed: View {
+    let since: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: since, by: 1)) { context in
+            Text(MeetingFormat.clock(context.date.timeIntervalSince(since)))
+                .monospacedDigit()
+        }
+    }
+}
+
+/// The window's Record button, which turns into Stop, with how long, while a meeting is recorded. It sits in the
+/// window's toolbar, on every page.
+struct MeetingRecordButton: View {
+    let model: HomeViewModel
+
+    var body: some View {
+        if let controller = model.meetingsController {
+            if let recording = controller.recording {
+                Button {
+                    model.stopRecording()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "stop.fill").imageScale(.small)
+                        Text("Stop")
+                        MeetingElapsed(since: recording.startedAt)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.red)
+                .help("Stops recording and writes the transcript")
+            } else {
+                Button {
+                    model.record()
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(Color.red).frame(width: 8, height: 8)
+                        Text("Record")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(!controller.isAvailable)
+                .help(
+                    controller.isAvailable
+                        ? "Records the call going on, or with none your mic and everything the Mac plays"
+                        : "Recording meetings needs macOS 14.4 or later"
+                )
+            }
+        }
+    }
+}
+
+// MARK: - Naming
+
+/// A name asked for in a small dialog: a new folder's, or a new name for a folder or a meeting.
+enum MeetingNaming: Identifiable, Equatable {
+    case newFolder
+    case folder(UUID, String)
+    case meeting(UUID, String)
+
+    var id: String {
+        switch self {
+        case .newFolder: "new"
+        case .folder(let id, _): "folder-\(id.uuidString)"
+        case .meeting(let id, _): "meeting-\(id.uuidString)"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .newFolder: "New Folder"
+        case .folder: "Rename Folder"
+        case .meeting: "Rename Meeting"
+        }
+    }
+
+    var current: String {
+        switch self {
+        case .newFolder: ""
+        case .folder(_, let name), .meeting(_, let name): name
+        }
+    }
+}
+
+private struct MeetingNamingAlert: ViewModifier {
+    @Binding var naming: MeetingNaming?
+    let model: HomeViewModel
+    @State private var name = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                naming?.title ?? "",
+                isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
+                presenting: naming
+            ) { asked in
+                TextField("Name", text: $name)
+                Button(asked == .newFolder ? "Create" : "Rename") { save(asked) }
+                Button("Cancel", role: .cancel) {}
+            }
+            .onChange(of: naming) { _, asked in
+                name = asked?.current ?? ""
+            }
+    }
+
+    private func save(_ asked: MeetingNaming) {
+        switch asked {
+        case .newFolder:
+            if let id = model.newFolder(named: name) { model.showMeetings(in: id) }
+        case .folder(let id, _):
+            model.renameFolder(id, to: name)
+        case .meeting(let id, _):
+            model.renameMeeting(id, to: name)
+        }
+    }
+}
+
+extension View {
+    /// Asks for the name `naming` holds, in a dialog, and saves it.
+    func meetingNaming(_ naming: Binding<MeetingNaming?>, model: HomeViewModel) -> some View {
+        modifier(MeetingNamingAlert(naming: naming, model: model))
+    }
+
+    /// A white card, as the transcripts lie on.
+    func meetingSheet() -> some View {
+        let shape = RoundedRectangle(cornerRadius: HomeMetrics.tileRadius, style: .continuous)
+        return frame(maxWidth: .infinity, alignment: .leading)
+            .background(HomePalette.card)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(HomePalette.edge, lineWidth: 1) }
+            .shadow(color: HomePalette.shadow, radius: 12, x: 0, y: 8)
+    }
+}
+
+/// How meetings are described and deleted in the window.
+@MainActor
+enum MeetingsUI {
+    /// "Today, 14:00–14:42 · 42 min · Zoom"
+    static func when(_ meeting: Meeting, model: HomeViewModel) -> String {
+        var text = HomeFormat.day(meeting.startedAt, now: Date(), calendar: model.calendar) + ", "
+            + meeting.startedAt.formatted(date: .omitted, time: .shortened)
+        if let end = meeting.endedAt {
+            text += "–" + end.formatted(date: .omitted, time: .shortened)
+            text += " · " + MeetingFormat.duration(meeting.duration())
+        }
+        if let app = meeting.app, app != .mac { text += " · " + app.name }
+        return text
+    }
+
+    static func confirmDelete(_ meeting: Meeting, model: HomeViewModel) {
+        Platform.confirm(
+            "Delete “\(meeting.title)”?",
+            detail: "Its transcript is deleted from this Mac. This can't be undone."
+        ) { model.deleteMeeting(meeting.id) }
+    }
+
+    static func confirmDelete(_ folder: MeetingFolder, model: HomeViewModel) {
+        let count = model.meetingCount(in: folder.id)
+        Platform.confirm(
+            "Delete the folder “\(folder.name)”?",
+            detail: count == 0 ? "It holds no meetings." : "Its meetings stay, in All Meetings."
+        ) { model.deleteFolder(folder.id) }
+    }
+}
+#endif

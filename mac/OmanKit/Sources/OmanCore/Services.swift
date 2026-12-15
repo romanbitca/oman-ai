@@ -240,6 +240,8 @@ public struct AppServices {
     public let customActions: (any CustomActionStore)?
     /// Syncs through iCloud, in builds that can.
     public let sync: (any CloudSyncing)?
+    /// Records meetings, on the Mac.
+    public let meetings: MeetingServices?
 
     public init(
         writing: any WritingService,
@@ -253,7 +255,8 @@ public struct AppServices {
         dictations: (any DictationStore)? = nil,
         actions: (any ActionStore)? = nil,
         customActions: (any CustomActionStore)? = nil,
-        sync: (any CloudSyncing)? = nil
+        sync: (any CloudSyncing)? = nil,
+        meetings: MeetingServices? = nil
     ) {
         self.writing = writing
         self.styles = styles
@@ -267,5 +270,6 @@ public struct AppServices {
         self.actions = actions
         self.customActions = customActions
         self.sync = sync
+        self.meetings = meetings
     }
 }

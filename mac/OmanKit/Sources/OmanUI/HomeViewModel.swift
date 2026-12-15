@@ -8,7 +8,7 @@ import OmanCore
 public final class HomeViewModel {
     /// The window's pages, listed in the sidebar or in the toolbar's tabs.
     public enum Page: String, CaseIterable, Identifiable, Sendable {
-        case home, dictations
+        case home, dictations, meetings
 
         public var id: String { rawValue }
 
@@ -16,6 +16,7 @@ public final class HomeViewModel {
             switch self {
             case .home: "Home"
             case .dictations: "Dictations"
+            case .meetings: "Meetings"
             }
         }
 
@@ -23,8 +24,16 @@ public final class HomeViewModel {
             switch self {
             case .home: "house"
             case .dictations: "waveform"
+            case .meetings: "person.2"
             }
         }
+    }
+
+    /// The meetings of one day, under its heading.
+    struct MeetingDay: Identifiable, Equatable {
+        let title: String
+        let items: [Meeting]
+        var id: String { title }
     }
 
     /// The transcripts of one day, under its heading.
@@ -37,15 +46,19 @@ public final class HomeViewModel {
     /// Posted by Settings when the window's layout is chosen, so an open window switches at once.
     public static let layoutDidChange = Notification.Name("OmanHomeLayoutDidChange")
 
-    @ObservationIgnored private let services: AppServices
-    @ObservationIgnored private var copiedTask: Task<Void, Never>?
+    @ObservationIgnored let services: AppServices
+    @ObservationIgnored var copiedTask: Task<Void, Never>?
     @ObservationIgnored private var counts: [DictationCount] = []
     @ObservationIgnored private var actions: [WritingAction] = []
     @ObservationIgnored private var appURLs: [String: URL?] = [:]
-    @ObservationIgnored private var now = Date()
-    @ObservationIgnored private var calendar = Calendar.current
+    @ObservationIgnored var now = Date()
+    @ObservationIgnored var calendar = Calendar.current
     /// Opens Settings. The app shell, which owns that window, sets it.
     @ObservationIgnored public var openSettings: @MainActor () -> Void = {}
+    /// Records meetings. The app shell sets it, on a Mac that can.
+    @ObservationIgnored public weak var meetingsController: MeetingsController?
+    /// A recording asked for from the window opens in it once it starts.
+    @ObservationIgnored var opensNextRecording = false
 
     /// The page on show. Each page starts without a search.
     public var page = Page.home {
@@ -58,13 +71,36 @@ public final class HomeViewModel {
     private(set) var history: DictationHistory = .all
     private(set) var error: String?
     private(set) var copiedID: UUID?
+    /// The meetings kept, newest first, and their folders, in the order they were made.
+    private(set) var meetings: [Meeting] = []
+    private(set) var folders: [MeetingFolder] = []
+    /// The Meetings page lists one folder's meetings, or all of them with nil.
+    var meetingFolder: UUID?
+    /// The meeting open on the Meetings page, or nil for the list.
+    var openMeetingID: UUID? {
+        didSet { if openMeetingID != oldValue { openMeetingChanged() } }
+    }
+    /// The open meeting's transcript.
+    private(set) var openTurns: [MeetingTurn] = []
+    /// Words to find in the open meeting's transcript.
+    var transcriptSearch = ""
+    /// The meetings whose transcripts hold the search's words.
+    private(set) var meetingsSaying: Set<UUID> = []
+    /// A turn just copied, by its place in the transcript.
+    private(set) var copiedTurn: Int?
+    /// Whether the open meeting's sound is still kept, so its transcript can be written again after a failure.
+    private(set) var openSoundKept = false
     /// The keys that proofread a selection and that dictate, as Settings shows them, for the tiles that invite.
     private(set) var proofreadKeys: String?
     private(set) var dictationKeys: String?
     /// Transcripts shown in full.
     var expanded: Set<UUID> = []
     var search = "" {
-        didSet { if search != oldValue { shownCount = pageSize } }
+        didSet {
+            guard search != oldValue else { return }
+            shownCount = pageSize
+            findMeetingsSaying()
+        }
     }
     /// How many transcripts show at first and how many more each Show More adds, as chosen in Settings.
     private(set) var pageSize = AppPreferences.homeTranscriptChoices[0]
@@ -166,6 +202,7 @@ public final class HomeViewModel {
             dictationKeys = (preferences.dictationHoldKey ?? preferences.dictationLongKey)?.displayName
                 ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString
             expanded.formIntersection(transcripts.map(\.id))
+            try reloadMeetings()
             error = nil
         } catch {
             self.error = error.localizedDescription
@@ -237,5 +274,286 @@ public final class HomeViewModel {
             self.error = error.localizedDescription
         }
         reload(now: now, calendar: calendar)
+    }
+}
+
+// MARK: - Meetings
+
+extension HomeViewModel {
+    /// A row of the sidebar: a page, or the Meetings page on every meeting (nil) or on one folder.
+    enum SidebarItem: Hashable {
+        case page(Page)
+        case meetings(folder: UUID?)
+    }
+
+    /// A turn of the open meeting's transcript, by its place in it.
+    struct ShownTurn: Identifiable, Equatable {
+        let id: Int
+        let turn: MeetingTurn
+    }
+
+    var sidebarItem: SidebarItem {
+        page == .meetings ? .meetings(folder: meetingFolder) : .page(page)
+    }
+
+    func choose(_ item: SidebarItem) {
+        switch item {
+        case .page(let page): self.page = page
+        case .meetings(let folder): showMeetings(in: folder)
+        }
+    }
+
+    /// The Meetings page, listing one folder's meetings, or all of them with nil.
+    func showMeetings(in folder: UUID?) {
+        meetingFolder = folder
+        openMeetingID = nil
+        page = .meetings
+    }
+
+    /// Opens a meeting on the Meetings page.
+    public func showMeeting(_ id: UUID) {
+        page = .meetings
+        openMeetingID = id
+    }
+
+    var openMeeting: Meeting? {
+        guard let openMeetingID else { return nil }
+        return meetings.first { $0.id == openMeetingID }
+    }
+
+    /// The meetings on show: the chosen folder's, and of those, the ones whose name, app or words hold the search.
+    var shownMeetings: [Meeting] {
+        let inFolder = meetingFolder.map { folder in meetings.filter { $0.folderID == folder } } ?? meetings
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return inFolder }
+        return inFolder.filter { meeting in
+            meeting.title.localizedCaseInsensitiveContains(query)
+                || (meeting.app?.name.localizedCaseInsensitiveContains(query) ?? false)
+                || meetingsSaying.contains(meeting.id)
+        }
+    }
+
+    /// The meetings on show day by day, newest first.
+    var meetingDays: [MeetingDay] {
+        var days: [MeetingDay] = []
+        var title = ""
+        var items: [Meeting] = []
+        for meeting in shownMeetings {
+            let heading = HomeFormat.day(meeting.startedAt, now: now, calendar: calendar)
+            if heading != title, !items.isEmpty {
+                days.append(MeetingDay(title: title, items: items))
+                items = []
+            }
+            title = heading
+            items.append(meeting)
+        }
+        if !items.isEmpty { days.append(MeetingDay(title: title, items: items)) }
+        return days
+    }
+
+    /// How many meetings a folder holds, or how many there are in all with nil.
+    func meetingCount(in folder: UUID?) -> Int {
+        guard let folder else { return meetings.count }
+        return meetings.filter { $0.folderID == folder }.count
+    }
+
+    func folder(_ id: UUID?) -> MeetingFolder? {
+        guard let id else { return nil }
+        return folders.first { $0.id == id }
+    }
+
+    /// The Meetings page's title: the folder's name, or All Meetings.
+    var meetingsTitle: String { folder(meetingFolder)?.name ?? "All Meetings" }
+
+    /// The open meeting's turns that hold the words searched for, or all of them.
+    var shownTurns: [ShownTurn] {
+        let query = transcriptSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        return openTurns.enumerated().compactMap { index, turn in
+            guard query.isEmpty || turn.text.localizedCaseInsensitiveContains(query) else { return nil }
+            return ShownTurn(id: index, turn: turn)
+        }
+    }
+
+    /// The meeting being recorded now, when the window's open meeting is it.
+    var openRecording: MeetingsController.Recording? {
+        guard let recording = meetingsController?.recording, recording.id == openMeetingID else { return nil }
+        return recording
+    }
+
+    /// Reads the meetings again after the recording changed one, without the rest of the window.
+    public func meetingsChanged() {
+        do {
+            try reloadMeetings()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func reloadMeetings() throws {
+        guard let store = services.meetings?.store else { return }
+        meetings = try store.meetings()
+        folders = try store.meetingFolders()
+        if let folder = meetingFolder, !folders.contains(where: { $0.id == folder }) {
+            meetingFolder = nil
+        }
+        if let id = openMeetingID {
+            if meetings.contains(where: { $0.id == id }) { readOpenMeeting() } else { openMeetingID = nil }
+        }
+        findMeetingsSaying()
+        // A recording asked for from the window opens in it once it starts, or not at all when it couldn't.
+        if opensNextRecording, let controller = meetingsController {
+            if let recording = controller.recording {
+                opensNextRecording = false
+                showMeeting(recording.id)
+            } else if controller.error != nil {
+                opensNextRecording = false
+            }
+        }
+    }
+
+    func openMeetingChanged() {
+        transcriptSearch = ""
+        copiedTurn = nil
+        readOpenMeeting()
+    }
+
+    private func readOpenMeeting() {
+        guard let id = openMeetingID, let parts = services.meetings else {
+            openTurns = []
+            openSoundKept = false
+            return
+        }
+        openTurns = (try? parts.store.turns(ofMeeting: id)) ?? []
+        openSoundKept = openMeeting?.state == .failed && parts.recorder.sound(of: id) != nil
+    }
+
+    /// Finds the meetings whose transcripts hold the search's words. Only the Meetings page searches them.
+    func findMeetingsSaying() {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard page == .meetings, !query.isEmpty, let store = services.meetings?.store else {
+            if !meetingsSaying.isEmpty { meetingsSaying = [] }
+            return
+        }
+        meetingsSaying = (try? store.meetingIDs(saying: query)) ?? []
+    }
+
+    // MARK: Recording
+
+    /// Record, from the window: the call going on, or with none, the microphone and everything the Mac plays. The
+    /// window shows the recording once it starts.
+    func record() {
+        guard let controller = meetingsController, !controller.isRecording else { return }
+        opensNextRecording = true
+        controller.record()
+    }
+
+    func stopRecording() {
+        meetingsController?.stopRecording()
+    }
+
+    /// Writes a failed meeting's transcript again, from its kept sound.
+    func tryAgain(_ id: UUID) {
+        meetingsController?.tryAgain(id)
+        openSoundKept = false
+    }
+
+    // MARK: Changing meetings
+
+    func renameMeeting(_ id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        changeMeeting(id) { $0.title = name }
+    }
+
+    func moveMeeting(_ id: UUID, to folder: UUID?) {
+        changeMeeting(id) { $0.folderID = folder }
+    }
+
+    /// Deletes a meeting, its transcript and any sound kept of it. The one being recorded is stopped first, by Stop.
+    func deleteMeeting(_ id: UUID) {
+        guard let parts = services.meetings, meetingsController?.recording?.id != id else { return }
+        change { try parts.store.deleteMeeting(id: id) }
+        // A transcript being written deletes the sound itself once it finds the meeting gone.
+        if meetingsController?.writing.contains(id) != true {
+            parts.recorder.deleteSound(of: id)
+        }
+    }
+
+    /// Reads the meeting as saved now, so a change the recording made meanwhile is kept, changes it and saves it.
+    private func changeMeeting(_ id: UUID, _ body: (inout Meeting) -> Void) {
+        guard let store = services.meetings?.store else { return }
+        change {
+            guard var meeting = try store.meeting(id: id) else { return }
+            body(&meeting)
+            try store.saveMeeting(meeting)
+        }
+    }
+
+    // MARK: Folders
+
+    /// Makes a folder and returns it, or nil for a name of only spaces.
+    @discardableResult
+    func newFolder(named name: String) -> UUID? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let store = services.meetings?.store else { return nil }
+        let folder = MeetingFolder(name: name, createdAt: Date())
+        change { try store.saveMeetingFolder(folder) }
+        return folders.contains { $0.id == folder.id } ? folder.id : nil
+    }
+
+    func renameFolder(_ id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let store = services.meetings?.store, var folder = folder(id) else { return }
+        folder.name = name
+        change { try store.saveMeetingFolder(folder) }
+    }
+
+    /// Deletes a folder. Its meetings stay, in no folder.
+    func deleteFolder(_ id: UUID) {
+        guard let store = services.meetings?.store else { return }
+        if meetingFolder == id { meetingFolder = nil }
+        change { try store.deleteMeetingFolder(id: id) }
+    }
+
+    // MARK: Copying
+
+    /// Copies a meeting's transcript with its title and when it was, or only its words.
+    func copyMeeting(_ meeting: Meeting, style: MeetingCopyStyle = .full) {
+        guard let store = services.meetings?.store,
+              let turns = try? store.turns(ofMeeting: meeting.id), !turns.isEmpty
+        else { return }
+        let text = MeetingTranscript.text(of: turns, style: style, heading: MeetingText.heading(of: meeting))
+        services.system.copyToClipboard(text)
+        showCopied(meeting.id)
+    }
+
+    /// Copies what live text has written so far of the meeting being recorded.
+    func copyLiveText() {
+        guard let recording = meetingsController?.recording, !recording.liveTurns.isEmpty else { return }
+        let heading = meetings.first { $0.id == recording.id }.map(MeetingText.heading(of:)) ?? []
+        services.system.copyToClipboard(MeetingTranscript.text(of: recording.liveTurns, style: .full, heading: heading))
+        showCopied(recording.id)
+    }
+
+    /// Copies one turn's words.
+    func copyTurn(_ shown: ShownTurn) {
+        services.system.copyToClipboard(shown.turn.text)
+        copiedTurn = shown.id
+        copiedTask?.cancel()
+        copiedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.copiedTurn = nil
+        }
+    }
+
+    private func showCopied(_ id: UUID) {
+        copiedID = id
+        copiedTask?.cancel()
+        copiedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.copiedID = nil
+        }
     }
 }

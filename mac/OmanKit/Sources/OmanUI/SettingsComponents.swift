@@ -2,8 +2,9 @@ import OmanCore
 import SwiftUI
 
 enum SettingsMetrics {
-    /// Every page is this wide, as in Safari's or Mail's settings. Only the window's height follows the page.
-    static let width: CGFloat = 600
+    /// Every page is this wide, as in Safari's or Mail's settings. Only the window's height follows the page. Nine
+    /// tabs need about this much room.
+    static let width: CGFloat = 660
     static let minPageHeight: CGFloat = 200
     /// A page taller than this scrolls, so the window stays on the screen.
     static let maxPageHeight: CGFloat = 620

@@ -4,6 +4,26 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — Meeting recording (W22): what has been tried
+
+Tried:
+- Unit tests with fakes for the recorder, the call watcher and the transcriber: a call offered, recorded and written; Record Right Away stopping with the call; a call that comes back within the 30-second wait; Do Nothing; a name found after the recording started; a transcript that fails, keeps its sound and works on Try Again; meetings left by a quit; live text; a recording that can't start; a Mac older than 14.4. In the window: folders, search in names, apps and words, the three copy formats and a turn's Copy, renaming and deleting with the sound, Record from the window opening the recording, and Record in the toolbar. Storage: the tables, the order, search with % and _, folders, and turns deleted with their meeting. Sound files: the WAV header, the repair after a crash, silence lining up a side, and live text's cut.
+
+Not yet tried:
+- Any of it with a real call. That Core Audio lists Chrome's helper processes as using the microphone during a Meet call, and that the process tap hears the call, is taken from Apple's documentation for macOS 14.4 (process objects, `CATapDescription`), not run.
+- The System Audio Recording question: when macOS asks it, and what happens after a refusal. The tap should fail to start and the recording page should say the call's sound isn't being recorded.
+- The window titles of Meet and Teams in Chrome, Arc, Edge and Safari: the patterns are what those pages are known to show, not read from a real window. Firefox and Safari may name the window differently.
+- How long Parakeet takes to write an hour of talk. FluidAudio reads a file longer than 30 seconds from disk in pieces, so memory should stay small; not measured.
+- The call window, the red menu bar clock, the Meetings page and Settings › Meetings on screen, light and dark; the call window on a second display and over a full-screen call.
+- Live text during a call: its CPU use, and how its turns read.
+- Teams' own app may use the microphone outside calls, for example in a preview before joining, which counts as a call.
+
+Known limits:
+- The call's side records the whole call app, so its own sounds (a Slack notification during a Slack call, another tab playing in the browser during a Meet call) are in it.
+- Reading a browser's window titles runs on the main thread, with a 0.25-second limit per app, only while a browser uses the microphone.
+
+---
+
 ## 2026-12-15 — The window redesign (W21): what has been tried
 
 Tried:

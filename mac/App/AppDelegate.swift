@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // In a build signed for iCloud, styles, actions and settings go through the sync, which notes each change.
             let cloud = CloudSync.make(styles: database, actions: database, settings: database)
             let stores: any StyleStore & CustomActionStore & AppSettingsStore = cloud?.stores ?? database
+            // One speech service writes dictations and meetings, so a model is loaded once for both.
+            let speech = SpeechService()
             let services = AppServices(
                 writing: WritingRouter(usage: database),
                 styles: stores,
@@ -26,11 +28,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 system: MacSystemBridge(),
                 updates: UpdaterController.makeIfConfigured(),
                 usage: database,
-                speech: SpeechService(),
+                speech: speech,
                 dictations: database,
                 actions: database,
                 customActions: stores,
-                sync: cloud
+                sync: cloud,
+                meetings: MeetingServices(
+                    store: database, recorder: MeetingRecorder(), watcher: CallWatcher(), transcriber: speech
+                )
             )
             let coordinator = MenuBarCoordinator(services: services)
             self.coordinator = coordinator

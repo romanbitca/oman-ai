@@ -33,6 +33,7 @@ enum LiquidID {
     static let input = "input"
     static let actions = "actions"
     static let controls = "controls"
+    static let meeting = "meeting"
 }
 
 struct PanelScrollArea<Content: View>: View {

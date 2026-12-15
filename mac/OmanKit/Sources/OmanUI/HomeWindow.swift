@@ -4,9 +4,9 @@ import Observation
 import OmanCore
 import SwiftUI
 
-/// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again. Its pages, Home and
-/// Dictations, are listed in a sidebar or as tabs in the toolbar, as chosen in Settings, and the toolbar opens
-/// Settings. Search is in each page, over the transcripts it searches.
+/// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again. Its pages, Home,
+/// Dictations and Meetings, are listed in a sidebar or as tabs in the toolbar, as chosen in Settings, and the toolbar
+/// records a meeting and opens Settings. Search is in each page, over what it lists.
 @MainActor
 public final class HomeWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
     private let model: HomeViewModel
@@ -15,6 +15,7 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
     static let settingsItem = NSToolbarItem.Identifier("OmanHomeSettings")
     static let periodItem = NSToolbarItem.Identifier("OmanHomePeriod")
     static let pagesItem = NSToolbarItem.Identifier("OmanHomePages")
+    static let recordItem = NSToolbarItem.Identifier("OmanHomeRecord")
 
     static let sidebarWidth: CGFloat = 200
 
@@ -138,11 +139,14 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
     private static let periodTitles = HomeSummary.Period.allCases.map(\.chipTitle)
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        // Record is there in builds that record meetings.
+        let end: [NSToolbarItem.Identifier] = model.meetingsController == nil
+            ? [Self.settingsItem] : [Self.recordItem, Self.settingsItem]
         switch layout {
         case .sidebar:
-            [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.periodItem, .flexibleSpace, Self.settingsItem]
+            return [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.periodItem, .flexibleSpace] + end
         case .tabs:
-            [.flexibleSpace, Self.pagesItem, .flexibleSpace, Self.settingsItem]
+            return [.flexibleSpace, Self.pagesItem, .flexibleSpace] + end
         }
     }
 
@@ -162,6 +166,12 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
             item.isBordered = true
             item.target = self
             item.action = #selector(openSettings)
+            return item
+        case Self.recordItem:
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            // SwiftUI, so that it turns into Stop with the time as the recording runs.
+            item.view = NSHostingView(rootView: MeetingRecordButton(model: model))
+            item.label = "Record"
             return item
         case Self.periodItem:
             let group = NSToolbarItemGroup(

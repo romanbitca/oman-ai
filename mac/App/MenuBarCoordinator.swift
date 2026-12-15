@@ -5,7 +5,7 @@ import SwiftUI
 
 @MainActor
 final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, QuickFixPresenting,
-    SpokenChangePresenting {
+    SpokenChangePresenting, MeetingPresenting {
     private let services: AppServices
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let panel = FloatingPanel()
@@ -28,6 +28,11 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     private var settingsWindow: NSWindow?
     private var homeModel: HomeViewModel?
     private var homeWindow: HomeWindowController?
+    /// Records meetings, in builds that can.
+    private var meetings: MeetingsController?
+    private var meetingCard: MeetingCardWindow?
+    /// When the meeting being recorded started, for the menu bar icon's clock.
+    private var meetingStartedAt: Date?
     private var outsideClickMonitor: Any?
     private var isPinned = false
     private var placedOrigin: NSPoint?
@@ -67,6 +72,15 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         pillView.sizingOptions = []
         pillWindow.setContentSize(DictationPillMetrics.windowSize)
         pillWindow.contentView = pillView
+
+        if services.meetings != nil {
+            let meetings = MeetingsController(services: services)
+            meetings.presenter = self
+            meetings.onChange = { [weak self] in self?.homeModel?.meetingsChanged() }
+            model.meetings = meetings
+            self.meetings = meetings
+            meetings.start()
+        }
 
         modifierDictation = ModifierKeyDictation(controller: dictation) { [services] in
             (try? services.settings.preferences()) ?? AppPreferences()
@@ -242,6 +256,15 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     private func showStatusMenu() {
         let menu = NSMenu()
         menu.addItem(withTitle: "Open OmanAI", action: #selector(openHomeFromMenu), keyEquivalent: "").target = self
+        if let meetings, meetings.isAvailable {
+            if meetings.isRecording {
+                menu.addItem(withTitle: "Stop Recording", action: #selector(stopMeetingFromMenu), keyEquivalent: "")
+                    .target = self
+            } else {
+                menu.addItem(withTitle: "Record Meeting", action: #selector(recordMeetingFromMenu), keyEquivalent: "")
+                    .target = self
+            }
+        }
         if quickFix?.hasLast == true {
             menu.addItem(withTitle: "Show Last Quick Fix", action: #selector(showLastQuickFixFromMenu), keyEquivalent: "")
                 .target = self
@@ -279,6 +302,14 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         openHome()
     }
 
+    @objc private func recordMeetingFromMenu() {
+        meetings?.record()
+    }
+
+    @objc private func stopMeetingFromMenu() {
+        meetings?.stopRecording()
+    }
+
     @objc private func showLastQuickFixFromMenu() {
         showLastQuickFix()
     }
@@ -305,6 +336,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         dismissPanel()
         let model = homeModel ?? HomeViewModel(services: services)
         model.openSettings = { [weak self] in self?.openSettings() }
+        // Before the window is made: its toolbar has Record only when meetings can be recorded.
+        model.meetingsController = meetings
         homeModel = model
         model.reload()
         if homeWindow == nil {
@@ -482,6 +515,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         }
         // The icon is the dictation's now, and a quick fix still working stops before it pastes.
         quickFix?.interrupt()
+        statusItem.length = NSStatusItem.squareLength
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         iconTask = Task { [weak self] in
             var shown: CGFloat = 1
@@ -576,10 +610,16 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         iconTask?.cancel()
         iconTask = nil
         guard let button = statusItem.button else { return }
+        statusItem.length = NSStatusItem.squareLength
         let status = changeStatus != .idle ? changeStatus : quickFixStatus
         let isChange = changeStatus != .idle
         switch status {
         case .idle:
+            // While a meeting is recorded, the icon is a red clock.
+            if let started = meetingStartedAt {
+                showMeetingIcon(since: started)
+                return
+            }
             button.image = NSImage(named: "MenuBarIcon")
             button.image?.isTemplate = true
             button.image?.accessibilityDescription = "OmanAI"
@@ -638,5 +678,96 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         }
         image.isTemplate = true
         return image
+    }
+
+    // MARK: MeetingPresenting
+
+    func showMeetingCard() {
+        guard let meetings else { return }
+        let corner = (try? services.settings.preferences().meetingCardCorner) ?? .bottomRight
+        let window = meetingCard ?? MeetingCardWindow()
+        meetingCard = window
+        let view = PanelHostingView(rootView: MeetingCardView(controller: meetings, corner: corner))
+        window.contentView = view
+        let size = view.fittingSize
+        window.setContentSize(size)
+        window.setFrameOrigin(meetingCardOrigin(for: size, corner: corner))
+        window.orderFrontRegardless()
+    }
+
+    func hideMeetingCard() {
+        meetingCard?.orderOut(nil)
+    }
+
+    func setMeetingRecording(_ recording: Bool) {
+        meetingStartedAt = recording ? (meetings?.recording?.startedAt ?? Date()) : nil
+        // A dictation's moving icon stays; the clock comes back when it ends.
+        guard dictation?.isActive != true else { return }
+        showRestingIcon()
+    }
+
+    func openMeeting(_ id: UUID) {
+        openHome()
+        homeModel?.showMeeting(id)
+    }
+
+    /// The card's window at the bottom right of the screen with the menu bar, or hanging under the menu bar at the
+    /// right, beneath the icon. The window's margin, which holds the card's shadow, may lie off the screen's edge.
+    private func meetingCardOrigin(for size: NSSize, corner: MeetingCardCorner) -> NSPoint {
+        let screen = statusItem.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+        guard let visible = screen?.visibleFrame else { return .zero }
+        let margin = MeetingCardView.margin
+        switch corner {
+        case .bottomRight:
+            return NSPoint(x: visible.maxX - size.width + margin - 12, y: visible.minY - margin + 12)
+        case .topRight:
+            let middle = statusButtonScreenRect()?.midX ?? visible.maxX - size.width / 2
+            let x = min(max(middle - size.width / 2, visible.minX), visible.maxX - size.width + margin - 8)
+            return NSPoint(x: x, y: menuBarBottom(belowTopOf: visible) - size.height + margin - 6)
+        }
+    }
+
+    /// The icon while a meeting is recorded: the wave and how long, in white on red, ticking each second.
+    private func showMeetingIcon(since started: Date) {
+        statusItem.length = NSStatusItem.variableLength
+        iconTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.statusItem.button?.image = Self.meetingIcon(elapsed: Date().timeIntervalSince(started))
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private static func meetingIcon(elapsed: TimeInterval) -> NSImage {
+        let clock = MeetingFormat.clock(elapsed)
+        let textSize = Self.clockText(clock).size()
+        let height: CGFloat = 18
+        let wave: CGFloat = 13
+        let width = (7 + wave + 4 + textSize.width + 8).rounded(.up)
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: true) { rect in
+            NSColor.systemRed.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: height / 2, yRadius: height / 2).fill()
+            let waveRect = NSRect(x: 7, y: (height - wave) / 2, width: wave, height: wave)
+            let path = NSBezierPath(cgPath: DictationWave.cgPath(in: waveRect, amplitude: 1))
+            path.lineWidth = 1.8
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            NSColor.white.setStroke()
+            path.stroke()
+            // Made again here, as the drawing may run on another thread: only the string and the sizes cross.
+            Self.clockText(clock).draw(at: NSPoint(x: 7 + wave + 4, y: (height - textSize.height) / 2))
+            return true
+        }
+        image.isTemplate = false
+        image.accessibilityDescription = "OmanAI, recording a meeting, \(clock)"
+        return image
+    }
+
+    nonisolated private static func clockText(_ clock: String) -> NSAttributedString {
+        NSAttributedString(string: clock, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
+            .foregroundColor: NSColor.white,
+        ])
     }
 }

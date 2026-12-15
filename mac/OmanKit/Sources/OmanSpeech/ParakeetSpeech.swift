@@ -77,6 +77,27 @@ actor ParakeetEngine {
         return try await manager.transcribe(samples, decoderState: &state).text
     }
 
+    /// The words of a recording on disk, with when each was said. A long recording is read a piece at a time, so
+    /// memory stays small however long the meeting was.
+    func timedWords(inFile url: URL) async throws -> [TimedWord] {
+        let manager = try await loaded()
+        var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
+        return Self.words(in: try await manager.transcribe(url, decoderState: &state))
+    }
+
+    /// The words of a stretch of sound at 16 kHz, with when each was said.
+    func timedWords(in samples: [Float]) async throws -> [TimedWord] {
+        let manager = try await loaded()
+        var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
+        return Self.words(in: try await manager.transcribe(samples, decoderState: &state))
+    }
+
+    private static func words(in result: ASRResult) -> [TimedWord] {
+        buildWordTimings(from: result.tokenTimings ?? []).map {
+            TimedWord($0.word, start: $0.startTime, end: $0.endTime)
+        }
+    }
+
     private func loaded() async throws -> AsrManager {
         if let manager { return manager }
         let models = try await AsrModels.load(from: directory, version: version)

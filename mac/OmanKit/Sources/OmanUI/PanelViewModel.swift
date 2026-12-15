@@ -35,6 +35,8 @@ public final class PanelViewModel {
     @ObservationIgnored public weak var quickFix: QuickFixController?
     /// Set by the app shell, so the panel can show a spoken change, and leave one on show in the pill when it opens.
     @ObservationIgnored public weak var spokenChange: SpokenChangeController?
+    /// Set by the app shell on a Mac that records meetings, for the panel's Record Meeting row.
+    @ObservationIgnored public weak var meetings: MeetingsController?
     @ObservationIgnored private var copiedTask: Task<Void, Never>?
     @ObservationIgnored private var copiedResultTask: Task<Void, Never>?
     /// The last text written, as the Spending page counts it, until it is put back or another is written.
@@ -506,6 +508,17 @@ public final class PanelViewModel {
     func togglePin() {
         isPinned.toggle()
         presenter?.setPanelPinned(isPinned)
+    }
+
+    /// Record Meeting, from the panel: the recording starts, and the panel steps aside for the call.
+    func recordMeeting() {
+        meetings?.record()
+        presenter?.hidePanel()
+    }
+
+    func stopMeeting() {
+        meetings?.stopRecording()
+        presenter?.hidePanel()
     }
 
     func openSettings() {

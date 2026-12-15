@@ -59,7 +59,9 @@ targets:
         # release notes must be signed too.
         SUVerifyUpdateBeforeExtraction: true
         SURequireSignedFeed: true
-        NSMicrophoneUsageDescription: OmanAI listens while you dictate and turns what you say into text, on this Mac.
+        NSMicrophoneUsageDescription: OmanAI listens while you dictate or record a meeting, and turns what you say into text, on this Mac.
+        # Asked the first time a meeting is recorded: the call's sound, so its transcript has everyone's words.
+        NSAudioCaptureUsageDescription: OmanAI records a call's sound while you record a meeting, and keeps only the text, on this Mac.
         # Empty unless the build is signed for iCloud, so CloudKit is never asked for a container it isn't entitled
         # to. See docs/ICLOUD.md.
         OmanICloudContainer: "$(OMAN_ICLOUD_CONTAINER)"

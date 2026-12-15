@@ -1,0 +1,499 @@
+import Foundation
+import Observation
+import OmanCore
+
+/// Implemented by the app shell: the small window in a corner of the screen, the menu bar icon while a meeting is
+/// recorded, and OmanAI's window.
+@MainActor
+public protocol MeetingPresenting: AnyObject {
+    /// Shows the controller's `card`.
+    func showMeetingCard()
+    func hideMeetingCard()
+    /// While a meeting is recorded, the menu bar icon shows for how long.
+    func setMeetingRecording(_ recording: Bool)
+    /// Opens OmanAI's window on a meeting.
+    func openMeeting(_ id: UUID)
+}
+
+/// What the small window in the corner of the screen says.
+public enum MeetingCard: Equatable, Sendable {
+    /// A call started: Record, or Not Now.
+    case offer(DetectedCall)
+    /// Recording started by itself, as Settings asks: Stop.
+    case recording(DetectedCall)
+    /// The call ended and its transcript is saved: Open and Copy.
+    case ready(Meeting)
+    /// No transcript could be written: Open.
+    case failed(Meeting)
+}
+
+/// Records meetings and writes their transcripts: notices calls and offers to record them, records the microphone
+/// and the call's sound, and once the call ends has Parakeet write down what was said. Only the text is kept.
+@MainActor
+@Observable
+public final class MeetingsController {
+    /// The meeting being recorded.
+    public struct Recording: Equatable {
+        public let id: UUID
+        public let startedAt: Date
+        public let app: MeetingApp
+        /// The call OmanAI noticed, when it started for one: the recording stops when the call ends.
+        public var call: DetectedCall?
+        /// What was said so far, with Live text on.
+        public var liveTurns: [MeetingTurn] = []
+        public var isLive: Bool
+    }
+
+    nonisolated static let english = DictationLanguage(id: "en")
+    /// Quieter than this, as a root mean square, live text doesn't read the sound.
+    nonisolated static let silence: Float = 0.004
+
+    @ObservationIgnored private let services: AppServices
+    @ObservationIgnored private let parts: MeetingServices?
+    @ObservationIgnored public weak var presenter: (any MeetingPresenting)?
+    /// Called whenever a meeting is added or changes, so OmanAI's window reads its list again.
+    @ObservationIgnored public var onChange: @MainActor () -> Void = {}
+    @ObservationIgnored private var levelTask: Task<Void, Never>?
+    @ObservationIgnored private var liveTask: Task<Void, Never>?
+    @ObservationIgnored private var callEndTask: Task<Void, Never>?
+    @ObservationIgnored private var cardTask: Task<Void, Never>?
+    @ObservationIgnored private var downloadTask: Task<Void, any Error>?
+    @ObservationIgnored private var liveWords: [MeetingSpeaker: [TimedWord]] = [:]
+    @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var isStopping = false
+    /// How long a call app may go without the microphone before its call counts as over: a call app that restarts
+    /// its sound, or a moment of trouble on the line, isn't the end. Tests make these short.
+    @ObservationIgnored var callEndDelay: Duration = .seconds(30)
+    @ObservationIgnored var liveInterval: Duration = .seconds(10)
+    @ObservationIgnored var cardDuration: Duration = .seconds(20)
+    @ObservationIgnored var startedCardDuration: Duration = .seconds(6)
+    @ObservationIgnored var now: () -> Date = Date.init
+
+    public private(set) var recording: Recording?
+    /// How loud each side is, while recording.
+    public private(set) var levels = MeetingLevels()
+    /// Why a side isn't being recorded, while recording.
+    public private(set) var recordingProblem: String?
+    /// The call going on now, when OmanAI noticed one.
+    public private(set) var call: DetectedCall?
+    public private(set) var card: MeetingCard?
+    /// Meetings whose transcripts are being written now.
+    public private(set) var writing: Set<UUID> = []
+    /// How far the speech model's download has come, while it downloads for meetings.
+    public private(set) var modelDownload: Double?
+    /// Why a recording couldn't start, as a sentence for the person.
+    public private(set) var error: String?
+
+    public init(services: AppServices) {
+        self.services = services
+        parts = services.meetings
+    }
+
+    /// Whether meetings can be recorded on this Mac: macOS 14.4 or later.
+    public var isAvailable: Bool { parts?.recorder.canRecord == true }
+
+    public var isRecording: Bool { recording != nil }
+
+    private var preferences: AppPreferences {
+        (try? services.settings.preferences()) ?? AppPreferences()
+    }
+
+    /// Starts watching for calls, and writes the transcripts of meetings that were recorded when OmanAI last quit.
+    public func start() {
+        guard let parts, parts.recorder.canRecord else { return }
+        parts.watcher?.onChange = { [weak self] call in self?.callChanged(call) }
+        parts.watcher?.start()
+        finishLeftovers()
+    }
+
+    // MARK: Calls
+
+    func callChanged(_ found: DetectedCall?) {
+        guard let found else {
+            guard call != nil, callEndTask == nil else { return }
+            let delay = callEndDelay
+            callEndTask = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                await self?.callEnded()
+            }
+            return
+        }
+        callEndTask?.cancel()
+        callEndTask = nil
+        let isNew = call?.app != found.app
+        call = found
+        if let recording, let recorded = recording.call, recorded.app == found.app {
+            nameRecording(after: found)
+            return
+        }
+        if case .offer = card { show(.offer(found)) }
+        guard isNew, recording == nil else { return }
+        switch preferences.meetingCallStart {
+        case .ask:
+            show(.offer(found))
+        case .recordRightAway:
+            record(found, startedByItself: true)
+        case .doNothing:
+            break
+        }
+    }
+
+    /// A call's name, found once its window shows it, replaces the name the recording started with.
+    private func nameRecording(after found: DetectedCall) {
+        guard var active = recording, let title = found.title, active.call?.title == nil else { return }
+        let untitled = active.app.untitledCall
+        active.call = found
+        recording = active
+        change(active.id) { meeting in
+            if meeting.title == untitled { meeting.title = title }
+        }
+    }
+
+    private func callEnded() async {
+        callEndTask = nil
+        call = nil
+        if case .offer = card { hideCard() }
+        if case .recording = card { hideCard() }
+        if recording?.call != nil {
+            await stop()
+        }
+    }
+
+    // MARK: Recording
+
+    /// Records the call going on, or with none, the microphone and everything the Mac plays.
+    public func record() {
+        record(call, startedByItself: false)
+    }
+
+    private func record(_ call: DetectedCall?, startedByItself: Bool) {
+        guard parts != nil, recording == nil, !isStarting, !isStopping else { return }
+        isStarting = true
+        Task { [weak self] in
+            guard let self else { return }
+            // The microphone is the person's side, so macOS is asked for it first, the one time it asks.
+            if self.services.system.microphoneAccess == .notDetermined {
+                _ = await self.services.system.requestMicrophoneAccess()
+            }
+            self.isStarting = false
+            self.begin(call, startedByItself: startedByItself)
+        }
+    }
+
+    private func begin(_ call: DetectedCall?, startedByItself: Bool) {
+        guard let parts, recording == nil else { return }
+        guard parts.recorder.canRecord else {
+            error = "Recording meetings needs macOS 14.4 or later."
+            return
+        }
+        let preferences = self.preferences
+        let app = call?.app ?? .mac
+        let meeting = Meeting(title: call?.title ?? app.untitledCall, startedAt: now(), app: app, state: .recording)
+        let isLive = preferences.meetingText == .live
+        do {
+            try parts.store.saveMeeting(meeting)
+            do {
+                try parts.recorder.start(meetingID: meeting.id, soundSources: call?.soundSources ?? [], keepsLiveAudio: isLive)
+            } catch {
+                try? parts.store.deleteMeeting(id: meeting.id)
+                throw error
+            }
+        } catch {
+            self.error = Self.describe(error)
+            onChange()
+            return
+        }
+        error = nil
+        recording = Recording(id: meeting.id, startedAt: meeting.startedAt, app: app, call: call, isLive: isLive)
+        recordingProblem = parts.recorder.problem
+        liveWords = [:]
+        if startedByItself, let call {
+            show(.recording(call), for: startedCardDuration)
+        } else if card != nil {
+            hideCard()
+        }
+        presenter?.setMeetingRecording(true)
+        followLevels()
+        if isLive { readLiveText() }
+        // A first meeting fetches the speech model while the call runs, so its transcript can be written at the end.
+        Task { [weak self] in try? await self?.readyModel() }
+        onChange()
+    }
+
+    /// Stops recording and writes the transcript.
+    public func stop() async {
+        guard let parts, let active = recording, !isStopping else { return }
+        isStopping = true
+        levelTask?.cancel()
+        liveTask?.cancel()
+        await parts.recorder.stop()
+        recording = nil
+        levels = MeetingLevels()
+        recordingProblem = nil
+        isStopping = false
+        if case .recording = card { hideCard() }
+        presenter?.setMeetingRecording(false)
+        let ended = now()
+        change(active.id) { meeting in
+            meeting.endedAt = ended
+            meeting.state = .transcribing
+        }
+        write(active.id)
+    }
+
+    /// Stop, from a button.
+    public func stopRecording() {
+        Task { await stop() }
+    }
+
+    private func followLevels() {
+        levelTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, let parts = self.parts, self.recording != nil else { return }
+                self.levels = parts.recorder.levels
+                self.recordingProblem = parts.recorder.problem
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+        }
+    }
+
+    // MARK: Live text
+
+    private func readLiveText() {
+        let interval = liveInterval
+        liveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, let self else { return }
+                await self.readLive()
+            }
+        }
+    }
+
+    /// Reads the newest sound of each side and adds its words. Live text never waits for the model's download: until
+    /// it is ready, the words come at the end.
+    private func readLive() async {
+        guard let parts, recording != nil,
+              await services.speech?.status(of: .parakeetEnglishV2, language: Self.english) == .ready
+        else { return }
+        for (speaker, chunk) in parts.recorder.takeLiveAudio(final: false) {
+            guard Self.energy(of: chunk.samples) > Self.silence,
+                  let words = try? await parts.transcriber.words(in: chunk.samples)
+            else { continue }
+            liveWords[speaker, default: []] += words.map { $0.shifted(by: chunk.start) }
+        }
+        guard var active = recording else { return }
+        active.liveTurns = MeetingTurns.build(you: liveWords[.you] ?? [], others: liveWords[.others] ?? [])
+        recording = active
+    }
+
+    static func energy(of samples: [Float]) -> Float {
+        guard !samples.isEmpty else { return 0 }
+        var sum: Float = 0
+        for sample in samples {
+            sum += sample * sample
+        }
+        return (sum / Float(samples.count)).squareRoot()
+    }
+
+    // MARK: Transcripts
+
+    /// Writes the transcript of a meeting whose transcript couldn't be written, from its kept sound.
+    public func tryAgain(_ id: UUID) {
+        change(id) { meeting in
+            meeting.state = .transcribing
+            meeting.problem = nil
+        }
+        write(id)
+    }
+
+    private func write(_ id: UUID) {
+        guard parts != nil, !writing.contains(id) else { return }
+        writing.insert(id)
+        Task { [weak self] in await self?.transcribe(id) }
+    }
+
+    private func transcribe(_ id: UUID) async {
+        guard let parts else { return }
+        defer {
+            writing.remove(id)
+            onChange()
+        }
+        do {
+            try await readyModel()
+            guard let sound = parts.recorder.sound(of: id) else {
+                throw MeetingProblem("The recording's sound is gone, so its words can't be written.")
+            }
+            var you: [TimedWord] = []
+            if let url = sound.you { you = try await parts.transcriber.words(inFile: url) }
+            var others: [TimedWord] = []
+            if let url = sound.others { others = try await parts.transcriber.words(inFile: url) }
+            // Deleted while its words were written: nothing is kept, sound included.
+            guard try parts.store.meeting(id: id) != nil else {
+                parts.recorder.deleteSound(of: id)
+                return
+            }
+            try parts.store.setTurns(MeetingTurns.build(you: you, others: others), ofMeeting: id)
+            change(id) { meeting in
+                meeting.state = .ready
+                meeting.problem = nil
+                if meeting.endedAt == nil { meeting.endedAt = meeting.startedAt.addingTimeInterval(sound.duration) }
+            }
+            parts.recorder.deleteSound(of: id)
+            if let meeting = try? parts.store.meeting(id: id) {
+                show(.ready(meeting), for: cardDuration)
+            }
+        } catch {
+            let problem = Self.describe(error)
+            change(id) { meeting in
+                meeting.state = .failed
+                meeting.problem = problem
+            }
+            if let meeting = try? parts.store.meeting(id: id) {
+                show(.failed(meeting), for: cardDuration)
+            }
+        }
+        let delay = preferences.modelUnloadDelay.seconds
+        Task { [services] in await services.speech?.unloadModels(after: delay) }
+    }
+
+    /// Meetings that were being recorded, or waited for their words, when OmanAI quit get their transcripts now.
+    private func finishLeftovers() {
+        guard let parts, let all = try? parts.store.meetings() else { return }
+        for meeting in all where meeting.state == .recording || meeting.state == .transcribing {
+            guard let sound = parts.recorder.sound(of: meeting.id) else {
+                change(meeting.id) { meeting in
+                    meeting.state = .failed
+                    meeting.endedAt = meeting.endedAt ?? meeting.startedAt
+                    meeting.problem = "The recording was lost when OmanAI quit."
+                }
+                continue
+            }
+            change(meeting.id) { meeting in
+                meeting.state = .transcribing
+                if meeting.endedAt == nil { meeting.endedAt = meeting.startedAt.addingTimeInterval(sound.duration) }
+            }
+            write(meeting.id)
+        }
+    }
+
+    /// Makes sure Parakeet TDT v2 is downloaded, downloading it once for every meeting that waits.
+    private func readyModel() async throws {
+        guard let speech = services.speech else {
+            throw MeetingProblem("This build has no speech model to write meetings with.")
+        }
+        switch await speech.status(of: .parakeetEnglishV2, language: Self.english) {
+        case .ready:
+            return
+        case .unavailable(let reason):
+            throw MeetingProblem(reason)
+        case .needsDownload:
+            if let downloadTask {
+                try await downloadTask.value
+                return
+            }
+            modelDownload = 0
+            let report: @Sendable (Double) -> Void = { [weak self] progress in
+                Task { @MainActor in self?.downloadProgressed(progress) }
+            }
+            let task = Task { try await speech.download(.parakeetEnglishV2, language: Self.english, progress: report) }
+            downloadTask = task
+            defer {
+                downloadTask = nil
+                modelDownload = nil
+            }
+            try await task.value
+        }
+    }
+
+    private func downloadProgressed(_ progress: Double) {
+        guard modelDownload != nil else { return }
+        modelDownload = progress
+    }
+
+    // MARK: Card
+
+    private func show(_ card: MeetingCard, for duration: Duration? = nil) {
+        cardTask?.cancel()
+        cardTask = nil
+        self.card = card
+        presenter?.showMeetingCard()
+        guard let duration else { return }
+        cardTask = Task { [weak self] in
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled else { return }
+            self?.hideCard()
+        }
+    }
+
+    public func hideCard() {
+        cardTask?.cancel()
+        cardTask = nil
+        guard card != nil else { return }
+        card = nil
+        presenter?.hideMeetingCard()
+    }
+
+    /// The card's Open: OmanAI's window on the meeting.
+    public func open(_ id: UUID) {
+        hideCard()
+        presenter?.openMeeting(id)
+    }
+
+    // MARK: Copying
+
+    /// The transcript as text, with the meeting's title and when it was.
+    public func transcriptText(of meeting: Meeting, style: MeetingCopyStyle = .full) -> String? {
+        guard let turns = try? parts?.store.turns(ofMeeting: meeting.id), !turns.isEmpty else { return nil }
+        return MeetingTranscript.text(of: turns, style: style, heading: MeetingText.heading(of: meeting))
+    }
+
+    @discardableResult
+    public func copyTranscript(of meeting: Meeting, style: MeetingCopyStyle = .full) -> Bool {
+        guard let text = transcriptText(of: meeting, style: style) else { return false }
+        services.system.copyToClipboard(text)
+        return true
+    }
+
+    // MARK: Helpers
+
+    /// Reads the meeting as it is saved now, so a name or folder changed in the window meanwhile is kept, changes it
+    /// and saves it.
+    private func change(_ id: UUID, _ body: (inout Meeting) -> Void) {
+        guard let parts, var meeting = try? parts.store.meeting(id: id) else { return }
+        body(&meeting)
+        try? parts.store.saveMeeting(meeting)
+        onChange()
+    }
+
+    static func describe(_ error: any Error) -> String {
+        if let error = error as? DictationError { return error.message }
+        return error.localizedDescription
+    }
+}
+
+/// Something about a meeting that went wrong, as a sentence for the person.
+struct MeetingProblem: LocalizedError {
+    let errorDescription: String?
+
+    init(_ message: String) {
+        errorDescription = message
+    }
+}
+
+/// How a meeting is named in text.
+public enum MeetingText {
+    /// The lines above a copied transcript: its title, and when and where it was.
+    public static func heading(of meeting: Meeting) -> [String] {
+        var when = meeting.startedAt.formatted(.dateTime.day().month(.wide).year()) + ", "
+            + meeting.startedAt.formatted(date: .omitted, time: .shortened)
+        if let end = meeting.endedAt {
+            when += "–" + end.formatted(date: .omitted, time: .shortened)
+        }
+        if let app = meeting.app, app != .mac {
+            when += " · " + app.name
+        }
+        return [meeting.title, when]
+    }
+}

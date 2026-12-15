@@ -13,6 +13,7 @@ struct HomePages: View {
             switch model.page {
             case .home: HomeView(model: model, showsPeriodChips: layout == .tabs)
             case .dictations: HomeDictationsPage(model: model)
+            case .meetings: MeetingsPage(model: model, layout: layout)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -42,21 +43,51 @@ struct HomeDictationsPage: View {
     }
 }
 
-/// The sidebar of the Sidebar layout: the pages, as a Mac sidebar lists them.
+/// The sidebar of the Sidebar layout: the pages, as a Mac sidebar lists them, then the meetings' folders, with
+/// New Folder at the foot.
 struct HomeSidebar: View {
     @Bindable var model: HomeViewModel
+    @State private var naming: MeetingNaming?
 
     var body: some View {
-        List(selection: Binding<HomeViewModel.Page?>(
-            get: { model.page },
+        List(selection: Binding<HomeViewModel.SidebarItem?>(
+            get: { model.sidebarItem },
             // A click on the empty part of the list chooses nothing; the page stays.
-            set: { page in if let page { model.page = page } }
+            set: { item in if let item { model.choose(item) } }
         )) {
-            ForEach(HomeViewModel.Page.allCases) { page in
-                Label(page.title, systemImage: page.symbol).tag(page as HomeViewModel.Page?)
+            ForEach([HomeViewModel.Page.home, .dictations]) { page in
+                Label(page.title, systemImage: page.symbol)
+                    .tag(Optional(HomeViewModel.SidebarItem.page(page)))
+            }
+            Section("Meetings") {
+                Label("All Meetings", systemImage: HomeViewModel.Page.meetings.symbol)
+                    .badge(model.meetingCount(in: nil))
+                    .tag(Optional(HomeViewModel.SidebarItem.meetings(folder: nil)))
+                ForEach(model.folders) { folder in
+                    Label(folder.name, systemImage: "folder")
+                        .badge(model.meetingCount(in: folder.id))
+                        .tag(Optional(HomeViewModel.SidebarItem.meetings(folder: folder.id)))
+                        .contextMenu { MeetingFolderMenuItems(model: model, folder: folder, naming: $naming) }
+                }
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button {
+                naming = .newFolder
+            } label: {
+                Label("New Folder", systemImage: "plus.circle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .help("Makes a folder for meetings")
+        }
+        .meetingNaming($naming, model: model)
     }
 }
 #endif

@@ -234,3 +234,36 @@ public actor SpeechService: SpeechRecognizing {
         }
     }
 }
+
+/// Meetings are written by Parakeet TDT v2, the most accurate model for English, from the recorded sound.
+extension SpeechService: MeetingTranscribing {
+    /// Anything shorter can't be read.
+    private static let shortest = 1.0
+
+    public func words(inFile url: URL) async throws -> [TimedWord] {
+        let engine = try await meetingEngine()
+        let seconds = Double(max(MeetingAudioFile.fileSize(url) - MeetingAudioFile.headerSize, 0) / 2)
+            / Double(MeetingAudioFile.sampleRate)
+        guard seconds >= Self.shortest else { return [] }
+        do {
+            return try await engine.timedWords(inFile: url)
+        } catch {
+            throw DictationError.failed("Parakeet couldn't read the recording: \(error.localizedDescription)")
+        }
+    }
+
+    public func words(in samples: [Float]) async throws -> [TimedWord] {
+        let engine = try await meetingEngine()
+        guard Double(samples.count) >= Self.shortest * SpeechAudio.sampleRate else { return [] }
+        return try await engine.timedWords(in: samples)
+    }
+
+    private func meetingEngine() async throws -> ParakeetEngine {
+        unloadTask?.cancel()
+        unloadTask = nil
+        guard let engine = parakeets[.parakeetEnglishV2], await engine.isDownloaded else {
+            throw DictationError.modelNotReady(.parakeetEnglishV2)
+        }
+        return engine
+    }
+}

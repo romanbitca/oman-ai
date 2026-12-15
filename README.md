@@ -73,6 +73,7 @@ OmanAI is an early release, so expect rough edges. [KNOWN_ISSUES.md](KNOWN_ISSUE
 - **Compose** writes new text from a short request.
 - **Your own actions**: instructions such as "Make it shorter" or "Turn into bullet points", saved once in Settings and run on the selection from the panel or with a shortcut. A result can go back into the app, as Rewrite's does, or only be shown, as Explain's is.
 - **Dictation** turns what you say into text in any app, on your Mac. Hold Right ⌥ (or other Control, Option or Command keys, one or several together, or a shortcut) while you speak, or tap it for a longer dictation. Your words appear live in a small glass pill, in a card or floating on a soft blur, and are pasted at your cursor. Press ✨ instead to proofread or rewrite them in the panel first. In the panel they go straight into the field you're typing in, and Compose can copy your last transcript.
+- **Meetings**: OmanAI notices a call in Google Meet or Teams in your browser, or in Zoom, Teams, Slack, FaceTime or Webex, and offers to record it from a small window in a corner of the screen. When the call ends, Parakeet writes the transcript on your Mac, with you and the others apart, and the sound is deleted. Meetings sit in folders in OmanAI's window, with search, and a transcript copies with its times, without them or as the words alone. Recording needs macOS 14.4 or later.
 - **Context** from the window you are writing in, pasted messages or the clipboard. Only what is switched on is sent, and you see it first.
 - **Shortcuts** for any action, for each of your styles and for each of your own actions, and a panel you can pin and drag anywhere.
 - **Spending and fixes** by day, week, month, action, app and model: what each Claude request cost beside how many of OmanAI's texts you put back, with the details of any day on hover.
@@ -187,11 +188,12 @@ Native macOS controls, in light and dark.
 - With Claude, each request sends the selected text, the chosen style's messages and any context you switched on to Anthropic, using your own API key. There is no server of ours in between.
 - With Apple's on-device model, your writing stays on your Mac.
 - Dictation listens and turns speech into text on your Mac. The sound is never sent anywhere and never kept. The database keeps the text of each dictation so you can find it again in OmanAI's window; choose there how many to keep, or none, and delete them. For that window's numbers it also keeps, for each dictation, when it was, how many words, how long it took and which app it went to, never the words. These counts stay when a transcript is deleted.
+- Meetings are recorded and written on your Mac. A meeting's sound is kept in two files only until its transcript is written, then deleted; the database keeps the text. To notice calls, OmanAI checks which apps use the microphone, and while a browser does, reads its windows' titles. Nothing of a meeting is sent anywhere.
 - The screen is included only when you turn that on, and the panel shows the picture before it is sent.
 - Syncing through iCloud is off unless you turn it on, and only builds signed for OmanAI's iCloud container have the switch. With it on, your styles, actions and writing settings go to your own iCloud, in encrypted fields only your devices can read. Your API key, transcripts and dictation stay on each device. See [docs/ICLOUD.md](docs/ICLOUD.md).
 - There are no analytics and no account. Apart from your writing requests, OmanAI only contacts GitHub to check for updates, and Hugging Face when you download a dictation model.
 
-macOS asks for up to three permissions. Accessibility lets OmanAI read your selection and paste the result. Screen Recording is only needed if you use the Screen switch, and the Microphone only if you dictate.
+macOS asks for up to four permissions. Accessibility lets OmanAI read your selection and paste the result. Screen Recording is only needed if you use the Screen switch, the Microphone only if you dictate or record a meeting, and recording the Mac's audio only if you record a meeting.
 
 ## Build from source
 

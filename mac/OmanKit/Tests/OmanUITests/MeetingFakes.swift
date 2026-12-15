@@ -1,0 +1,216 @@
+import Foundation
+@testable import OmanCore
+@testable import OmanUI
+
+final class FakeMeetingStore: MeetingStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [UUID: Meeting] = [:]
+    private var turnsByMeeting: [UUID: [MeetingTurn]] = [:]
+    private var folderList: [MeetingFolder] = []
+
+    func meetings() throws -> [Meeting] {
+        lock.withLock { stored.values.sorted { $0.startedAt > $1.startedAt } }
+    }
+
+    func meeting(id: UUID) throws -> Meeting? {
+        lock.withLock { stored[id] }
+    }
+
+    func saveMeeting(_ meeting: Meeting) throws {
+        lock.withLock { stored[meeting.id] = meeting }
+    }
+
+    func deleteMeeting(id: UUID) throws {
+        lock.withLock {
+            stored[id] = nil
+            turnsByMeeting[id] = nil
+        }
+    }
+
+    func turns(ofMeeting id: UUID) throws -> [MeetingTurn] {
+        lock.withLock { turnsByMeeting[id] ?? [] }
+    }
+
+    func setTurns(_ turns: [MeetingTurn], ofMeeting id: UUID) throws {
+        lock.withLock { turnsByMeeting[id] = turns }
+    }
+
+    func meetingIDs(saying text: String) throws -> Set<UUID> {
+        lock.withLock {
+            Set(turnsByMeeting.filter { _, turns in turns.contains { $0.text.localizedCaseInsensitiveContains(text) } }.keys)
+        }
+    }
+
+    func meetingFolders() throws -> [MeetingFolder] {
+        lock.withLock { folderList }
+    }
+
+    func saveMeetingFolder(_ folder: MeetingFolder) throws {
+        lock.withLock {
+            if let index = folderList.firstIndex(where: { $0.id == folder.id }) {
+                folderList[index] = folder
+            } else {
+                folderList.append(folder)
+            }
+        }
+    }
+
+    func deleteMeetingFolder(id: UUID) throws {
+        lock.withLock {
+            folderList.removeAll { $0.id == id }
+            for (key, meeting) in stored where meeting.folderID == id {
+                var unfiled = meeting
+                unfiled.folderID = nil
+                stored[key] = unfiled
+            }
+        }
+    }
+}
+
+@MainActor
+final class FakeMeetingRecorder: MeetingRecording {
+    var canRecord = true
+    var levels = MeetingLevels()
+    var problem: String?
+    var startError: (any Error)?
+    private(set) var started: [(id: UUID, sources: [String], live: Bool)] = []
+    private(set) var stops = 0
+    private(set) var active: UUID?
+    /// Each meeting's sound, as the files a recording leaves.
+    var sounds: [UUID: MeetingSound] = [:]
+    private(set) var deleted: [UUID] = []
+    /// What the next reading of live text gets.
+    var liveAudio: [MeetingSpeaker: MeetingAudioChunk] = [:]
+
+    func start(meetingID: UUID, soundSources: [String], keepsLiveAudio: Bool) throws {
+        if let startError { throw startError }
+        started.append((meetingID, soundSources, keepsLiveAudio))
+        active = meetingID
+        let folder = URL(fileURLWithPath: "/tmp/oman-test-recordings/\(meetingID.uuidString)")
+        sounds[meetingID] = MeetingSound(
+            you: folder.appendingPathComponent("you.wav"), others: folder.appendingPathComponent("others.wav"), duration: 60
+        )
+    }
+
+    func takeLiveAudio(final: Bool) -> [MeetingSpeaker: MeetingAudioChunk] {
+        defer { liveAudio = [:] }
+        return liveAudio
+    }
+
+    func stop() async {
+        stops += 1
+        active = nil
+    }
+
+    func sound(of meetingID: UUID) -> MeetingSound? {
+        meetingID == active ? nil : sounds[meetingID]
+    }
+
+    func deleteSound(of meetingID: UUID) {
+        deleted.append(meetingID)
+        sounds[meetingID] = nil
+    }
+}
+
+@MainActor
+final class FakeCallWatcher: CallWatching {
+    var onChange: (@MainActor (DetectedCall?) -> Void)?
+    private(set) var isWatching = false
+
+    func start() { isWatching = true }
+    func stop() { isWatching = false }
+
+    /// As the watcher reports a call starting, being named, or ending.
+    func report(_ call: DetectedCall?) {
+        onChange?(call)
+    }
+}
+
+final class FakeTranscriber: MeetingTranscribing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var byFile: [String: [TimedWord]] = [:]
+    private var live: [TimedWord] = []
+    private var error: (any Error)?
+
+    /// The words of each side's file, by its name.
+    func setWords(you: [TimedWord], others: [TimedWord]) {
+        lock.withLock { byFile = ["you.wav": you, "others.wav": others] }
+    }
+
+    func setLiveWords(_ words: [TimedWord]) {
+        lock.withLock { live = words }
+    }
+
+    func fail(with error: (any Error)?) {
+        lock.withLock { self.error = error }
+    }
+
+    func words(inFile url: URL) async throws -> [TimedWord] {
+        try lock.withLock {
+            if let error { throw error }
+            return byFile[url.lastPathComponent] ?? []
+        }
+    }
+
+    func words(in samples: [Float]) async throws -> [TimedWord] {
+        lock.withLock { live }
+    }
+}
+
+@MainActor
+final class FakeMeetingPresenter: MeetingPresenting {
+    private(set) var shown = 0
+    private(set) var hidden = 0
+    private(set) var recordingStates: [Bool] = []
+    private(set) var opened: [UUID] = []
+
+    func showMeetingCard() { shown += 1 }
+    func hideMeetingCard() { hidden += 1 }
+    func setMeetingRecording(_ recording: Bool) { recordingStates.append(recording) }
+    func openMeeting(_ id: UUID) { opened.append(id) }
+}
+
+/// The test harness with meetings: a store, a recorder, a call watcher and a transcriber, all fakes.
+@MainActor
+final class MeetingHarness {
+    let base = Harness()
+    let store = FakeMeetingStore()
+    let recorder = FakeMeetingRecorder()
+    let watcher = FakeCallWatcher()
+    let transcriber = FakeTranscriber()
+    let presenter = FakeMeetingPresenter()
+
+    var services: AppServices {
+        AppServices(
+            writing: base.writing,
+            styles: base.styles,
+            settings: base.settings,
+            apiKeys: base.keys,
+            system: base.system,
+            updates: base.updates,
+            usage: base.usage,
+            speech: base.speech,
+            dictations: base.dictations,
+            actions: base.actions,
+            customActions: base.customActions,
+            meetings: MeetingServices(store: store, recorder: recorder, watcher: watcher, transcriber: transcriber)
+        )
+    }
+
+    /// A controller with short waits, so a call ends and live text reads in milliseconds.
+    func makeController() -> MeetingsController {
+        let controller = MeetingsController(services: services)
+        controller.presenter = presenter
+        controller.callEndDelay = .milliseconds(50)
+        controller.liveInterval = .milliseconds(20)
+        controller.cardDuration = .seconds(30)
+        controller.startedCardDuration = .seconds(30)
+        return controller
+    }
+
+    func setPreferences(_ change: (inout AppPreferences) -> Void) throws {
+        var preferences = try base.settings.preferences()
+        change(&preferences)
+        try base.settings.setPreferences(preferences)
+    }
+}

@@ -24,8 +24,10 @@
 	<string>public.app-category.productivity</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>OmanAI records a call's sound while you record a meeting, and keeps only the text, on this Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>OmanAI listens while you dictate and turns what you say into text, on this Mac.</string>
+	<string>OmanAI listens while you dictate or record a meeting, and turns what you say into text, on this Mac.</string>
 	<key>OmanICloudContainer</key>
 	<string>$(OMAN_ICLOUD_CONTAINER)</string>
 	<key>SUAutomaticallyUpdate</key>

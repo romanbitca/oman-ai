@@ -77,6 +77,7 @@
       <a href="#pin">Pinning the panel</a>
       <a href="#dictation">Dictation</a>
       <a href="#window">OmanAI's window</a>
+      <a href="#meetings">Meetings</a>
       <a href="#styles">Teaching a style</a>
       <a href="#settings">Settings</a>
       <a href="#shortcuts">Shortcuts</a>
@@ -321,7 +322,7 @@
 
     <section id="window">
       <h2>OmanAI's window</h2>
-      <p>Open OmanAI again while it runs, from Spotlight or the Applications folder, or right-click the wave in the menu bar and choose <strong>Open OmanAI</strong>. Its window has two pages, <strong>Home</strong>, with what you dictated and wrote with OmanAI, and <strong>Dictations</strong>, with every transcript you kept. They are listed in a sidebar, or as tabs in the toolbar if you choose Tabs in Settings, General, Layout.</p>
+      <p>Open OmanAI again while it runs, from Spotlight or the Applications folder, or right-click the wave in the menu bar and choose <strong>Open OmanAI</strong>. Its window has three pages: <strong>Home</strong>, with what you dictated and wrote with OmanAI, <strong>Dictations</strong>, with every transcript you kept, and <strong>Meetings</strong>, with the calls you recorded (see <a href="#meetings">Meetings</a>). They are listed in a sidebar, or as tabs in the toolbar if you choose Tabs in Settings, General, Layout.</p>
       <figure class="window narrow">
         <img src="../media/home-window-light-1.webp" width="1200" height="1557" loading="lazy" alt="OmanAI's window: the words spoken this month drawn as a wave, the streak, the speed against typing, fixes by kind, how many corrections a proofread needs, the apps dictated in, a map of the year and the transcripts by day">
       </figure>
@@ -333,9 +334,39 @@
         <div><dt>The tiles below</dt><dd>Three chosen by what there is to say: fixes by kind, how many corrections a proofread needs and whether that is going down, the apps you dictate in, the time saved, or a way to start proofreading.</dd></div>
         <div><dt>The year</dt><dd>A square for each day of the last 53 weeks, darker for more, counting words or fixes. Point at a square to read its day.</dd></div>
         <div><dt>Recent Dictations</dt><dd>Day by day, newest first, with a search field above. The last 5 show at first, and <strong>Show More</strong> under them adds 5 more; choose how many in Settings, General, Dictations shown. A search looks through all of them. The <strong>Dictations</strong> page lists every one. Point at one for Copy, click it to see all of a long one, and right-click to delete it. The menu that says how many are kept chooses how many to keep: none, the last 10, the last 50 or all of them, and deletes them all.</dd></div>
+        <div><dt>Record <small>top right</small></dt><dd>Records a meeting. See <a href="#meetings">Meetings</a>.</dd></div>
         <div><dt>Settings <small>top right</small></dt><dd>Opens <a href="#settings">Settings</a>.</dd></div>
       </dl>
       <p>Time saved and pages are worked out, not measured: against typing at 40 words a minute, and at 275 words a page. Every dictation is counted without its words, so the numbers stay when you delete transcripts or keep none.</p>
+    </section>
+
+    <section id="meetings">
+      <h2>Meetings</h2>
+      <p>OmanAI records your calls and writes down what was said, on your Mac. It notices a call in Google Meet or Microsoft Teams in your browser, or in the Zoom, Teams, Slack, FaceTime and Webex apps. When the call ends, Parakeet writes the transcript, with what you said as <strong>You</strong> and the rest of the call as <strong>Others</strong>, and the sound is deleted. Only the text is kept. Recording meetings needs macOS 14.4 or later, and English.</p>
+      <h3>When a call starts</h3>
+      <p>A small window appears at the bottom right of the screen, or under the menu bar if you choose Top Right in Settings, Meetings. It never takes the keyboard from your call.</p>
+      <dl class="controls">
+        <div><dt>Record</dt><dd>Starts recording. The recording stops by itself when the call ends.</dd></div>
+        <div><dt>Not Now</dt><dd>Closes the window. It also goes away by itself when the call ends.</dd></div>
+        <div><dt>Open, Stop</dt><dd>With <strong>Record Right Away</strong> chosen in Settings, recording starts by itself and the window says so for a few seconds, with Stop.</dd></div>
+        <div><dt>Open, Copy</dt><dd>When the transcript is written, the window offers it for 20 seconds. Copy copies it with its times.</dd></div>
+      </dl>
+      <p>A call counts as over 30 seconds after its app stops using the microphone, so a dropped line or a restart of the app's sound doesn't end the recording. In a browser, OmanAI reads the windows' titles to see whether one is a meeting, and names the recording after it.</p>
+      <h3>Recording</h3>
+      <dl class="controls">
+        <div><dt>Record anywhere</dt><dd>The <strong>Record</strong> button in the toolbar of OmanAI's window, <strong>Record Meeting</strong> in the panel, and <strong>Record Meeting</strong> in the menu of the wave in the menu bar. With no call going on, OmanAI records your microphone and everything the Mac plays.</dd></div>
+        <div><dt>While it records</dt><dd>The wave in the menu bar turns into a red clock. The meeting's page shows how loud you and the call are, or with live text on, what was said so far, every few seconds.</dd></div>
+        <div><dt>Stop</dt><dd>In the toolbar, on the meeting's page, in the panel or in the menu. The transcript is written right after.</dd></div>
+      </dl>
+      <p>The first recording downloads the speech model, about 465 MB, once, while the call goes on, and asks macOS to let OmanAI record the call's sound. If a side can't be recorded, the meeting's page says why.</p>
+      <h3>Your meetings</h3>
+      <dl class="controls">
+        <div><dt>The list</dt><dd>Meetings day by day, newest first, with when each started, its app and how long it ran. The search finds meetings by name, by app and by what was said. Point at one for Copy, click it to open it, right-click for its menu.</dd></div>
+        <div><dt>Folders</dt><dd>Under Meetings in the sidebar, with how many meetings each holds, and <strong>New Folder</strong> under them; with tabs, as chips over the list. Right-click a folder to rename or delete it. Deleting a folder keeps its meetings.</dd></div>
+        <div><dt>Copy Transcript</dt><dd>On a meeting's page: the name, the date with the times and the app, then each turn as <code>[04:12] You: …</code>. The arrow beside it has <strong>Copy Without Times</strong> and <strong>Copy Text Only</strong>, the words alone. Point at a turn to copy just it, or select any words.</dd></div>
+        <div><dt>Folder, ⋯</dt><dd>The menu by the date moves the meeting to a folder. ⋯ renames, moves or deletes it.</dd></div>
+        <div><dt>Try Again</dt><dd>When a transcript couldn't be written, its sound is kept and Try Again writes it again. A recording cut short when OmanAI quit is written the next time it opens.</dd></div>
+      </dl>
     </section>
 
     <section id="styles">
@@ -363,7 +394,7 @@
 
     <section id="settings">
       <h2>Settings</h2>
-      <p>Right-click the wave in the menu bar and choose <strong>OmanAI Settings…</strong>, or click the gear in <a href="#window">OmanAI's window</a>. Settings has eight pages.</p>
+      <p>Right-click the wave in the menu bar and choose <strong>OmanAI Settings…</strong>, or click the gear in <a href="#window">OmanAI's window</a>. Settings has nine pages.</p>
 
       <h3 id="settings-general">General</h3>
       <figure class="window narrow">
@@ -423,6 +454,14 @@
         <div><dt>Words</dt><dd>Your own words, such as names, written your way when a model hears something close; a book marks a word learned from a fix, and pointing at a word shows what models heard for it. <strong>Learn from my fixes</strong>: Ask first, Without asking or Off. <strong>Proofread, Rewrite and Tidy keep these spellings</strong>. <strong>Paste a List…</strong>, for many words at once. See <a href="#learning-words">Words that learn</a>. Remove filler words such as um and uh. Add a space after. Then press Return or ⌘Return, to send a message in apps where that sends. Tidy what I say, the model that tidies, and whether the tidy waits for Put in.</dd></div>
         <div><dt>Sound</dt><dd>The microphone: the one in System Settings, or one you choose, used whenever it is connected. A sound when listening starts and stops. Mute the Mac while you dictate, so music and videos go quiet and come back when you finish.</dd></div>
       </dl>
+
+      <h3 id="settings-meetings">Meetings</h3>
+      <dl class="controls">
+        <div><dt>When a call starts</dt><dd><strong>Ask Me</strong> shows a small window that offers to record. <strong>Record Right Away</strong> records and stops when the call ends. <strong>Do Nothing</strong> leaves it to you: Record is in the panel, the menu and OmanAI's window.</dd></div>
+        <div><dt>Where to ask</dt><dd>Bottom Right, or Top Right, under the menu bar where the panel opens.</dd></div>
+        <div><dt>Transcribe</dt><dd><strong>After the Call</strong> only records while the call runs. <strong>Live</strong> also shows the words every few seconds, using more of the Mac's power; the transcript is written again from the whole recording at the end.</dd></div>
+      </dl>
+      <p>These settings stay on this Mac.</p>
 
       <h3 id="settings-shortcuts">Shortcuts</h3>
       <p>See <a href="#shortcuts">Shortcuts</a> below.</p>
@@ -527,6 +566,7 @@
         <div><dt>On your Mac</dt><dd>Styles, settings and the spending log are in <code>~/Library/Application Support/oman/writing.sqlite</code>. The spending log keeps each request's date, model and token counts, never its text. Your API key is in the Keychain.</dd></div>
         <div><dt>Sent to Anthropic</dt><dd>With a Claude model, each request sends the text you selected or asked for, the messages of the chosen style, and the context you switched on. It goes straight from your Mac to Anthropic with your key. There is no server of ours in between.</dd></div>
         <div><dt>Dictation</dt><dd>What you say is turned into text on your Mac, and the sound is never saved or sent. To learn from your fixes, OmanAI reads the field your words went into for a minute afterwards, keeping nothing; turn that off in Settings, under Dictation, Words. So that another model can hear your last dictation again, its sound stays in memory for one minute, when another model is ready, and is then let go. Kept transcripts, text only, are in the same database; choose how many to keep, or none, in <a href="#window">OmanAI's window</a>. Each dictation is also counted there without its words: when, how many words, how long and in which app. Models are downloaded from Hugging Face only when you choose one, into <code>~/Library/Application Support/oman/SpeechModels</code>.</dd></div>
+        <div><dt>Meetings</dt><dd>Recorded and written on your Mac. While a meeting is recorded and until its transcript is written, its sound is in two files in <code>~/Library/Application Support/oman/Recordings</code>, deleted once the text is saved; they are kept only when a transcript couldn't be written, for Try Again, until you delete the meeting. Transcripts, text only, are in the same database. To notice calls, OmanAI checks every two seconds which apps use the microphone, and while a browser does, reads its windows' titles.</dd></div>
         <div><dt>Never sent</dt><dd>With Apple's on-device model, nothing leaves your Mac. OmanAI has no analytics and no account. Apart from your requests, it only contacts GitHub to check for updates, and Hugging Face when you download a dictation model.</dd></div>
       </dl>
     </section>
@@ -544,6 +584,8 @@
         <div><dt>Dictation says it can't use the microphone</dt><dd>Allow OmanAI in System Settings, under Privacy &amp; Security, Microphone. Settings in OmanAI has a button that opens the page.</dd></div>
         <div><dt>The first dictation with a new model takes a while</dt><dd>macOS prepares a downloaded model for the Neural Engine the first time it loads, which can take from seconds to several minutes on older Macs. It normally happens right after the download, while Settings says Preparing…, and is kept for later. The pill shows a spinner while a model loads, and it already listens.</dd></div>
         <div><dt>Typing an accent starts a dictation for a moment</dt><dd>With Option on its own for Hold to dictate, holding Option a little before the letter, as some keyboards do for accents, starts a dictation until the letter cancels it. Choose a Command key instead.</dd></div>
+        <div><dt>A call isn't noticed</dt><dd>In a browser, OmanAI finds a meeting by its window's title, which needs Accessibility, and only while the browser uses the microphone. Check Accessibility in Settings, under Key &amp; Permissions. Record in the panel, the menu or OmanAI's window works for any call.</dd></div>
+        <div><dt>The call's sound isn't recorded</dt><dd>macOS asks the first time you record. If you refused, allow OmanAI in System Settings, under Privacy &amp; Security, where macOS lists the apps that may record the Mac's audio.</dd></div>
         <div><dt>Keys on their own do nothing</dt><dd>Watching keys on their own uses the Accessibility permission. Check it in Settings, under Key &amp; Permissions, and that the keys are recorded under Shortcuts.</dd></div>
         <div><dt>Accessibility is on but OmanAI says it isn't</dt><dd>macOS ties the permission to the exact copy of the app. Use the copy in your Applications folder, and if you replaced the app by hand, turn the switch off and on again in System Settings.</dd></div>
       </dl>

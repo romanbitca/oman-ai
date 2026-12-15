@@ -243,6 +243,20 @@ Acceptance:
 - Home keeps the last few transcripts with Show More; Dictations lists them all and searches all
 - Nothing jumps when a row shows Copy, and search stays in the list's heading
 
+## W22: Meeting recording, folders and copy [IN PROGRESS]
+
+Step 2 of the meetings build (see DECISIONS.md, 2026-12-15): OmanAI notices a call, offers to record it from a small window in a corner of the screen, records the microphone and the call's sound, and once the call ends writes the transcript with Parakeet on the Mac. Only the text is kept. Meetings sit in folders, and a transcript copies in one click.
+
+Acceptance:
+- A call in Google Meet or Teams in a browser, or in Zoom, Teams, Slack, FaceTime or Webex, shows the corner window within a few seconds, as Settings › Meetings says: Ask Me, Record Right Away or Do Nothing, at the bottom right or under the menu bar
+- Record also works from the window's toolbar, the panel and the menu bar icon's menu, with no call, recording everything the Mac plays
+- While recording, the menu bar icon is a red clock, and the Meetings page shows both sides' levels, or the words as they come with Live on
+- When the call ends, the recording stops by itself, the transcript is written with You and Others, the sound is deleted, and the corner window offers Open and Copy
+- A transcript that can't be written keeps its sound and has Try Again; a recording cut short by a quit is written at the next launch
+- Meetings are listed by day, searched by name, app or words, and kept in folders made in the sidebar or the tabs' chips; deleting a folder keeps its meetings
+- Copy Transcript copies the title, the date and each turn with its time; Without Times and Text Only too; each turn copies alone
+- On macOS older than 14.4 nothing records, and the page and Settings say why
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).

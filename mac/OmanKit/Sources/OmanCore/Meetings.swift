@@ -1,0 +1,510 @@
+import Foundation
+
+/// The app a call runs in, as the meetings list names it and draws its badge.
+public struct MeetingApp: Hashable, Codable, Sendable, Identifiable {
+    /// A short key, such as "meet", kept with the meeting.
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    public static let meet = MeetingApp(id: "meet", name: "Google Meet")
+    public static let teams = MeetingApp(id: "teams", name: "Microsoft Teams")
+    public static let zoom = MeetingApp(id: "zoom", name: "Zoom")
+    public static let slack = MeetingApp(id: "slack", name: "Slack")
+    public static let faceTime = MeetingApp(id: "facetime", name: "FaceTime")
+    public static let webex = MeetingApp(id: "webex", name: "Webex")
+    /// No call app was found, so everything the Mac plays is recorded.
+    public static let mac = MeetingApp(id: "mac", name: "This Mac")
+
+    /// The title a call gets when its window doesn't name it.
+    public var untitledCall: String {
+        self == .mac ? "Meeting" : "\(name) call"
+    }
+}
+
+/// A call another app is in, as OmanAI notices it: the app uses the microphone, and for a browser one of its windows
+/// shows a meeting.
+public struct DetectedCall: Equatable, Sendable {
+    public let app: MeetingApp
+    /// The call's name, from its window, when the window gives one.
+    public let title: String?
+    /// The beginnings of the bundle identifiers whose sound is the call's, such as "com.google.Chrome", so that its
+    /// helper processes count too.
+    public let soundSources: [String]
+
+    public init(app: MeetingApp, title: String?, soundSources: [String]) {
+        self.app = app
+        self.title = title
+        self.soundSources = soundSources
+    }
+}
+
+/// How far along a meeting is.
+public enum MeetingState: String, Codable, Sendable {
+    /// Its sound is being recorded.
+    case recording
+    /// The call ended and its transcript is being written, or waits for the speech model.
+    case transcribing
+    case ready
+    /// No transcript could be written. The sound is kept, so it can be tried again.
+    case failed
+}
+
+public struct Meeting: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public var title: String
+    public var startedAt: Date
+    /// Nil while it is recorded.
+    public var endedAt: Date?
+    public var app: MeetingApp?
+    public var folderID: UUID?
+    public var state: MeetingState
+    /// Why no transcript could be written, as a sentence for the person.
+    public var problem: String?
+
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        startedAt: Date,
+        endedAt: Date? = nil,
+        app: MeetingApp? = nil,
+        folderID: UUID? = nil,
+        state: MeetingState = .ready,
+        problem: String? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.app = app
+        self.folderID = folderID
+        self.state = state
+        self.problem = problem
+    }
+
+    /// How long it ran, or has run until `now` while it is recorded.
+    public func duration(now: Date = Date()) -> TimeInterval {
+        max((endedAt ?? now).timeIntervalSince(startedAt), 0)
+    }
+}
+
+public struct MeetingFolder: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public var name: String
+    public var createdAt: Date
+
+    public init(id: UUID = UUID(), name: String, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+    }
+}
+
+/// Who said a turn. In this first build there are two sides: the person, from their microphone, and everyone else on
+/// the call, from the call's sound. Telling the others apart comes later.
+public struct MeetingSpeaker: RawRepresentable, Hashable, Codable, Sendable {
+    public let rawValue: String
+
+    public init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public static let you = MeetingSpeaker(rawValue: "you")
+    public static let others = MeetingSpeaker(rawValue: "others")
+
+    public var name: String {
+        switch self {
+        case .you: "You"
+        case .others: "Others"
+        default: rawValue
+        }
+    }
+}
+
+/// What one side said without a long pause, with when it began and ended, in seconds from the meeting's start.
+public struct MeetingTurn: Equatable, Sendable {
+    public var start: TimeInterval
+    public var end: TimeInterval
+    public var speaker: MeetingSpeaker
+    public var text: String
+
+    public init(start: TimeInterval, end: TimeInterval, speaker: MeetingSpeaker, text: String) {
+        self.start = start
+        self.end = end
+        self.speaker = speaker
+        self.text = text
+    }
+}
+
+/// A word the speech model heard, with when, in seconds.
+public struct TimedWord: Equatable, Sendable {
+    public var text: String
+    public var start: TimeInterval
+    public var end: TimeInterval
+
+    public init(_ text: String, start: TimeInterval, end: TimeInterval) {
+        self.text = text
+        self.start = start
+        self.end = end
+    }
+
+    public func shifted(by seconds: TimeInterval) -> TimedWord {
+        TimedWord(text, start: start + seconds, end: end + seconds)
+    }
+}
+
+/// Words from the two sides, made into turns.
+public enum MeetingTurns {
+    /// A pause this long starts a new turn, even when the same side goes on.
+    public static let pause: TimeInterval = 1.5
+    /// A turn that has run this long ends at its next full stop, so a long stretch of talk reads in paragraphs.
+    public static let longTurn: TimeInterval = 60
+
+    /// Each side is cut into turns at its pauses, and the turns of both are put in the order they began. When both
+    /// begin together, the person's comes first.
+    public static func build(you: [TimedWord], others: [TimedWord]) -> [MeetingTurn] {
+        (turns(of: you, speaker: .you) + turns(of: others, speaker: .others)).enumerated().sorted { first, second in
+            if first.element.start != second.element.start { return first.element.start < second.element.start }
+            if first.element.speaker != second.element.speaker { return first.element.speaker == .you }
+            return first.offset < second.offset
+        }.map(\.element)
+    }
+
+    static func turns(of words: [TimedWord], speaker: MeetingSpeaker) -> [MeetingTurn] {
+        var turns: [MeetingTurn] = []
+        var current: [TimedWord] = []
+        func flush() {
+            guard let first = current.first, let last = current.last else { return }
+            let text = current.map(\.text).joined(separator: " ")
+            turns.append(MeetingTurn(start: first.start, end: last.end, speaker: speaker, text: text))
+            current = []
+        }
+        for word in words.sorted(by: { $0.start < $1.start }) where !word.text.isEmpty {
+            if let first = current.first, let last = current.last {
+                let paused = word.start - last.end >= pause
+                let sentenceEnded = last.text.last.map { ".?!".contains($0) } ?? false
+                if paused || (last.end - first.start >= longTurn && sentenceEnded) {
+                    flush()
+                }
+            }
+            current.append(word)
+        }
+        flush()
+        return turns
+    }
+}
+
+/// How a transcript is copied.
+public enum MeetingCopyStyle: String, CaseIterable, Sendable {
+    /// The title and date, then each turn with its time and who said it.
+    case full
+    /// The title and date, then each turn with who said it.
+    case withoutTimes
+    /// The words alone, a paragraph a turn.
+    case textOnly
+}
+
+public enum MeetingTranscript {
+    /// The transcript as text to paste. `heading` is the meeting's title and when it was, line by line.
+    public static func text(of turns: [MeetingTurn], style: MeetingCopyStyle, heading: [String] = []) -> String {
+        let body: [String] = turns.map { turn in
+            switch style {
+            case .full: "[\(MeetingFormat.clock(turn.start))] \(turn.speaker.name): \(turn.text)"
+            case .withoutTimes: "\(turn.speaker.name): \(turn.text)"
+            case .textOnly: turn.text
+            }
+        }
+        let top = style == .textOnly ? "" : heading.filter { !$0.isEmpty }.joined(separator: "\n")
+        return ([top] + body).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+}
+
+public enum MeetingFormat {
+    /// A time into the meeting: "04:12", or "1:02:09" from the first hour on.
+    public static func clock(_ seconds: TimeInterval) -> String {
+        let whole = max(Int(seconds.rounded(.down)), 0)
+        let hours = whole / 3600
+        let minutes = (whole % 3600) / 60
+        let rest = whole % 60
+        func two(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
+        return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(two(minutes)):\(two(rest))"
+    }
+
+    /// How long a meeting ran: "28 min", "1 h 12 min", or "under a minute".
+    public static func duration(_ seconds: TimeInterval) -> String {
+        let minutes = Int((seconds / 60).rounded())
+        guard minutes > 0 else { return "under a minute" }
+        guard minutes >= 60 else { return "\(minutes) min" }
+        let rest = minutes % 60
+        return rest == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(rest) min"
+    }
+}
+
+/// Where live text cuts the sound it reads, so that no word is cut in two.
+public enum MeetingAudioCut {
+    /// The start of the quietest tenth of a second in the last `within` seconds of `samples`, at 16,000 a second.
+    public static func quietestPoint(in samples: [Float], sampleRate: Double = 16_000, within: TimeInterval = 2) -> Int {
+        let step = max(Int(sampleRate / 10), 1)
+        guard samples.count > step else { return samples.count }
+        let from = max(samples.count - Int(within * sampleRate), 0)
+        var best = samples.count
+        var quietest = Float.greatestFiniteMagnitude
+        var start = from
+        while start + step <= samples.count {
+            var sum: Float = 0
+            for index in start..<(start + step) {
+                sum += samples[index] * samples[index]
+            }
+            if sum < quietest {
+                quietest = sum
+                best = start
+            }
+            start += step / 2
+        }
+        return best
+    }
+}
+
+/// What the person keeps about their meetings. Only text is kept: the sound is deleted once its transcript is saved.
+public protocol MeetingStore: Sendable {
+    /// Newest first, without their turns.
+    func meetings() throws -> [Meeting]
+    func meeting(id: UUID) throws -> Meeting?
+    /// Adds the meeting, or changes everything but its turns.
+    func saveMeeting(_ meeting: Meeting) throws
+    func deleteMeeting(id: UUID) throws
+    /// In the order they were said.
+    func turns(ofMeeting id: UUID) throws -> [MeetingTurn]
+    /// Puts these turns in place of the meeting's.
+    func setTurns(_ turns: [MeetingTurn], ofMeeting id: UUID) throws
+    /// The meetings with these words in their turns, for search.
+    func meetingIDs(saying text: String) throws -> Set<UUID>
+    /// In the order they were made.
+    func meetingFolders() throws -> [MeetingFolder]
+    func saveMeetingFolder(_ folder: MeetingFolder) throws
+    /// The folder's meetings stay, in no folder.
+    func deleteMeetingFolder(id: UUID) throws
+}
+
+/// How loud each side of a recording is now, from 0 to 1.
+public struct MeetingLevels: Equatable, Sendable {
+    public var you: Float
+    public var others: Float
+
+    public init(you: Float = 0, others: Float = 0) {
+        self.you = you
+        self.others = others
+    }
+}
+
+/// A stretch of one side's sound, for live text: 16,000 samples a second, starting `start` seconds after the
+/// recording began.
+public struct MeetingAudioChunk: Equatable, Sendable {
+    public var start: TimeInterval
+    public var samples: [Float]
+
+    public init(start: TimeInterval, samples: [Float]) {
+        self.start = start
+        self.samples = samples
+    }
+}
+
+/// The two sides of a recorded meeting, as sound files kept until its transcript is saved.
+public struct MeetingSound: Equatable, Sendable {
+    public var you: URL?
+    public var others: URL?
+    /// The longer side's length, in seconds.
+    public var duration: TimeInterval
+
+    public init(you: URL?, others: URL?, duration: TimeInterval) {
+        self.you = you
+        self.others = others
+        self.duration = duration
+    }
+}
+
+/// Records a meeting's two sides: the microphone and the call's sound. Implemented in OmanSpeech.
+@MainActor
+public protocol MeetingRecording: AnyObject {
+    /// Whether another app's sound can be recorded here: macOS 14.4 or later.
+    var canRecord: Bool { get }
+    /// Starts writing the microphone and the sound of the processes whose bundle identifiers begin with one of
+    /// `soundSources`, or everything the Mac plays when there are none. With `keepsLiveAudio`, the newest sound is kept
+    /// in memory too, for live text. Throws when neither side can be recorded.
+    func start(meetingID: UUID, soundSources: [String], keepsLiveAudio: Bool) throws
+    var levels: MeetingLevels { get }
+    /// Why one side isn't being recorded, as a sentence for the person, or nil when both are.
+    var problem: String? { get }
+    /// Each side's sound since the last time, up to a quiet moment, or all of it when `final`.
+    func takeLiveAudio(final: Bool) -> [MeetingSpeaker: MeetingAudioChunk]
+    /// Stops and closes the files.
+    func stop() async
+    /// A meeting's sound files, repaired if OmanAI quit while recording; nil when there are none.
+    func sound(of meetingID: UUID) -> MeetingSound?
+    /// Deletes a meeting's sound, once its transcript is saved.
+    func deleteSound(of meetingID: UUID)
+}
+
+/// Notices calls. Implemented in OmanSpeech, from which apps use the microphone.
+@MainActor
+public protocol CallWatching: AnyObject {
+    /// Called with the call when one starts or its name is found, and with nil when no app uses the microphone for
+    /// a call any more.
+    var onChange: (@MainActor (DetectedCall?) -> Void)? { get set }
+    func start()
+    func stop()
+}
+
+/// Writes down what was said in a meeting. Implemented by the speech service, with Parakeet TDT v2.
+public protocol MeetingTranscribing: Sendable {
+    /// The words in a recorded side, with their times from the file's start.
+    func words(inFile url: URL) async throws -> [TimedWord]
+    /// The words in a stretch of sound at 16,000 samples a second, with their times from its start.
+    func words(in samples: [Float]) async throws -> [TimedWord]
+}
+
+/// Everything meetings need, in builds that can record them.
+@MainActor
+public struct MeetingServices {
+    public let store: any MeetingStore
+    public let recorder: any MeetingRecording
+    public let watcher: (any CallWatching)?
+    public let transcriber: any MeetingTranscribing
+
+    public init(
+        store: any MeetingStore,
+        recorder: any MeetingRecording,
+        watcher: (any CallWatching)?,
+        transcriber: any MeetingTranscribing
+    ) {
+        self.store = store
+        self.recorder = recorder
+        self.watcher = watcher
+        self.transcriber = transcriber
+    }
+}
+
+/// What happens when OmanAI notices a call.
+public enum MeetingCallStart: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// A small window in the corner offers to record.
+    case ask
+    case recordRightAway
+    case doNothing
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .ask: "Ask Me"
+        case .recordRightAway: "Record Right Away"
+        case .doNothing: "Do Nothing"
+        }
+    }
+}
+
+/// Which corner of the screen the call's window shows in.
+public enum MeetingCardCorner: String, Codable, CaseIterable, Sendable, Identifiable {
+    case bottomRight
+    /// Under the menu bar, where the panel opens.
+    case topRight
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .bottomRight: "Bottom Right"
+        case .topRight: "Top Right"
+        }
+    }
+}
+
+/// When a meeting's words are written.
+public enum MeetingTextTiming: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// Once the call ends: nothing reads the sound while the call runs.
+    case afterCall
+    /// During the call too, every few seconds. The transcript is written again from the whole sound at the end.
+    case live
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .afterCall: "After the Call"
+        case .live: "Live"
+        }
+    }
+}
+
+/// Which apps hold calls, and how their windows name them.
+public enum CallApps {
+    /// Apps that are in a call whenever they use the microphone, by the start of their bundle identifier.
+    public static let callApps: [(bundlePrefix: String, app: MeetingApp)] = [
+        ("us.zoom", .zoom),
+        ("com.microsoft.teams", .teams),
+        ("com.tinyspeck.slackmacgap", .slack),
+        ("com.apple.FaceTime", .faceTime),
+        ("Cisco-Systems.Spark", .webex),
+        ("com.webex", .webex),
+    ]
+
+    /// Browsers, in which a call is a meeting page: Google Meet or Teams on the web.
+    public static let browsers: [String] = [
+        "com.google.Chrome", "com.microsoft.edgemac", "company.thebrowser.Browser", "com.brave.Browser",
+        "com.apple.Safari", "org.mozilla.firefox", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
+    ]
+
+    /// Safari plays and hears through WebKit's own processes.
+    public static let safariSound = "com.apple.WebKit"
+
+    public static func callApp(forBundleID id: String) -> (bundlePrefix: String, app: MeetingApp)? {
+        callApps.first { id.hasPrefix($0.bundlePrefix) }
+    }
+
+    /// The browser a process belongs to: Chrome's helpers count as Chrome.
+    public static func browser(forBundleID id: String) -> String? {
+        if id.hasPrefix(safariSound) { return "com.apple.Safari" }
+        return browsers.first { id.hasPrefix($0) }
+    }
+
+    /// The meeting a window's title shows, with the meeting's name when it has one: "Meet - Weekly sync" or
+    /// "Weekly sync | Microsoft Teams". Nil for a window that isn't a meeting.
+    public static func meeting(inWindowTitle raw: String) -> (app: MeetingApp, title: String?)? {
+        var title = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Some browsers add their own name, or the profile's, after the page's title.
+        for suffix in [" - Google Chrome", " - Microsoft Edge", " - Brave", " - Arc"] where title.hasSuffix(suffix) {
+            title = String(title.dropLast(suffix.count))
+        }
+        for prefix in ["Meet - ", "Meet – ", "Meet — "] where title.hasPrefix(prefix) {
+            return (.meet, meetName(String(title.dropFirst(prefix.count))))
+        }
+        for suffix in [" - Google Meet", " – Google Meet", " — Google Meet"] where title.hasSuffix(suffix) {
+            return (.meet, meetName(String(title.dropLast(suffix.count))))
+        }
+        if title == "Google Meet" || title.contains("meet.google.com") { return (.meet, nil) }
+        for suffix in [" | Microsoft Teams", " - Microsoft Teams"] where title.hasSuffix(suffix) {
+            let name = String(title.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+            return (.teams, teamsPages.contains(teamsPage(name)) ? nil : name)
+        }
+        if title == "Microsoft Teams" { return (.teams, nil) }
+        return nil
+    }
+
+    /// A Meet call's code, such as "abc-defg-hij", says nothing about the call.
+    private static func meetName(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let isCode = trimmed.range(of: #"^[a-z]{3}-[a-z]{4}-[a-z]{3}$"#, options: .regularExpression) != nil
+        return trimmed.isEmpty || isCode ? nil : trimmed
+    }
+
+    /// Teams' own pages, which aren't the name of a call.
+    private static let teamsPages: Set<String> = ["chat", "calendar", "teams", "activity", "calls", "meet", "files", "home"]
+
+    /// "(2) Chat" is the Chat page with two unread.
+    private static func teamsPage(_ name: String) -> String {
+        name.replacingOccurrences(of: #"^\(\d+\)\s*"#, with: "", options: .regularExpression).lowercased()
+    }
+}

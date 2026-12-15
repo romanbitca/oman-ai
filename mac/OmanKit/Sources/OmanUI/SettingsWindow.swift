@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, writing, dictation, styles, actions, shortcuts, access, spending
+    case general, writing, dictation, meetings, styles, actions, shortcuts, access, spending
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: "General"
         case .writing: "Writing"
         case .dictation: "Dictation"
+        case .meetings: "Meetings"
         case .styles: "Styles"
         case .actions: "Actions"
         case .shortcuts: "Shortcuts"
@@ -26,6 +27,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .writing: "pencil.line"
         case .dictation: "mic"
+        case .meetings: "person.2"
         case .styles: "quote.opening"
         case .actions: "sparkles"
         case .shortcuts: "command"
@@ -165,6 +167,7 @@ private struct SettingsPageView: View {
         case .general: GeneralSettingsView(model: model)
         case .writing: WritingSettingsView(model: model)
         case .dictation: DictationSettingsView(model: model)
+        case .meetings: MeetingsSettingsView(model: model)
         case .styles: StylesSettingsView(model: model)
         case .actions: ActionsSettingsView(model: model)
         case .shortcuts: ShortcutsSettingsView(model: model)

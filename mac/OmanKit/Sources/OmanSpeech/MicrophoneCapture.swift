@@ -13,6 +13,8 @@ final class MicrophoneCapture: @unchecked Sendable {
     private let targetFormat: AVAudioFormat
     private let onAudio: @Sendable (AVAudioPCMBuffer) -> Void
     private let onLevel: @Sendable (Float) -> Void
+    /// Off for a meeting, which can run for hours: its sound goes to a file instead.
+    private let keepsSound: Bool
     // Only touched on the audio thread once the tap is installed.
     private var converter: AVAudioConverter?
     /// To 16 kHz, for the copy kept in memory, when the model takes another format.
@@ -24,10 +26,12 @@ final class MicrophoneCapture: @unchecked Sendable {
 
     init(
         targetFormat: AVAudioFormat,
+        keepsSound: Bool = true,
         onAudio: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
         onLevel: @escaping @Sendable (Float) -> Void
     ) {
         self.targetFormat = targetFormat
+        self.keepsSound = keepsSound
         self.onAudio = onAudio
         self.onLevel = onLevel
     }
@@ -100,6 +104,7 @@ final class MicrophoneCapture: @unchecked Sendable {
         onLevel(Self.level(of: buffer))
         guard let converter, let converted = Self.convert(buffer, with: converter, to: targetFormat) else { return }
         onAudio(converted)
+        guard keepsSound else { return }
         let sound: [Float]
         if let keepConverter {
             sound = Self.convert(buffer, with: keepConverter, to: SpeechAudio.format16k).map(SpeechAudio.samples(of:)) ?? []

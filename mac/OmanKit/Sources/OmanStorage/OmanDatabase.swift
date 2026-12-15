@@ -182,10 +182,41 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
             // A tidied dictation keeps the words as heard beside what went in.
             try db.execute(sql: "ALTER TABLE dictations ADD COLUMN heard_text TEXT")
         }
+        migrator.registerMigration("v10-meetings") { db in
+            // Meetings keep their text only. A deleted folder leaves its meetings in no folder.
+            try db.execute(sql: """
+                CREATE TABLE meeting_folders (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    created_at DOUBLE NOT NULL
+                );
+                CREATE TABLE meetings (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    started_at DOUBLE NOT NULL,
+                    ended_at DOUBLE,
+                    app_id TEXT,
+                    app_name TEXT,
+                    folder_id TEXT REFERENCES meeting_folders(id) ON DELETE SET NULL,
+                    state TEXT NOT NULL,
+                    problem TEXT
+                );
+                CREATE INDEX meetings_started_at ON meetings(started_at);
+                CREATE TABLE meeting_turns (
+                    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+                    position INTEGER NOT NULL,
+                    start_seconds DOUBLE NOT NULL,
+                    end_seconds DOUBLE NOT NULL,
+                    speaker TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    PRIMARY KEY (meeting_id, position)
+                );
+                """)
+        }
         return migrator
     }
 
-    private static func uuid(from text: String) throws -> UUID {
+    static func uuid(from text: String) throws -> UUID {
         guard let id = UUID(uuidString: text) else {
             throw OmanDatabaseError.invalidIdentifier(text)
         }
