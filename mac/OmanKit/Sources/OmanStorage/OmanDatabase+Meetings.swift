@@ -149,3 +149,79 @@ extension OmanDatabase: MeetingStore {
         )
     }
 }
+
+extension OmanDatabase: MeetingChatStore {
+    public func chats(ofMeeting id: UUID) throws -> [MeetingChatSummary] {
+        try writer.read { db in
+            // Each chat's first question names it. A chat whose first message isn't a question has none yet.
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT chat_id, MIN(created_at) AS started_at,
+                        (SELECT body FROM meeting_chat_messages AS first
+                         WHERE first.chat_id = messages.chat_id AND first.role = 'person'
+                         ORDER BY first.created_at, first.rowid LIMIT 1) AS question
+                    FROM meeting_chat_messages AS messages
+                    WHERE meeting_id = ?
+                    GROUP BY chat_id
+                    ORDER BY started_at DESC
+                    """,
+                arguments: [id.uuidString]
+            )
+            return try rows.map { row in
+                let question: String? = row["question"]
+                return MeetingChatSummary(
+                    id: try Self.uuid(from: row["chat_id"]),
+                    title: MeetingChat.title(of: question ?? ""),
+                    startedAt: Date(timeIntervalSince1970: row["started_at"])
+                )
+            }
+        }
+    }
+
+    public func chatMessages(inChat id: UUID) throws -> [MeetingChatMessage] {
+        try writer.read { db in
+            try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT id, chat_id, role, body, model, created_at FROM meeting_chat_messages
+                    WHERE chat_id = ? ORDER BY created_at, rowid
+                    """,
+                arguments: [id.uuidString]
+            ).compactMap { row in
+                // A role written by a later version is left out.
+                guard let role = MeetingChatRole(rawValue: row["role"]) else { return nil }
+                return MeetingChatMessage(
+                    id: try Self.uuid(from: row["id"]),
+                    chatID: try Self.uuid(from: row["chat_id"]),
+                    role: role,
+                    text: row["body"],
+                    createdAt: Date(timeIntervalSince1970: row["created_at"]),
+                    model: row["model"]
+                )
+            }
+        }
+    }
+
+    public func addChatMessage(_ message: MeetingChatMessage, toMeeting meetingID: UUID) throws {
+        try writer.write { db in
+            try db.execute(
+                sql: """
+                    INSERT INTO meeting_chat_messages (id, meeting_id, chat_id, role, body, model, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET body = excluded.body, model = excluded.model
+                    """,
+                arguments: [
+                    message.id.uuidString, meetingID.uuidString, message.chatID.uuidString, message.role.rawValue,
+                    message.text, message.model, message.createdAt.timeIntervalSince1970,
+                ]
+            )
+        }
+    }
+
+    public func deleteChat(id: UUID) throws {
+        try writer.write { db in
+            try db.execute(sql: "DELETE FROM meeting_chat_messages WHERE chat_id = ?", arguments: [id.uuidString])
+        }
+    }
+}

@@ -67,6 +67,86 @@ final class FakeMeetingStore: MeetingStore, @unchecked Sendable {
     }
 }
 
+final class FakeMeetingChatStore: MeetingChatStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [(meeting: UUID, message: MeetingChatMessage)] = []
+
+    func chats(ofMeeting id: UUID) throws -> [MeetingChatSummary] {
+        lock.withLock {
+            var seen: [UUID: MeetingChatSummary] = [:]
+            for (meeting, message) in stored where meeting == id && seen[message.chatID] == nil {
+                let question = stored.first { $0.message.chatID == message.chatID && $0.message.role == .person }
+                seen[message.chatID] = MeetingChatSummary(
+                    id: message.chatID, title: MeetingChat.title(of: question?.message.text ?? ""),
+                    startedAt: message.createdAt
+                )
+            }
+            return seen.values.sorted { $0.startedAt > $1.startedAt }
+        }
+    }
+
+    func chatMessages(inChat id: UUID) throws -> [MeetingChatMessage] {
+        lock.withLock { stored.map(\.message).filter { $0.chatID == id } }
+    }
+
+    func addChatMessage(_ message: MeetingChatMessage, toMeeting meetingID: UUID) throws {
+        lock.withLock {
+            if let index = stored.firstIndex(where: { $0.message.id == message.id }) {
+                stored[index].message = message
+            } else {
+                stored.append((meetingID, message))
+            }
+        }
+    }
+
+    func deleteChat(id: UUID) throws {
+        lock.withLock { stored.removeAll { $0.message.chatID == id } }
+    }
+}
+
+/// Answers questions about a meeting with scripted words, or holds the answer open until it is let go.
+final class FakeMeetingChat: MeetingChatting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var deltas: [String] = ["Done."]
+    private var error: (any Error)?
+    private var holds = false
+    private var asked: [(request: MeetingChatRequest, key: String)] = []
+    private var open: AsyncThrowingStream<String, Error>.Continuation?
+
+    var requests: [MeetingChatRequest] { lock.withLock { asked.map(\.request) } }
+    var keys: [String] { lock.withLock { asked.map(\.key) } }
+
+    func script(_ deltas: [String], error: (any Error)? = nil, holds: Bool = false) {
+        lock.withLock {
+            self.deltas = deltas
+            self.error = error
+            self.holds = holds
+        }
+    }
+
+    /// Ends an answer that was held open.
+    func release() {
+        lock.withLock { open }?.finish()
+    }
+
+    func answer(_ request: MeetingChatRequest, apiKey: String) -> AsyncThrowingStream<String, Error> {
+        let (deltas, error, holds) = lock.withLock {
+            asked.append((request, apiKey))
+            return (self.deltas, self.error, self.holds)
+        }
+        return AsyncThrowingStream { continuation in
+            for delta in deltas { continuation.yield(delta) }
+            if holds {
+                lock.withLock { open = continuation }
+            } else if let error {
+                continuation.finish(throwing: error)
+            } else {
+                continuation.finish()
+            }
+        }
+    }
+}
+
 @MainActor
 final class FakeMeetingRecorder: MeetingRecording {
     var canRecord = true
@@ -179,6 +259,8 @@ final class MeetingHarness {
     let watcher = FakeCallWatcher()
     let transcriber = FakeTranscriber()
     let presenter = FakeMeetingPresenter()
+    let chats = FakeMeetingChatStore()
+    let chat = FakeMeetingChat()
 
     var services: AppServices {
         AppServices(
@@ -193,7 +275,9 @@ final class MeetingHarness {
             dictations: base.dictations,
             actions: base.actions,
             customActions: base.customActions,
-            meetings: MeetingServices(store: store, recorder: recorder, watcher: watcher, transcriber: transcriber)
+            meetings: MeetingServices(
+                store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat
+            )
         )
     }
 

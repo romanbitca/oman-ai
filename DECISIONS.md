@@ -821,6 +821,19 @@ The maintainer asked for meeting transcripts close to Granola's, without summari
 - **Settings › Meetings is a ninth tab,** so the Settings window is 660 points wide (600 before). These settings stay on each Mac and don't sync. On macOS older than 14.4, the tab and the Meetings page say that recording needs 14.4.
 - **Not in this step:** talk time, Resume, Coming Up, the Ask bar and chat (step 3), the calendar (4), speaker names (5), export and sync (6), screen pictures and MCP (7).
 
+## 2026-12-15 — Chat per meeting (W23, step 3 of the meetings build)
+
+The maintainer asked for a chat for every meeting, and no summaries. The details below are the assistant's.
+
+- **Only that meeting goes to Claude:** its title, when it was and its turns with times, as the transcript is copied, in the system prompt with a 5-minute cache mark, then the chat so far and the question last. Nothing from other meetings, and nothing else from OmanAI. A question left without an answer, as when it was stopped, isn't sent again.
+- **Claude only, through the person's API key.** Apple's on-device model holds about 15 minutes of talk, so it is never offered. Haiku 5.5 by default, at low effort; Sonnet 5.5 or Opus 5.5 in the Ask bar's menu or Settings › Meetings › Chat model, which are the same setting. It stays on each Mac, as the other meeting settings do.
+- **Answers cite times in square brackets,** such as [01:22], exactly as the transcript writes them. The app shows each as an accent-coloured link, without the brackets; clicking it clears the transcript's search, scrolls to the turn said at that second and lights it for 3 seconds. A time inside a long turn finds that turn.
+- **Answers are plain text,** with lines starting "- " drawn as a list. The prompt asks for no other Markdown, so nothing shows a stray symbol.
+- **Chats are kept with the meeting** in a table of their own, and deleted with it. A meeting can have several: New Chat starts another, and the clock button lists the earlier ones by their first question, newest first, with Delete This Chat. Opening a meeting shows its newest chat, folded down to the Ask bar.
+- **The panel sits under the transcript,** which scrolls clear of it. It is as tall as its messages, up to 340 points. Stop keeps what was written so far; a failed answer isn't kept, and Try Again asks the same question.
+- **Cost** shows on the Spending page as its own kind, Meeting chat.
+- **Not in this step:** dictating a question with the microphone button drawn on board 5, chats in iCloud sync and in the backup file (step 6), and screen text in the chat (step 7).
+
 ## 2026-12-16 — System Audio Recording in Settings, after testing 0.4.10
 
 - **Key & Permissions lists System Audio Recording** with Open Settings… to its pane (Screen & System Audio Recording), not Allow…, and no Allowed mark: macOS gives an app no public way to read whether it may record other apps' sound, so the row can't say. macOS still asks at the first recording.

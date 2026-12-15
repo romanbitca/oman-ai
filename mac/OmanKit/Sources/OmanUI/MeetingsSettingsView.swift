@@ -3,7 +3,8 @@ import Foundation
 import OmanCore
 import SwiftUI
 
-/// Settings › Meetings: what happens when a call starts, where OmanAI asks, and when the words are written.
+/// Settings › Meetings: what happens when a call starts, where OmanAI asks, when the words are written, and which
+/// model answers questions about a meeting.
 struct MeetingsSettingsView: View {
     let model: SettingsViewModel
 
@@ -44,6 +45,20 @@ struct MeetingsSettingsView: View {
                 }
                 if let error = model.preferencesError {
                     SettingsError(text: error)
+                }
+            }
+
+            Section("Chat") {
+                Picker(selection: model.preference(\.meetingChatModel)) {
+                    ForEach(MeetingChat.models) { choice in
+                        Text(choice.displayName).tag(choice)
+                    }
+                } label: {
+                    Text("Chat model")
+                    Text(
+                        "Answers questions about one meeting from its transcript, through your Anthropic API key. "
+                            + "A question about an hour-long meeting costs about a fifth of a cent on Haiku."
+                    )
                 }
             }
 

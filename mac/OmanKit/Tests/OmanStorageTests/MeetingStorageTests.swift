@@ -105,3 +105,84 @@ import Testing
         #expect(left == 0)
     }
 }
+
+@Suite struct MeetingChatStorageTests {
+    private func savedMeeting(in database: OmanDatabase) throws -> Meeting {
+        let meeting = Meeting(title: "Pricing review", startedAt: Date(timeIntervalSince1970: 5_000), app: .meet)
+        try database.saveMeeting(meeting)
+        return meeting
+    }
+
+    @Test func aChatComesBackInOrderAndIsNamedByItsFirstQuestion() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = try savedMeeting(in: database)
+        let chat = UUID()
+        let question = MeetingChatMessage(
+            chatID: chat, role: .person, text: "What did I promise to do?\nList it.",
+            createdAt: Date(timeIntervalSince1970: 6_000)
+        )
+        let answer = MeetingChatMessage(
+            chatID: chat, role: .claude, text: "- Send the order form. [01:22]",
+            createdAt: Date(timeIntervalSince1970: 6_002), model: "claude-haiku-5-5"
+        )
+        try database.addChatMessage(question, toMeeting: meeting.id)
+        try database.addChatMessage(answer, toMeeting: meeting.id)
+
+        #expect(try database.chatMessages(inChat: chat) == [question, answer])
+        #expect(try database.chats(ofMeeting: meeting.id) == [
+            MeetingChatSummary(id: chat, title: "What did I promise to do?", startedAt: question.createdAt),
+        ])
+    }
+
+    @Test func chatsAreListedNewestFirstAndOnlyForTheirMeeting() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = try savedMeeting(in: database)
+        let other = Meeting(title: "Stand-up", startedAt: Date(timeIntervalSince1970: 1_000))
+        try database.saveMeeting(other)
+        let older = UUID()
+        let newer = UUID()
+        try database.addChatMessage(
+            MeetingChatMessage(chatID: older, role: .person, text: "Who spoke first?", createdAt: Date(timeIntervalSince1970: 10)),
+            toMeeting: meeting.id
+        )
+        try database.addChatMessage(
+            MeetingChatMessage(chatID: newer, role: .person, text: "Any dates?", createdAt: Date(timeIntervalSince1970: 20)),
+            toMeeting: meeting.id
+        )
+        try database.addChatMessage(
+            MeetingChatMessage(chatID: UUID(), role: .person, text: "Elsewhere", createdAt: Date(timeIntervalSince1970: 30)),
+            toMeeting: other.id
+        )
+
+        #expect(try database.chats(ofMeeting: meeting.id).map(\.id) == [newer, older])
+    }
+
+    @Test func anAnswerSavedAgainIsChangedNotAdded() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = try savedMeeting(in: database)
+        let chat = UUID()
+        var answer = MeetingChatMessage(chatID: chat, role: .claude, text: "Four", createdAt: Date(timeIntervalSince1970: 1))
+        try database.addChatMessage(answer, toMeeting: meeting.id)
+        answer.text = "Four things."
+        try database.addChatMessage(answer, toMeeting: meeting.id)
+
+        #expect(try database.chatMessages(inChat: chat) == [answer])
+    }
+
+    @Test func deletingAChatOrItsMeetingDeletesItsMessages() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = try savedMeeting(in: database)
+        let first = UUID()
+        let second = UUID()
+        try database.addChatMessage(MeetingChatMessage(chatID: first, role: .person, text: "One"), toMeeting: meeting.id)
+        try database.addChatMessage(MeetingChatMessage(chatID: second, role: .person, text: "Two"), toMeeting: meeting.id)
+
+        try database.deleteChat(id: first)
+        #expect(try database.chatMessages(inChat: first).isEmpty)
+        #expect(try database.chats(ofMeeting: meeting.id).map(\.id) == [second])
+
+        try database.deleteMeeting(id: meeting.id)
+        let left = try database.writer.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM meeting_chat_messages") }
+        #expect(left == 0)
+    }
+}

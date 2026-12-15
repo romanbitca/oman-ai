@@ -37,7 +37,8 @@ struct CacheControl: Encodable {
 }
 
 struct UserMessage: Encodable {
-    let role = "user"
+    /// "user", or "assistant" for an earlier answer in a chat.
+    var role = "user"
     let content: [ContentBlock]
 }
 

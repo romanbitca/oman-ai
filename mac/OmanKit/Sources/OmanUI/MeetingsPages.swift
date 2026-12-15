@@ -240,7 +240,9 @@ private struct MeetingRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isHovered ? HomePalette.hover : .clear)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isLit ? HomePalette.accentPale.opacity(0.6) : isHovered ? HomePalette.hover : .clear)
+                .animation(.easeOut(duration: 0.4), value: isLit)
         }
         .overlay(alignment: .trailing) {
             Group {
@@ -313,6 +315,26 @@ private struct MeetingPage: View {
     @State private var hovered: Int?
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: model.turnJump) { _, jump in
+                    guard let jump else { return }
+                    withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(jump.turn, anchor: .center) }
+                }
+        }
+        // The chat sits under the transcript, which scrolls clear of it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let chat = model.meetingChat {
+                MeetingChatPanel(chat: chat, model: model)
+                    .padding(.horizontal, HomeMetrics.sideMargin)
+                    .padding(.bottom, 14)
+                    .frame(maxWidth: HomeMetrics.maxContentWidth)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MeetingPageBar(model: model, layout: layout) {
@@ -404,9 +426,11 @@ private struct MeetingPage: View {
                     shown: shown,
                     timeWidth: timeWidth,
                     isHovered: hovered == shown.id,
+                    isLit: model.litTurn == shown.id,
                     isCopied: model.copiedTurn == shown.id,
                     copy: { model.copyTurn(shown) }
                 )
+                .id(shown.id)
                 .onHover { inside in
                     if inside { hovered = shown.id } else if hovered == shown.id { hovered = nil }
                 }
@@ -423,6 +447,8 @@ private struct MeetingTurnRow: View {
     let shown: HomeViewModel.ShownTurn
     let timeWidth: CGFloat
     let isHovered: Bool
+    /// A time in a chat answer points to it.
+    var isLit = false
     let isCopied: Bool
     let copy: () -> Void
 
@@ -454,7 +480,9 @@ private struct MeetingTurnRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isHovered ? HomePalette.hover : .clear)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isLit ? HomePalette.accentPale.opacity(0.6) : isHovered ? HomePalette.hover : .clear)
+                .animation(.easeOut(duration: 0.4), value: isLit)
         }
         .overlay(alignment: .topTrailing) {
             if isHovered || isCopied {

@@ -257,6 +257,18 @@ Acceptance:
 - Copy Transcript copies the title, the date and each turn with its time; Without Times and Text Only too; each turn copies alone
 - On macOS older than 14.4 nothing records, and the page and Settings say why
 
+## W23: Chat per meeting [IN PROGRESS]
+
+Step 3 of the meetings build (see DECISIONS.md, 2026-12-15): an Ask bar under a meeting's transcript. Claude answers from that meeting's transcript only, and each time an answer cites jumps to its turn.
+
+Acceptance:
+- A meeting with a transcript has the Ask bar at the bottom of its page; a question opens the chat, and the answer streams in with Stop
+- Times in an answer, such as 01:22, are links: clicking one scrolls the transcript to that turn and lights it
+- Chats are kept with the meeting: New Chat starts another, the history menu opens or deletes earlier ones, and deleting the meeting deletes them
+- The model is Haiku 5.5 by default, chosen in the Ask bar or in Settings › Meetings; Apple's on-device model is never offered
+- Without an API key, or when Claude fails, the chat says why and Try Again asks the same question again
+- What a chat costs shows on the Spending page as Meeting chat
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).

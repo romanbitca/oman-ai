@@ -1104,6 +1104,33 @@ struct ClaudeClientTests {
 
         #expect(recorder.entries.isEmpty)
     }
+
+    // MARK: Meeting chat
+
+    @Test func aMeetingQuestionStreamsItsAnswerAndCountsAsMeetingChat() async throws {
+        let recorder = UsageRecorderSpy()
+        let events = [
+            #"{"type":"message_start","message":{"model":"claude-haiku-5-5","usage":{"input_tokens":100,"output_tokens":1}}}"#,
+        ] + successEvents
+        StubStore.shared.reset(reply: StubReply(body: sse(events)))
+        let request = MeetingChatRequest(
+            heading: ["Stand-up"],
+            turns: [MeetingTurn(start: 5, end: 8, speaker: .you, text: "I ship today.")],
+            question: "What ships?",
+            // Apple's model can't hold a meeting, so Haiku answers instead.
+            model: .appleOnDevice
+        )
+        var text = ""
+        for try await delta in makeClient(usage: recorder).answer(request, apiKey: "test-key") {
+            text += delta
+        }
+
+        #expect(text == "Done")
+        #expect(recorder.entries.map(\.kind) == [.meetingChat])
+        let raw = try #require(StubStore.shared.captured.first).body
+        let json = try #require(try JSONSerialization.jsonObject(with: raw) as? [String: Any])
+        #expect(json["model"] as? String == "claude-haiku-5-5")
+    }
 }
 
 @Suite struct ClaudePricingTests {
