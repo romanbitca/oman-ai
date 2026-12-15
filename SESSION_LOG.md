@@ -9,7 +9,7 @@ Date-stamped log of what each work session accomplished.
 - The maintainer asked for the open items to be finished and the open choices decided. Tidy what I say is on by default, the last take is kept in memory for one minute, and "Write it in" is allowed only as a choice on a dictation key. See DECISIONS.md
 - PLAN.md marks W1 to W15 done with the date their work reached a release, and adds W16 to W20 for the next five features, W16 (Say a change) in progress
 - `.github/dependabot.yml` asks Dependabot for a monthly pull request when nginx publishes a newer image than `site/Dockerfile` pins
-- Still waiting for the maintainer: the PayPal address for the Donate button (`data-donate-url` in `site/index.html`)
+- The Donate buttons on the website now lead to the maintainer's PayPal page (`data-donate-url` in `site/index.html`); this goes live when the branch reaches `main`
 
 ---
 
