@@ -61,6 +61,12 @@ public final class MeetingsController {
     @ObservationIgnored private var liveWords: [MeetingSpeaker: [TimedWord]] = [:]
     @ObservationIgnored private var isStarting = false
     @ObservationIgnored private var isStopping = false
+    @ObservationIgnored private var exportObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var exportTask: Task<Void, Never>?
+    @ObservationIgnored private var exportsAgain = false
+    @ObservationIgnored private var exportRetry: Task<Void, Never>?
+    /// How long a missing export folder, such as Google Drive's while Drive isn't running, waits to be tried again.
+    @ObservationIgnored var exportRetryDelay: Duration = .seconds(300)
     /// How long a call app may go without the microphone before its call counts as over: a call app that restarts
     /// its sound, or a moment of trouble on the line, isn't the end. Tests make these short.
     @ObservationIgnored var callEndDelay: Duration = .seconds(30)
@@ -83,6 +89,8 @@ public final class MeetingsController {
     public private(set) var modelDownload: Double?
     /// Why a recording couldn't start, as a sentence for the person.
     public private(set) var error: String?
+    /// How the last export to the folder went, for Settings.
+    public private(set) var exportOutcome: MeetingExportOutcome = .off
 
     public init(services: AppServices) {
         self.services = services
@@ -100,6 +108,14 @@ public final class MeetingsController {
 
     /// Starts watching for calls, and writes the transcripts of meetings that were recorded when OmanAI last quit.
     public func start() {
+        if exportObserver == nil {
+            exportObserver = NotificationCenter.default.addObserver(
+                forName: Self.exportSettingsDidChange, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.exportMeetings() }
+            }
+        }
+        exportMeetings()
         guard let parts, parts.recorder.canRecord else { return }
         parts.watcher?.onChange = { [weak self] call in self?.callChanged(call) }
         parts.watcher?.start()
@@ -297,6 +313,44 @@ public final class MeetingsController {
         return (sum / Float(samples.count)).squareRoot()
     }
 
+    // MARK: Export
+
+    /// Posted by Settings when what is exported, or where, changes.
+    public static let exportSettingsDidChange = Notification.Name("OmanMeetingExportSettingsDidChange")
+
+    /// Writes the meetings' files into the export folder, off the main thread: new transcripts, and meetings renamed
+    /// or moved since. A run asked for while one is going runs once it ends.
+    public func exportMeetings() {
+        guard let exporter = parts?.exporter else { return }
+        guard exportTask == nil else {
+            exportsAgain = true
+            return
+        }
+        let settings = MeetingExportSettings(preferences)
+        exportTask = Task { [weak self] in
+            let outcome = await exporter.run(settings)
+            guard let self else { return }
+            self.exportOutcome = outcome
+            self.exportTask = nil
+            if self.exportsAgain {
+                self.exportsAgain = false
+                self.exportMeetings()
+            } else if outcome == .folderMissing {
+                self.retryExport()
+            }
+        }
+    }
+
+    private func retryExport() {
+        exportRetry?.cancel()
+        let delay = exportRetryDelay
+        exportRetry = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.exportMeetings()
+        }
+    }
+
     // MARK: Transcripts
 
     /// Writes the transcript of a meeting whose transcript couldn't be written, from its kept sound.
@@ -344,6 +398,7 @@ public final class MeetingsController {
             if let meeting = try? parts.store.meeting(id: id) {
                 show(.ready(meeting), for: cardDuration)
             }
+            exportMeetings()
         } catch {
             let problem = Self.describe(error)
             change(id) { meeting in

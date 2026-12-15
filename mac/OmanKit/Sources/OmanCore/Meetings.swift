@@ -378,6 +378,8 @@ public struct MeetingServices {
     public let chats: (any MeetingChatStore)?
     /// Answers questions about a meeting, through Claude.
     public let chat: (any MeetingChatting)?
+    /// Writes the meetings' Markdown files into the export folder chosen in Settings.
+    public let exporter: MeetingExporter?
 
     public init(
         store: any MeetingStore,
@@ -385,7 +387,8 @@ public struct MeetingServices {
         watcher: (any CallWatching)?,
         transcriber: any MeetingTranscribing,
         chats: (any MeetingChatStore)? = nil,
-        chat: (any MeetingChatting)? = nil
+        chat: (any MeetingChatting)? = nil,
+        exporter: MeetingExporter? = nil
     ) {
         self.store = store
         self.recorder = recorder
@@ -393,6 +396,7 @@ public struct MeetingServices {
         self.transcriber = transcriber
         self.chats = chats
         self.chat = chat
+        self.exporter = exporter
     }
 }
 

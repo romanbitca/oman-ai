@@ -1,0 +1,165 @@
+import Foundation
+import Testing
+@testable import OmanCore
+@testable import OmanStorage
+
+/// Meetings written as Markdown files into a folder, kept up to date as they are renamed and moved.
+@Suite struct MeetingExportTests {
+    private let utc = TimeZone(identifier: "UTC") ?? .current
+    private let english = Locale(identifier: "en_GB")
+
+    private let turns = [
+        MeetingTurn(start: 12, end: 20, speaker: .others, text: "Thanks for joining."),
+        MeetingTurn(start: 82, end: 95, speaker: .you, text: "I will send the form by Friday."),
+    ]
+
+    /// 15 December 2026, 14:00 UTC.
+    private let start = Date(timeIntervalSince1970: 1_797_343_200)
+
+    private func meeting(_ title: String, folder: UUID? = nil, minutes: Double = 0) -> Meeting {
+        Meeting(
+            title: title, startedAt: start.addingTimeInterval(minutes * 60),
+            endedAt: start.addingTimeInterval(minutes * 60 + 1_800), app: .meet, folderID: folder
+        )
+    }
+
+    private func files(in root: URL) -> [String] {
+        let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
+        var found: [String] = []
+        while let url = enumerator?.nextObject() as? URL {
+            if url.pathExtension == "md" {
+                found.append(String(url.standardizedFileURL.path.dropFirst(root.standardizedFileURL.path.count + 1)))
+            }
+        }
+        return found.sorted()
+    }
+
+    @Test func aFileIsNamedByWhenTheMeetingStartedAndItsTitle() {
+        #expect(MeetingExport.fileName(of: meeting("Pricing review with Northwind"), timeZone: utc)
+            == "2026-12-15 14.00 Pricing review with Northwind.md")
+        #expect(MeetingExport.safeName("a/b: c", fallback: "x") == "a-b- c")
+        #expect(MeetingExport.safeName("  ...  ", fallback: "Meeting") == "Meeting")
+    }
+
+    @Test func theFileHoldsTheTitleWhenWhereAndEachTurnWithoutTheChat() {
+        let text = MeetingExport.markdown(of: meeting("Pricing review"), turns: turns, timeZone: utc, locale: english)
+        #expect(text.hasPrefix("# Pricing review\n\n- Date: 15 December 2026, 14:00–14:30\n- Length: 30 min\n- App: Google Meet\n"))
+        #expect(text.contains("## Transcript\n\n**[00:12] Others:** Thanks for joining.\n\n**[01:22] You:** I will send the form by Friday.\n"))
+    }
+
+    @Test func readyMeetingsAreWrittenOnceAndFoldersBecomeSubfolders() async throws {
+        try await withFoldersAsync { root, ledger in
+            let database = try OmanDatabase.inMemory()
+            let clients = MeetingFolder(name: "Clients", createdAt: start)
+            try database.saveMeetingFolder(clients)
+            let pricing = meeting("Pricing review", folder: clients.id)
+            let standUp = meeting("Stand-up", minutes: 60)
+            var recording = meeting("Still going", minutes: 120)
+            recording.state = .recording
+            for item in [pricing, standUp, recording] {
+                try database.saveMeeting(item)
+                try database.setTurns(turns, ofMeeting: item.id)
+            }
+            let exporter = MeetingExporter(store: database, ledgerURL: ledger, timeZone: utc, locale: english)
+            let settings = MeetingExportSettings(scope: .allMeetings, folder: root)
+
+            #expect(await exporter.run(settings) == .written(2))
+            #expect(files(in: root) == [
+                "2026-12-15 15.00 Stand-up.md",
+                "Clients/2026-12-15 14.00 Pricing review.md",
+            ])
+            // Nothing changed, so nothing is written again.
+            #expect(await exporter.run(settings) == .written(0))
+
+            let chosen = MeetingExportSettings(scope: .chosenFolders, folder: root, folders: [clients.id])
+            #expect(await exporter.run(chosen) == .written(0))
+            #expect(await exporter.run(MeetingExportSettings(scope: .off, folder: root)) == .off)
+        }
+    }
+
+    @Test func aRenamedOrMovedMeetingMovesItsFileAndADeletedOneLeavesIt() async throws {
+        try await withFoldersAsync { root, ledger in
+            let database = try OmanDatabase.inMemory()
+            let clients = MeetingFolder(name: "Clients", createdAt: start)
+            try database.saveMeetingFolder(clients)
+            var pricing = meeting("Pricing review")
+            try database.saveMeeting(pricing)
+            try database.setTurns(turns, ofMeeting: pricing.id)
+            let exporter = MeetingExporter(store: database, ledgerURL: ledger, timeZone: utc, locale: english)
+            let settings = MeetingExportSettings(scope: .allMeetings, folder: root)
+            _ = await exporter.run(settings)
+
+            pricing.title = "Pricing, round two"
+            pricing.folderID = clients.id
+            try database.saveMeeting(pricing)
+            #expect(await exporter.run(settings) == .written(1))
+            #expect(files(in: root) == ["Clients/2026-12-15 14.00 Pricing, round two.md"])
+
+            try database.deleteMeeting(id: pricing.id)
+            #expect(await exporter.run(settings) == .written(0))
+            #expect(files(in: root) == ["Clients/2026-12-15 14.00 Pricing, round two.md"])
+        }
+    }
+
+    @Test func aFileChangedByHandIsLeftWhenItsMeetingMoves() async throws {
+        try await withFoldersAsync { root, ledger in
+            let database = try OmanDatabase.inMemory()
+            var pricing = meeting("Pricing review")
+            try database.saveMeeting(pricing)
+            try database.setTurns(turns, ofMeeting: pricing.id)
+            let exporter = MeetingExporter(store: database, ledgerURL: ledger, timeZone: utc, locale: english)
+            let settings = MeetingExportSettings(scope: .allMeetings, folder: root)
+            _ = await exporter.run(settings)
+            let written = root.appendingPathComponent("2026-12-15 14.00 Pricing review.md")
+            try Data("my own notes".utf8).write(to: written)
+
+            pricing.title = "Renamed"
+            try database.saveMeeting(pricing)
+            _ = await exporter.run(settings)
+            #expect(files(in: root) == ["2026-12-15 14.00 Pricing review.md", "2026-12-15 14.00 Renamed.md"])
+        }
+    }
+
+    @Test func twoMeetingsWithOneNameGetNumbers() async throws {
+        try await withFoldersAsync { root, ledger in
+            let database = try OmanDatabase.inMemory()
+            for _ in 0..<2 {
+                let item = meeting("Sync")
+                try database.saveMeeting(item)
+                try database.setTurns(turns, ofMeeting: item.id)
+            }
+            let exporter = MeetingExporter(store: database, ledgerURL: ledger, timeZone: utc, locale: english)
+            #expect(await exporter.run(MeetingExportSettings(scope: .allMeetings, folder: root)) == .written(2))
+            #expect(files(in: root) == ["2026-12-15 14.00 Sync 2.md", "2026-12-15 14.00 Sync.md"])
+        }
+    }
+
+    @Test func aMissingFolderWritesNothingUntilItIsBack() async throws {
+        try await withFoldersAsync { root, ledger in
+            let database = try OmanDatabase.inMemory()
+            let item = meeting("Pricing review")
+            try database.saveMeeting(item)
+            try database.setTurns(turns, ofMeeting: item.id)
+            let exporter = MeetingExporter(store: database, ledgerURL: ledger, timeZone: utc, locale: english)
+            let missing = root.appendingPathComponent("Not there")
+            #expect(await exporter.run(MeetingExportSettings(scope: .allMeetings, folder: missing)) == .folderMissing)
+            try FileManager.default.createDirectory(at: missing, withIntermediateDirectories: true)
+            #expect(await exporter.run(MeetingExportSettings(scope: .allMeetings, folder: missing)) == .written(1))
+        }
+    }
+
+    @Test func settingsFromBeforeExportExportNothing() throws {
+        let older = try JSONDecoder().decode(AppPreferences.self, from: Data("{}".utf8))
+        #expect(older.meetingExport == .off)
+        #expect(older.meetingExportFolder == nil)
+        #expect(MeetingExportSettings(older).scope == .off)
+    }
+
+    private func withFoldersAsync(_ body: (URL, URL) async throws -> Void) async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("oman-export-\(UUID().uuidString)")
+        let root = base.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        try await body(root, base.appendingPathComponent("support/MeetingExport.json"))
+    }
+}
