@@ -69,8 +69,8 @@ public final class DictationController {
         var giveUpAfter = Duration.seconds(60)
     }
 
-    @ObservationIgnored private let services: AppServices
-    @ObservationIgnored private weak var presenter: (any DictationPresenting)?
+    @ObservationIgnored let services: AppServices
+    @ObservationIgnored weak var presenter: (any DictationPresenting)?
     @ObservationIgnored public weak var panel: PanelViewModel?
     /// Set by the app shell. Takes the words of a dictation that says a change.
     @ObservationIgnored public weak var spokenChange: SpokenChangeController?
@@ -81,13 +81,22 @@ public final class DictationController {
     @ObservationIgnored private(set) var startTask: Task<Void, Never>?
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
     @ObservationIgnored private(set) var finishTask: Task<Void, Never>?
-    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored var noticeTask: Task<Void, Never>?
+    // Learning from fixes: the field watched after a paste, what was found, and the offer in the pill.
+    @ObservationIgnored var watchTask: Task<Void, Never>?
+    @ObservationIgnored var fieldWatch: FieldWatch?
+    @ObservationIgnored var pendingLearn: [WordFix]?
+    @ObservationIgnored var learnTask: Task<Void, Never>?
+    @ObservationIgnored var learnTiming = LearnTiming()
+    /// Whether a word in lower case is ordinary English, which a fix never teaches.
+    @ObservationIgnored var isCommonWord: @MainActor (String) -> Bool = WordChecker.isCommonWord
+    @ObservationIgnored private var heardAs: [String: [String]] = [:]
     @ObservationIgnored private var finishWhenStarted = false
     @ObservationIgnored private var startedAt: Date?
     @ObservationIgnored private var panelBase = ""
     @ObservationIgnored private var targetApp: SourceApp?
     @ObservationIgnored private var history: DictationHistory = .all
-    @ObservationIgnored private var preferences = AppPreferences()
+    @ObservationIgnored var preferences = AppPreferences()
     /// The words go to the panel to be proofread or rewritten, rather than straight into the app.
     @ObservationIgnored private var improvesAfter = false
     @ObservationIgnored private var mutedOutput = false
@@ -163,6 +172,8 @@ public final class DictationController {
     public private(set) var isTidying = false
     /// After the words went in: tidied, with As said, or put in as said and why.
     public private(set) var tidyLine: TidyLine?
+    /// Words fixed after a dictation, offered to be learned.
+    public internal(set) var learnOffer: LearnOffer?
     /// The tidied words waiting for Put in or As said.
     public private(set) var tidyReview: TidyReview?
     /// The language the model listens for, for the pill's chip: Automatic until it hears which, where it says.
@@ -376,8 +387,9 @@ public final class DictationController {
         pendingTidyLine = nil
         tidyActionID = nil
         isTidying = false
-        // A new take replaces the one kept to be heard again.
+        // A new take replaces the one kept to be heard again, and ends the watch for fixes to the last.
         forgetLastTake()
+        watchEndsForNewTake()
         keyTake = purpose == .words ? key : nil
         carriedSound = SpokenTake(samples: [])
         takeSound = nil
@@ -417,6 +429,7 @@ public final class DictationController {
         refreshReadyModels(preferences)
         history = preferences.dictationHistory
         words = preferences.dictationWords
+        heardAs = preferences.dictationHeardAs
         removesFillers = preferences.removesFillerWords
         unloadAfter = preferences.modelUnloadDelay.seconds
         targetApp = field == nil ? services.system.frontmostApp : nil
@@ -767,7 +780,7 @@ public final class DictationController {
     /// Hesitations taken out, if Settings says so, and the person's own words spelled their way.
     private func tidy(_ text: String) -> String {
         let kept = removesFillers ? DictationText.removingFillers(from: text) : text
-        return DictationText.applying(words, to: kept)
+        return DictationText.applying(words, heard: heardAs, to: kept)
     }
 
     private func deliver(_ heard: String) async {
@@ -941,7 +954,8 @@ public final class DictationController {
             task: .tidy(text: text, writingIn: writingIn),
             style: offer.choice == .asWritten ? nil : offer.style,
             model: offer.model,
-            quality: preferences.quality
+            quality: preferences.quality,
+            spellings: preferences.spellingsToKeep
         )
         let writing = services.writing
         let limit = tidyTiming.limit
@@ -1040,6 +1054,7 @@ public final class DictationController {
             if putBack {
                 lastText = heard
                 tidyLine?.text = "Put in as said"
+                startWatchingField(pasted: replacement, app: line.app)
             } else {
                 services.system.copyToClipboard(heard)
                 tidyLine?.text = "Copied what you said"
@@ -1047,7 +1062,7 @@ public final class DictationController {
             try? await Task.sleep(for: tidyTiming.afterTakeBack)
             guard !Task.isCancelled, phase == .idle else { return }
             tidyLine = nil
-            presenter?.hideDictationPill()
+            hidePillOrOffer()
         }
     }
 
@@ -1098,7 +1113,7 @@ public final class DictationController {
             try? await Task.sleep(for: delay)
             guard let self, !Task.isCancelled, self.phase == .idle else { return }
             self.tidyLine = nil
-            self.presenter?.hideDictationPill()
+            self.hidePillOrOffer()
         }
     }
 
@@ -1142,6 +1157,7 @@ public final class DictationController {
             guard !Task.isCancelled else { return }
             if putBack {
                 take.pasted = replacement
+                startWatchingField(pasted: replacement, app: take.app)
             } else {
                 services.system.copyToClipboard(putIn)
             }
@@ -1194,6 +1210,9 @@ public final class DictationController {
                 // Escape meanwhile means nothing more is pressed.
                 guard phase == .finishing else { return }
                 services.system.pressReturn(withCommand: preferences.dictationSubmit == .commandReturn)
+            }
+            if purpose == .words, field == nil, preferences.dictationSubmit == .off {
+                startWatchingField(pasted: pasted, app: targetApp)
             }
             var line = pendingTidyLine
             line?.pasted = pasted
@@ -1369,8 +1388,8 @@ public final class DictationController {
             return
         }
         guard let message else {
-            presenter?.hideDictationPill()
             field = nil
+            hidePillOrOffer()
             return
         }
         if field != nil, let panel {
@@ -1385,7 +1404,7 @@ public final class DictationController {
             try? await Task.sleep(for: Self.noticeDuration)
             guard let self, !Task.isCancelled, self.phase == .idle else { return }
             self.notice = nil
-            self.presenter?.hideDictationPill()
+            self.hidePillOrOffer()
         }
     }
 }

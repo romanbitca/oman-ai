@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DictationSettingsView: View {
     @Bindable var model: SettingsViewModel
+    @State private var pastesList = false
 
     var body: some View {
         SettingsForm {
@@ -184,7 +185,9 @@ struct DictationSettingsView: View {
             } else {
                 FlowLayout(spacing: 6, lineSpacing: 6) {
                     ForEach(model.preferences.dictationWords, id: \.self) { word in
-                        WordToken(word: word) { model.removeDictationWord(word) }
+                        WordToken(word: word, note: model.preferences.dictationWordNotes[word]) {
+                            model.removeDictationWord(word)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -204,7 +207,32 @@ struct DictationSettingsView: View {
                 }
             }
         } footer: {
-            Text("Words a model may not know. When it hears something close, it writes them your way. Add several at once with commas between them.")
+            Text("Words a model may not know. When it hears something close, it writes them your way. Add several at once with commas between them. A book marks a word learned from a fix; point at a word to see what was heard.")
+        }
+        Section {
+            Picker(selection: model.preference(\.learnsFromFixes)) {
+                ForEach(FixLearning.allCases) { learning in
+                    Text(learning.displayName).tag(learning)
+                }
+            } label: {
+                Text("Learn from my fixes")
+                Text("For a minute after your words go in, OmanAI reads the field around them. Change a word there to a close spelling, such as Tony to Toni, and the pill offers to learn it. Nothing is kept or sent.")
+            }
+            Toggle(isOn: model.preference(\.writingKeepsYourWords)) {
+                Text("Proofread, Rewrite and Tidy keep these spellings")
+                Text("Your words that are in a text are named to the model, which never corrects them.")
+            }
+            LabeledContent {
+                Button("Paste a List\u{2026}") { pastesList = true }
+            } label: {
+                Text("Add many words")
+                Text("From another app: one to a line, or what a model hears and how to write it.")
+            }
+        } header: {
+            Text("Learning")
+        }
+        .sheet(isPresented: $pastesList) {
+            PasteWordList(model: model) { pastesList = false }
         }
         Section {
             Toggle(isOn: model.preference(\.removesFillerWords)) {
@@ -755,12 +783,25 @@ struct ModelLegend: View {
 /// One of the person's own words, with a button that takes it out.
 private struct WordToken: View {
     let word: String
+    let note: DictationWordNote?
     let remove: () -> Void
     @State private var isHovered = false
 
+    private var heardLine: String? {
+        guard let heard = note?.heardAs, !heard.isEmpty else { return nil }
+        return "Heard as " + heard.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")
+    }
+
     var body: some View {
         HStack(spacing: 5) {
+            if note?.learned == true {
+                Image(systemName: "book.closed.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Learned")
+            }
             Text(word)
+                .help(heardLine ?? "")
             Button(action: remove) {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 12))
@@ -916,5 +957,44 @@ extension SavedDictation {
         let when = date.formatted(date: .abbreviated, time: .shortened)
         guard let appName else { return when }
         return "\(when) · \(appName)"
+    }
+}
+
+/// A list of words from another app: one to a line, between commas, or "heard → written".
+private struct PasteWordList: View {
+    @Bindable var model: SettingsViewModel
+    let close: () -> Void
+    @State private var text = ""
+
+    private var count: Int { WordListImport.parse(text).count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Paste a List").font(.headline)
+            Text("Words one to a line or between commas. To write what a model hears another way, put a line such as cube control \u{2192} kubectl.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextEditor(text: $text)
+                .font(.body.monospaced())
+                .frame(minHeight: 180)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(RoundedRectangle(cornerRadius: 6).fill(.background.secondary))
+                .accessibilityLabel("Words to add")
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: close)
+                    .keyboardShortcut(.cancelAction)
+                Button(count == 0 ? "Add" : "Add \(count.formatted())") {
+                    model.addWordList(text)
+                    close()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(count == 0)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
     }
 }

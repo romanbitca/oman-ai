@@ -701,6 +701,19 @@ Built on the decision of the same day that Tidy is on by default. The details be
 - **The transcripts table gains one column, `heard_text`,** filled only when what went in was tidied. Nothing in OmanAI's window shows it yet, since another session is changing the transcripts list; "Show what I said" waits for that.
 - **Not tidied:** the panel's fields, the pill's ✨, which sends the words as heard to the panel, and Say a change.
 
+## 2026-12-15 — Words that learn (W19)
+
+The maintainer asked for the next features to be built and the details decided. These choices are the assistant's.
+
+- **Learn from my fixes is on, as Ask first.** It watches only after the person's own dictation, for a minute, only the field the words went into, and keeps nothing; nothing is learned without a click. Without asking and Off are in Settings, Dictation, Words.
+- **What is read:** after a paste into another app (not after Return, which sends the message, and not the panel's fields), OmanAI reads the field that has the cursor through Accessibility, then reads it again twice a second. The watch ends when the field loses the cursor, its app is no longer in front, the minute ends, or another dictation starts. Password fields, terminals, remote desktops, virtual machines and apps that don't say what has the cursor are never read. Fields over 200,000 characters are not compared.
+- **What counts as a fix:** the text before the words must be unchanged; text typed after them is allowed. Comparing word by word, a run of one to three words replaced by one to three words is a fix when the spellings are close (at least half the letters the same, by edit distance) or differ only in capitals and spaces. Not a fix: a new word that is ordinary English in lower case (macOS's spelling dictionary), a capital at the start of a sentence, a number, or a word already known with that hearing. One sighting is enough, since nothing is learned without a click.
+- **What is learned:** the new spelling joins Your words, and what was heard is kept with it. A hearing is always written the person's way from then on, however different, so "Tony" becomes "Toni" although four-letter words don't match by closeness. A word typed in another case gives way to the new spelling. Undo removes a word learned only from that fix, or only the hearing.
+- **The offer** takes the pill's place as one row: a book, the capsule "Learn “Toni”? Heard as “Tony”" (or "Learn 2 words? Toni, kubectl"), Cancel and Learn. It fades after eight seconds, and stays while the pointer is on it. Found during another dictation, it waits until that one is over. Without asking shows "Learned “Toni”" with Undo for four seconds.
+- **The writing tools keep the spellings,** on by default: Proofread, Rewrite, Tidy, Say a change, the quick fix and the person's actions name the words of Your words that appear in the text, up to 50, in the task, telling Claude or Apple's model to write them exactly as given and never correct them. Only those in the text are named, so a long list costs nothing and suggests nothing.
+- **Paste a List…** takes words one to a line or between commas, and "heard → written" lines (also -> and =>). They are not marked as learned.
+- **Not built:** Always Write It As… in OmanAI's window waits for the transcripts list, which another session is changing; and the line saying how many words a model reads, since neither Apple nor WhisperKit says where its limit is.
+
 ## 2026-12-15 — The language beside the model (W18)
 
 Built on the decisions of the same day that the last take is kept for one minute in memory, and that "Write it in" is a choice the person makes on a dictation key. The details below are the assistant's.

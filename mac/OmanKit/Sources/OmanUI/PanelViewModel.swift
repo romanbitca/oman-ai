@@ -607,7 +607,8 @@ public final class PanelViewModel {
                 model: model,
                 quality: preferences.quality,
                 outputLanguage: preferences.outputLanguage,
-                customInstructions: preferences.customInstructions
+                customInstructions: preferences.customInstructions,
+                spellings: preferences.spellingsToKeep
             )
         )
     }

@@ -110,6 +110,12 @@ public protocol SystemBridging: AnyObject {
     /// Puts `text` in place of `pasted`, the words just pasted at the cursor, if nothing was typed since and the
     /// same app is in front. Otherwise nothing changes, and the outcome says why.
     func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome
+    /// Starts watching the field that has the cursor in `app`, which has just taken a paste, and gives its text.
+    /// Nil where nothing may be read: a password field, a terminal, a remote desktop, or an app that doesn't say.
+    func watchField(in app: SourceApp) async -> String?
+    /// The watched field's text now, and whether it still has the cursor; nil once it can't be read.
+    func watchedField() async -> WatchedField?
+    func stopWatchingField()
     /// What has the cursor in the app in front, read through Accessibility without touching it, so that dictated
     /// words aren't pasted where nothing can take them.
     func textFocus() async -> TextFocus

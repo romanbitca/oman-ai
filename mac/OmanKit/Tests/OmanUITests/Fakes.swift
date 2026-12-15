@@ -221,6 +221,7 @@ final class FakeSystem: SystemBridging {
 
     func insertAtCursor(_ text: String, in app: SourceApp?) async -> InsertOutcome {
         insertCalls.append((text, app))
+        if insertOutcome == .inserted { fieldText = fieldText.map { $0 + text } }
         return insertOutcome
     }
 
@@ -229,7 +230,31 @@ final class FakeSystem: SystemBridging {
 
     func takeBack(_ pasted: String, with text: String, in app: SourceApp) async -> InsertOutcome {
         takeBackCalls.append((pasted, text, app))
+        if takeBackOutcome == .inserted, let field = fieldText, field.hasSuffix(pasted) {
+            fieldText = String(field.dropLast(pasted.count)) + text
+        }
         return takeBackOutcome
+    }
+
+    /// The text of the field that takes a paste, or nil for one that can't be read. A paste is added to it.
+    var fieldText: String?
+    var fieldHasFocus = true
+    private(set) var isWatchingField = false
+    private(set) var fieldWatches = 0
+
+    func watchField(in app: SourceApp) async -> String? {
+        isWatchingField = fieldText != nil
+        if isWatchingField { fieldWatches += 1 }
+        return fieldText
+    }
+
+    func watchedField() async -> WatchedField? {
+        guard isWatchingField, let fieldText else { return nil }
+        return WatchedField(text: fieldText, hasFocus: fieldHasFocus)
+    }
+
+    func stopWatchingField() {
+        isWatchingField = false
     }
 
     /// What has the cursor in the app in front. A field, unless a test says otherwise.
@@ -826,10 +851,17 @@ final class Harness {
     }
 
     /// A dictation controller wired to a panel, as the app shell does it.
+    static let commonWords: Set<String> = [
+        "ask", "about", "the", "venue", "venues", "meeting", "review", "went", "fine", "well", "their", "there",
+        "and", "send", "it", "to", "cut", "cat", "i", "a",
+    ]
+
     func makeDictation(panel: PanelViewModel? = nil) -> DictationController {
         let controller = DictationController(services: services, presenter: dictationPresenter)
         // Not the Mac's own languages, so the tests read the same everywhere. Tests of the language list set them.
         controller.personLanguages = []
+        // A small dictionary, so what counts as ordinary English is the same on every Mac.
+        controller.isCommonWord = { Harness.commonWords.contains($0.lowercased()) }
         controller.panel = panel
         panel?.dictation = controller
         return controller

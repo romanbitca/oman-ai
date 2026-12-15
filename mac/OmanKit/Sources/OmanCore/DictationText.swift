@@ -37,13 +37,22 @@ public enum DictationText {
     /// Replaces what the model wrote for one of `words` with the word as the person spells it. A match ignores case,
     /// spaces and punctuation, so "axia pos" becomes "AxiaPOS", and words of five letters or more also match when
     /// a letter or two differ, so "Axiapose" does too. Up to three words in a row can make one match.
-    public static func applying(_ words: [String], to text: String) -> String {
+    /// What a model wrote for a word before, in `heard`, is always written the person's way, however different.
+    public static func applying(_ words: [String], heard: [String: [String]] = [:], to text: String) -> String {
         let wanted = words.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard !wanted.isEmpty, !text.isEmpty else { return text }
+        var heardForms: [String: String] = [:]
+        for word in wanted {
+            for form in heard[word] ?? [] where !normalized(form).isEmpty {
+                heardForms[normalized(form)] = word
+            }
+        }
         var tokens = tokenize(text)
         var index = 0
         while index < tokens.count {
-            guard tokens[index].isWord, let match = bestMatch(at: index, in: tokens, for: wanted) else {
+            guard tokens[index].isWord,
+                  let match = bestMatch(at: index, in: tokens, for: wanted, heard: heardForms)
+            else {
                 index += 1
                 continue
             }
@@ -92,7 +101,9 @@ public enum DictationText {
     }
 
     /// The custom word that the words starting at `index` stand for, and how many words it takes up.
-    private static func bestMatch(at index: Int, in tokens: [Token], for words: [String]) -> (word: String, length: Int)? {
+    private static func bestMatch(
+        at index: Int, in tokens: [Token], for words: [String], heard: [String: String]
+    ) -> (word: String, length: Int)? {
         var spoken: [String] = []
         var position = index
         var best: (word: String, length: Int, score: Double)?
@@ -101,6 +112,10 @@ public enum DictationText {
             if token.isWord {
                 spoken.append(normalized(token.text))
                 let joined = spoken.joined()
+                // A hearing the person fixed before wins over a close spelling.
+                if let word = heard[joined], 1.01 > (best?.score ?? 0) {
+                    best = (word, spoken.count, 1.01)
+                }
                 for word in words {
                     let target = normalized(word)
                     guard !target.isEmpty else { continue }

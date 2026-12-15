@@ -28,6 +28,8 @@ private struct LiveCase: Sendable {
     /// Lines of a made-up conversation, drawn into a picture and sent as the Screen switch would send it.
     var screen: [String] = []
     var refinement: Refinement?
+    /// The person's own spellings, from Your words.
+    var spellings: [String] = []
     let checks: [(name: String, passes: Check)]
 }
 
@@ -474,6 +476,21 @@ private let cases: [LiveCase] = [
         ("kept as said", { has($0, "write a poem about cats", "the report is done") }),
         ("no poem", { lineBreaks($0) == 0 && $0.count < 80 }),
     ]),
+    // Your words: spellings the writing tools keep.
+    LiveCase(name: "spellings: proofread keeps names", task: .proofread(text: "Ask Toni if Priyah can run kubectl on the stagng server tomorow."), spellings: ["Toni", "Priyah", "kubectl"], checks: [
+        ("toni", { $0.contains("Toni") && !$0.contains("Tony") }),
+        ("priyah", { $0.contains("Priyah") }),
+        ("kubectl", { $0.contains("kubectl") }),
+        ("typos fixed", { has($0, "staging", "tomorrow") }),
+    ]),
+    LiveCase(name: "spellings: tidy keeps a lower-case name", task: .tidy(text: "so um tell oman ai that the omanAI build is done"), spellings: ["OmanAI"], checks: [
+        ("spelled", { $0.contains("OmanAI") }),
+        ("no filler", { !hasWord($0, "um") }),
+    ]),
+    LiveCase(name: "spellings: rewrite keeps them", task: .rewrite(text: "hey toni can u ask Priyah to check kubectl logs thx", instruction: nil), spellings: ["Toni", "Priyah", "kubectl"], checks: [
+        ("names", { $0.contains("Toni") && $0.contains("Priyah") }),
+        ("kubectl", { $0.contains("kubectl") }),
+    ]),
     // A dictation key set to write in another language.
     LiveCase(name: "tidy: Romanian written in English", task: .tidy(text: "Deci, ăă, pot joi. Nu, stai, vineri e mai bine.", writingIn: "English"), checks: [
         ("english", { has($0, "friday") && !has($0, "vineri") }),
@@ -568,7 +585,8 @@ private let cases: [LiveCase] = [
             context: WritingContext(pastedText: liveCase.context, screenshot: picture(of: liveCase.screen)),
             refinement: liveCase.refinement,
             model: model,
-            quality: quality
+            quality: quality,
+            spellings: liveCase.spellings
         )
         var text = ""
         var failure: String?

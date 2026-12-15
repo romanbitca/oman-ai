@@ -117,6 +117,18 @@ public enum TextFocus: Equatable, Sendable {
     case unknown
 }
 
+/// A field OmanAI pasted dictated words into, read again while it watches for fixes.
+public struct WatchedField: Equatable, Sendable {
+    public var text: String
+    /// The field still has the cursor and its app is in front.
+    public var hasFocus: Bool
+
+    public init(text: String, hasFocus: Bool) {
+        self.text = text
+        self.hasFocus = hasFocus
+    }
+}
+
 /// How a quick fix is going, as the menu bar icon shows it.
 public enum QuickFixStatus: Equatable, Sendable {
     case idle
@@ -247,6 +259,8 @@ public struct WritingRequest: Equatable, Sendable {
     public var quality: WritingQuality
     public var outputLanguage: String?
     public var customInstructions: String?
+    /// The person's own words, spelled their way, which the answer must never correct.
+    public var spellings: [String]
 
     public init(
         task: WritingTask,
@@ -256,7 +270,8 @@ public struct WritingRequest: Equatable, Sendable {
         model: WritingModel = .default,
         quality: WritingQuality = .fast,
         outputLanguage: String? = nil,
-        customInstructions: String? = nil
+        customInstructions: String? = nil,
+        spellings: [String] = []
     ) {
         self.task = task
         self.style = style
@@ -266,6 +281,7 @@ public struct WritingRequest: Equatable, Sendable {
         self.quality = quality
         self.outputLanguage = outputLanguage
         self.customInstructions = customInstructions
+        self.spellings = spellings
     }
 }
 
@@ -449,6 +465,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var addsSpaceAfterDictation = false
     /// Names and other words the person says often, spelled their way.
     public var dictationWords: [String] = []
+    /// What models wrote for the words, and which were learned from fixes, by the word.
+    public var dictationWordNotes: [String: DictationWordNote] = [:]
+    public var learnsFromFixes: FixLearning = .askFirst
+    /// Proofread, Rewrite, Tidy and the person's actions keep their words spelled their way.
+    public var writingKeepsYourWords = true
     public var removesFillerWords = true
     public var modelUnloadDelay: ModelUnloadDelay = .fiveMinutes
     /// Global shortcuts start empty so OmanAI never takes a combination another app is using.
@@ -520,6 +541,11 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         addsSpaceAfterDictation =
             (try? values.decodeIfPresent(Bool.self, forKey: .addsSpaceAfterDictation)) ?? defaults.addsSpaceAfterDictation
         dictationWords = (try? values.decodeIfPresent([String].self, forKey: .dictationWords)) ?? defaults.dictationWords
+        dictationWordNotes = (try? values.decodeIfPresent([String: DictationWordNote].self, forKey: .dictationWordNotes))
+            ?? defaults.dictationWordNotes
+        learnsFromFixes = (try? values.decodeIfPresent(FixLearning.self, forKey: .learnsFromFixes)) ?? defaults.learnsFromFixes
+        writingKeepsYourWords =
+            (try? values.decodeIfPresent(Bool.self, forKey: .writingKeepsYourWords)) ?? defaults.writingKeepsYourWords
         removesFillerWords =
             (try? values.decodeIfPresent(Bool.self, forKey: .removesFillerWords)) ?? defaults.removesFillerWords
         modelUnloadDelay =

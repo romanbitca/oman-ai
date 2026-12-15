@@ -383,7 +383,8 @@ public final class SpokenChangeController {
                 model: model,
                 quality: preferences.quality,
                 outputLanguage: preferences.outputLanguage,
-                customInstructions: preferences.customInstructions
+                customInstructions: preferences.customInstructions,
+                spellings: preferences.spellingsToKeep
             )
         }
         self.request = request

@@ -358,7 +358,19 @@ public final class SettingsViewModel {
     }
 
     func removeDictationWord(_ word: String) {
-        updatePreferences { $0.dictationWords.removeAll { $0 == word } }
+        updatePreferences {
+            $0.dictationWords.removeAll { $0 == word }
+            $0.dictationWordNotes[word] = nil
+        }
+    }
+
+    /// Adds the words of a pasted list, and what models hear for those given as "heard → written".
+    func addWordList(_ text: String) {
+        let fixes = WordListImport.parse(text)
+        guard !fixes.isEmpty else { return }
+        updatePreferences { preferences in
+            for fix in fixes { preferences.learn(fix, learned: false) }
+        }
     }
 
     func saveAPIKey() async {

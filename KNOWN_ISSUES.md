@@ -4,6 +4,24 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — Words that learn: what has been tried, and what hasn't
+
+Tried:
+- 17 tests with fakes for the field and the dictionary: what counts as a fix and what doesn't, finding the words in the field, learning and Undo, a pasted list, older settings, the offer when the field loses the cursor, at the minute and after the next take, Cancel, Without asking with Undo, two fixes in one offer, Off and an unreadable field, a known word, and the spellings going with a tidy. One more test for what Claude and Apple's model are told.
+- Live on Haiku at Fast: Proofread, Tidy and Rewrite each keeping Toni, Priyah, kubectl or OmanAI, asked six times: 18 answers, none failed. The first wording, "keep them exactly as written here", let one tidy leave "omanAI" as dictated; the wording now says to write them as given wherever they are, in whatever case.
+- macOS's spelling dictionary, run once: venue, their, fine, review and tony are known words; kubectl, toni, omanai and priya are not.
+
+Not yet tried:
+- Watching a real field: reading it through Accessibility, whether the cursor check notices leaving it in every app, and how often apps refuse the read. Nothing was run on screen.
+- Apps that change the text around a paste themselves, such as Notes turning a line into a list or Mail adding a signature, may stop a fix from being found.
+- What VoiceOver says for the offer.
+
+Known limits:
+- Fixes in Slack and other Electron apps aren't seen.
+- A fix made after the field has lost the cursor, or after the minute, is not offered.
+
+---
+
 ## 2026-12-15 — The language beside the model: what has been tried, and what hasn't
 
 Tried:

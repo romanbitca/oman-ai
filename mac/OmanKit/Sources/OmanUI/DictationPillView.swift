@@ -127,6 +127,8 @@ public struct DictationPillView: View {
         Group {
             if let change, showsChange {
                 changePill(change)
+            } else if let offer = controller.learnOffer, controller.phase == .idle {
+                learnOfferRow(offer)
             } else if let line = controller.tidyLine, controller.phase == .idle {
                 tidyLineRow(line)
             } else if let review = controller.tidyReview, controller.phase == .reviewing {
@@ -145,6 +147,7 @@ public struct DictationPillView: View {
         .animation(.easeOut(duration: 0.16), value: choosingModel)
         .animation(.easeOut(duration: 0.16), value: choosingTidy)
         .animation(.easeOut(duration: 0.16), value: controller.tidyLine)
+        .animation(.easeOut(duration: 0.16), value: controller.learnOffer)
         .onChange(of: controller.offersModelSwitch) { _, offers in
             if !offers { choosingModel = false }
         }

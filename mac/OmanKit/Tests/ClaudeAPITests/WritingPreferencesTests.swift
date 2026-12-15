@@ -97,6 +97,22 @@ struct WritingPreferencesTests {
         #expect(AppleOnDeviceClient.prompt(for: request) == "Tidy this dictated text and write it in English, changing nothing else:\n\nbună ziua")
     }
 
+    @Test func theWritingToolsAreToldTheSpellingsInTheText() {
+        let request = WritingRequest(task: .proofread(text: "Ask Toni to run kubectl."), spellings: ["Toni", "kubectl", "Priya"])
+        let text = PromptBuilder.userText(for: request, code: "CODE")
+        #expect(text.contains("The person spells these words their own way: \"Toni\", \"kubectl\". Wherever one of them"))
+        #expect(!text.contains("Priya"))
+        let none = WritingRequest(task: .proofread(text: "Nothing here."), spellings: ["Toni"])
+        #expect(!PromptBuilder.userText(for: none, code: "CODE").contains("own way"))
+        let apple = WritingRequest(task: .tidy(text: "ask toni"), model: .appleOnDevice, spellings: ["Toni"])
+        #expect(AppleOnDeviceClient.instructions(for: apple).contains("\"Toni\""))
+        var preferences = AppPreferences()
+        preferences.dictationWords = ["Toni"]
+        #expect(preferences.spellingsToKeep == ["Toni"])
+        preferences.writingKeepsYourWords = false
+        #expect(preferences.spellingsToKeep.isEmpty)
+    }
+
     @Test func blankPreferencesAddNothing() {
         let text = PromptBuilder.userText(
             for: WritingRequest(task: .rewrite(text: "hi", instruction: nil), outputLanguage: "  ", customInstructions: ""),

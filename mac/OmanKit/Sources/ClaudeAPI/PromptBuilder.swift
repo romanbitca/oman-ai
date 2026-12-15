@@ -209,6 +209,36 @@ enum PromptBuilder {
 
     /// An action of the person's own whose result is pasted is a saved instruction for the panel's Describe your
     /// change, so it is sent word for word as the rewrite that typing it there sends.
+    /// The person's own spellings that appear in the text, which the answer must keep. Only those in the text are
+    /// named, so a long list neither costs much nor leads the model to put words in.
+    static func keptSpellings(for request: WritingRequest) -> [String] {
+        guard !request.task.isOnlyToRead, !request.spellings.isEmpty else { return [] }
+        let material: String
+        switch request.task {
+        case .proofread(let text), .rewrite(let text, _), .explain(let text), .custom(let text, _, _), .tidy(let text, _):
+            material = text
+        case .compose(let composeRequest, let selectedText):
+            material = composeRequest + " " + (selectedText ?? "")
+        }
+        let words = Set(material.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init))
+        var kept: [String] = []
+        for spelling in request.spellings {
+            let parts = spelling.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }
+            guard !parts.isEmpty, parts.allSatisfy({ words.contains(String($0)) }), !kept.contains(spelling) else { continue }
+            kept.append(spelling)
+            if kept.count == 50 { break }
+        }
+        return kept
+    }
+
+    static func spellingNote(for request: WritingRequest) -> String? {
+        let kept = keptSpellings(for: request)
+        guard !kept.isEmpty else { return nil }
+        let list = kept.map { "\"\($0)\"" }.joined(separator: ", ")
+        return "The person spells these words their own way: \(list). Wherever one of them is in the text, "
+            + "in whatever case or spacing, write it exactly as given here, and never correct it."
+    }
+
     static func sent(_ request: WritingRequest) -> WritingRequest {
         guard case let .custom(text, instruction, .paste) = request.task else { return request }
         var rewrite = request
@@ -289,7 +319,8 @@ enum PromptBuilder {
 
     static func userText(for request: WritingRequest, code: String) -> String {
         let request = sent(request)
-        var parts = ["Tag code: \(code)", tagged("task", taskInstruction(for: request), code: code)]
+        let spellings = spellingNote(for: request).map { "\n\n" + $0 } ?? ""
+        var parts = ["Tag code: \(code)", tagged("task", taskInstruction(for: request) + spellings, code: code)]
 
         switch request.task {
         case .proofread, .explain, .tidy:

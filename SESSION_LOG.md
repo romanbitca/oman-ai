@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — Words that learn (W19)
+
+- Built W19 on branch `words-that-learn`, from `language-in-pill`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- For a minute after a dictation goes in, OmanAI reads that field to see whether a word was fixed to a close spelling, and the pill offers to learn it; learned words keep what was heard, so the same hearing is written the person's way. Settings gains Learn from my fixes, Paste a List… and a switch for the writing tools to keep the person's spellings, which they now do
+- Also corrected on `language-in-pill`: the website's privacy lines now say the last take's sound stays in memory for a minute
+- Tests: 18 new, 772 in all, every one passing; the Mac app builds. Live: 18 answers keeping spellings on Haiku, none failed. Not merged or released
+
+---
+
 ## 2026-12-15 — The language beside the model (W18)
 
 - Built W18 on branch `language-in-pill`, from `tidy-what-i-say`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md

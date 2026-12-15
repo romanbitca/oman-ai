@@ -184,7 +184,8 @@ public final class QuickFixController {
             model: model,
             quality: preferences.quality,
             outputLanguage: preferences.outputLanguage,
-            customInstructions: preferences.customInstructions
+            customInstructions: preferences.customInstructions,
+            spellings: preferences.spellingsToKeep
         )
         guard let apiKey = model.isLocal ? "" : loadAPIKey() else {
             if (try? services.apiKeys.hasAPIKey()) == true {

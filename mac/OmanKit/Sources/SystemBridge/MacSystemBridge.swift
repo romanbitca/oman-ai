@@ -23,6 +23,8 @@ public final class MacSystemBridge: SystemBridging {
     /// Apps asked to report what has the cursor while words wait, each once, and those whose support OmanAI switched
     /// on, to switch back off.
     private var focusReportingAsked: Set<pid_t> = []
+    /// The field a dictation just went into, read again while OmanAI watches for fixes.
+    private var watched: (element: AXUIElement, processID: pid_t)?
     private var focusReportingSwitchedOn: Set<pid_t> = []
 
     public init() {}
@@ -201,6 +203,45 @@ public final class MacSystemBridge: SystemBridging {
         return .inserted
     }
 
+    public func watchField(in app: SourceApp) async -> String? {
+        watched = nil
+        guard AXIsProcessTrusted(),
+              !SensitiveApps.isTerminal(bundleID: app.bundleID), !SensitiveApps.forwardsKeys(bundleID: app.bundleID)
+        else {
+            return nil
+        }
+        let processID = app.processID
+        let reading = await Task.detached { () -> FieldReading? in
+            guard let focused = SelectionReader.focusedElement(processID: processID),
+                  let text = SelectionReader.fieldText(of: focused)
+            else {
+                return nil
+            }
+            return FieldReading(element: focused, text: text)
+        }.value
+        guard let reading else { return nil }
+        watched = (reading.element, processID)
+        return reading.text
+    }
+
+    public func watchedField() async -> WatchedField? {
+        guard let (element, processID) = watched, AXIsProcessTrusted() else { return nil }
+        let isFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == processID
+        let field = FieldReading(element: element, text: "")
+        let reading = await Task.detached { () -> WatchedField? in
+            let element = field.element
+            guard let text = SelectionReader.fieldText(of: element) else { return nil }
+            let focused = isFront ? SelectionReader.focusedElement(processID: processID) : nil
+            return WatchedField(text: text, hasFocus: focused.map { CFEqual($0, element) } ?? false)
+        }.value
+        if reading == nil { watched = nil }
+        return reading
+    }
+
+    public func stopWatchingField() {
+        watched = nil
+    }
+
     public func insertAtCursor(_ text: String, in app: SourceApp?) async -> InsertOutcome {
         guard AXIsProcessTrusted() else { return .permissionMissing }
         if let app {
@@ -329,4 +370,10 @@ public final class MacSystemBridge: SystemBridging {
     private func isFrontmost(_ app: SourceApp) -> Bool {
         NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processID
     }
+}
+
+/// A field and its text, read away from the main thread. An AXUIElement may be used from any thread.
+private struct FieldReading: @unchecked Sendable {
+    let element: AXUIElement
+    let text: String
 }

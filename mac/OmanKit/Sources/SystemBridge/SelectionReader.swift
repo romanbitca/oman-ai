@@ -66,6 +66,18 @@ enum SelectionReader {
         )
     }
 
+    /// The text of a field that takes text, unless it is a password field or too long to compare.
+    static func fieldText(of element: AXUIElement) -> String? {
+        let role = string(of: element, attribute: "AXRole")
+        let subrole = string(of: element, attribute: "AXSubrole")
+        guard !AccessibilityReading.isSecure(role: role, subrole: subrole),
+              let text = string(of: element, attribute: "AXValue"), text.utf16.count <= 200_000
+        else {
+            return nil
+        }
+        return text
+    }
+
     /// The switch Electron offers apps that assist the person, as screen readers do.
     private static let manualAccessibility = "AXManualAccessibility"
 
