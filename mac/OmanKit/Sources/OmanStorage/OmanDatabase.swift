@@ -57,10 +57,30 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
         try OmanDatabase(writer: DatabaseQueue(), now: now)
     }
 
-    private init(writer: any DatabaseWriter, now: @escaping @Sendable () -> Date) throws {
+    private init(writer: any DatabaseWriter, now: @escaping @Sendable () -> Date, migrates: Bool = true) throws {
         self.writer = writer
         self.now = now
-        try Self.migrator.migrate(writer)
+        if migrates {
+            try Self.migrator.migrate(writer)
+        }
+    }
+
+    /// The database at `path`, opened only to read, for another process while OmanAI may be writing it: the Claude
+    /// Code helper. It changes nothing, so it never migrates; a read waits up to 5 seconds while OmanAI writes.
+    public static func openReadOnly(path: String) throws -> OmanDatabase {
+        var configuration = Configuration()
+        configuration.readonly = true
+        configuration.busyMode = .timeout(5)
+        return try OmanDatabase(
+            writer: DatabaseQueue(path: path, configuration: configuration), now: { Date() }, migrates: false
+        )
+    }
+
+    /// Where OmanAI keeps its database on this Mac.
+    public static var defaultPath: String {
+        let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return applicationSupport.appendingPathComponent("oman/writing.sqlite").path
     }
 
     private static var migrator: DatabaseMigrator {

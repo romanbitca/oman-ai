@@ -23,6 +23,16 @@ Seen, not changed:
 
 ---
 
+## 2026-12-15 — Claude Code access (W25): what has been tried
+
+Tried, in a Linux container with Swift 6.2: initialize, notifications, tools/list, unknown methods and broken JSON; each tool on a database on disk opened read-only; the switch off; a write refused by the read-only database. All 4 tests pass. The helper also ran end to end there, reading messages from a pipe.
+
+Not yet tried:
+- The XcodeGen changes: the `omanai-mcp` tool target and its copy into Contents/MacOS were written without running xcodegen. Then that the release's export signs the helper and notarization accepts it.
+- With Claude Code itself, and while OmanAI writes the database at the same moment.
+
+---
+
 ## 2026-12-15 — Meeting export to a folder (W24): what has been tried
 
 Tried, in a Linux container with Swift 6.2: the file's name and text, meetings written once, subfolders, Chosen Folders, a rename and a move moving the file, a deleted meeting leaving it, a file changed by hand left alone, two meetings with one name, and a missing folder. All 8 tests pass.

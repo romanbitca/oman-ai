@@ -43,6 +43,12 @@ targets:
         product: OmanSync
       - package: Sparkle
         product: Sparkle
+      # Claude Code's read-only access to the meetings, in Contents/MacOS beside OmanAI.
+      - target: omanai-mcp
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
     info:
       path: App/Info.plist
       properties:
@@ -87,6 +93,25 @@ targets:
         PROVISIONING_PROFILE_SPECIFIER: ""
         # A build signed for iCloud sets this and CODE_SIGN_ENTITLEMENTS=App/OmanCloud.entitlements. See docs/ICLOUD.md.
         OMAN_ICLOUD_CONTAINER: ""
+  # The helper Claude Code starts to read the meetings: `claude mcp add omanai -- .../OmanAI.app/Contents/MacOS/omanai-mcp`.
+  omanai-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: OmanKit/Sources/omanai-mcp
+    dependencies:
+      - package: OmanKit
+        product: OmanMCP
+    settings:
+      base:
+        PRODUCT_NAME: omanai-mcp
+        PRODUCT_BUNDLE_IDENTIFIER: com.romanbitca.oman.mcp
+        # Built into OmanAI.app only, never installed on its own by an archive.
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        PROVISIONING_PROFILE_SPECIFIER: ""
   # The iPhone app: the same package and icon, with screens of its own. See DECISIONS.md, 2026-11-14.
   OmanMobile:
     type: application

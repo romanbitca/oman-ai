@@ -18,6 +18,7 @@ Date-stamped log of what each work session accomplished.
 - A meeting with a transcript has an Ask bar under it. Claude answers from that meeting only, and the times it cites link to their turns. Chats are kept with the meeting, several per meeting, with New Chat and a history menu. Haiku 5.5 by default; the model is in the Ask bar and Settings › Meetings
 - Written in a cloud container while the maintainer's Mac was offline. The storage and prompt tests pass there with Swift 6.2 on Linux; the app, the panel and the rest of the tests wait for the Mac. Not merged, not released
 - Also on this branch, the first part of step 6 (W24): transcripts exported as Markdown files into a folder chosen in Settings › Meetings, such as Google Drive's. Its 8 tests pass on Linux
+- And the first part of step 7 (W25): `omanai-mcp`, a read-only MCP helper inside OmanAI.app for Claude Code, behind Settings › Meetings › Claude Code access. Its 4 tests pass on Linux
 
 ---
 

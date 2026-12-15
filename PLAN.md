@@ -278,6 +278,14 @@ Acceptance (first part):
 - Renaming or moving a meeting moves its file; deleting it leaves the file
 - With the folder missing, nothing is lost: the files are written once it's back
 
+## W25: Screen pictures and Claude Code access [IN PROGRESS]
+
+Step 7 of the meetings build (see DECISIONS.md, 2026-12-15). First part: Claude Code reads the meetings through a read-only MCP helper inside OmanAI.app. Still to come: pictures of the shared screen and their text.
+
+Acceptance (first part):
+- With Settings › Meetings › Claude Code access on, `claude mcp add omanai -- <the line Settings shows>` gives Claude Code list_folders, list_meetings, search_meetings and get_transcript
+- With it off, each tool says so; the helper never changes the database
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).

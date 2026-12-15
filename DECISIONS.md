@@ -845,6 +845,16 @@ The maintainer asked for export of all meetings or chosen folders, as Markdown w
 - **Runs happen off the main thread:** at launch, when a transcript is ready, after a rename or a move, and when these settings change. When the folder isn't there, as Google Drive's while Drive isn't running, Settings says so and a run is tried again every 5 minutes.
 - **Not in this part:** the backup file (Export Data… and Import Data…) and iCloud sync of meetings and chats, which are the rest of step 6.
 
+## 2026-12-15 — Claude Code reads the meetings through MCP (first part of step 7 of the meetings build)
+
+The maintainer wants no summaries in the app; Claude Code summarizes through MCP when asked. The details below are the assistant's.
+
+- **A helper inside the app,** `OmanAI.app/Contents/MacOS/omanai-mcp`, built from the package's `omanai-mcp` executable and the `OmanMCP` library, and copied in by the app target. Claude Code starts it with `claude mcp add omanai -- <path>`; Settings shows that line for the copy of OmanAI that is running, with Copy.
+- **It speaks MCP over standard input and output,** one JSON-RPC message a line, with no SDK: initialize, ping, tools/list and tools/call. It answers with the protocol version the client asks for when it knows it, else 2025-11-25.
+- **Four tools, all reading:** list_folders, list_meetings (by folder name or id, from and to days, a limit), search_meetings (words in titles and turns, with up to five matching turns each) and get_transcript (the meeting as the export file writes it). get_screen_text waits for screen pictures.
+- **It opens the database read-only** and never migrates it; a read waits up to 5 seconds while OmanAI writes. It is opened afresh for each tool call, so new meetings and the switch take effect at once. OMANAI_DATABASE names another database, for tests.
+- **Off by default:** Settings › Meetings › Claude Code access. While it is off, every tool answers with an error that says where to turn it on.
+
 ## 2026-12-16 — System Audio Recording in Settings, after testing 0.4.10
 
 - **Key & Permissions lists System Audio Recording** with Open Settings… to its pane (Screen & System Audio Recording), not Allow…, and no Allowed mark: macOS gives an app no public way to read whether it may record other apps' sound, so the row can't say. macOS still asks at the first recording.
