@@ -591,6 +591,24 @@ import Testing
         #expect(opened == 1)
     }
 
+    @Test func thePageKeepsItsWidthWhenTheSidebarComesAndGoes() throws {
+        let harness = Harness()
+        let home = HomeViewModel(services: harness.services)
+        // Made, and never shown.
+        let controller = HomeWindowController(model: home)
+        let window = try #require(controller.window)
+        let split = try #require(window.contentViewController as? NSSplitViewController)
+        split.splitView.layoutSubtreeIfNeeded()
+        #expect(split.splitViewItems[0].viewController.view.frame.width == HomeWindowController.sidebarWidth)
+        #expect(split.splitViewItems[1].viewController.view.frame.width == HomeMetrics.windowSize.width)
+
+        var preferences = try harness.settings.preferences()
+        preferences.homeLayout = .tabs
+        try harness.settings.setPreferences(preferences)
+        NotificationCenter.default.post(name: HomeViewModel.layoutDidChange, object: nil)
+        #expect(window.contentLayoutRect.width == HomeMetrics.windowSize.width)
+    }
+
     @Test func aProofreadNotesHowManyPlacesItChanged() async {
         let harness = Harness()
         harness.writing.script(deltas: ["Hello world"])

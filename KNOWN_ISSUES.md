@@ -8,9 +8,12 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 Tried:
 - Unit tests: the Dictations page lists every matching transcript, a page starts without a search, and the layout is saved, defaults to Sidebar and is read while the window is open.
+- The real window, placed off every display and drawn with `cacheDisplay`, light and dark, in both layouts and switched live both ways. The sidebar reaches under the traffic lights, the period control is centred in the toolbar on Home and leaves on Dictations, the pages start clear of the toolbar, and Copy shows "Copied" in the row without moving any row.
+- Found that way: the split view gave the sidebar its minimum, 170 points, so the page was 30 points wider than in Tabs. The sidebar is now placed at 200 once the window is sized, and the split view no longer remembers a dragged width, so the page is 780 points wide in both layouts. A unit test checks it.
 
 Not yet tried:
-- Any of it on screen: the sidebar under the traffic lights, the toolbar's centred controls, switching layouts with the window open, the window's width after a switch, dark mode, and the Settings pictures. The window was built from code alone.
+- Any of it on screen. Drawn off screen, the sidebar's rows and the selected toolbar segment's title don't draw, so the sidebar's highlight and whether the selected segment's title reads can only be checked there. The window was never key off screen.
+- The Settings pictures inside the real Settings window; drawn alone, both pictures show and the ring is on the chosen one.
 - The toolbar's controls on macOS 26, where they should be glass, and on macOS 14.
 
 ---

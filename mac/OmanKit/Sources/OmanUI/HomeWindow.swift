@@ -39,6 +39,7 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
             width: HomeMetrics.windowSize.width + extraWidth(for: layout),
             height: min(HomeMetrics.windowSize.height, visible - 80)
         ))
+        placeSidebar()
         window.center()
 
         NotificationCenter.default.addObserver(
@@ -60,6 +61,14 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
         layout == .sidebar ? Self.sidebarWidth : 0
     }
 
+    /// Gives the sidebar the width the window grew by. Left alone, the split view gives it its minimum and the
+    /// page its rest, so the page would be wider than in the Tabs layout.
+    private func placeSidebar() {
+        guard layout == .sidebar, let split = window?.contentViewController as? NSSplitViewController else { return }
+        split.splitView.layoutSubtreeIfNeeded()
+        split.splitView.setPosition(Self.sidebarWidth, ofDividerAt: 0)
+    }
+
     /// Puts the pages in the window as `layout` lays them out, with its toolbar.
     private func install(_ layout: HomeLayout) {
         guard let window else { return }
@@ -79,7 +88,6 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
             let split = NSSplitViewController()
             split.addSplitViewItem(sidebar)
             split.addSplitViewItem(content)
-            split.splitView.autosaveName = "OmanHomeSidebar"
             // The sidebar runs to the top of the window, under the traffic lights.
             window.styleMask.insert(.fullSizeContentView)
             window.contentViewController = split
@@ -116,6 +124,7 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
             target.origin.x = min(max(target.minX, visible.minX), visible.maxX - target.width)
         }
         window.setFrame(target, display: true)
+        placeSidebar()
         restFocus()
     }
 
