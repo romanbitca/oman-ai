@@ -12,6 +12,13 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+---
+
+## 2026-12-15 — Talk time (W26), first part of step 5 of the meetings build
+
+- Same branch. A ready meeting shows each side's talk time and share, and a bar, as board 4 draws it; the export file has the same line. 2 new tests pass on Linux; the page waits for the Mac
+- Not in this part: Speaker 1, 2, 3 and the Chrome extension for names
+
 ## 2026-12-15 — Chat per meeting (W23), step 3 of the meetings build
 
 - Branch `claude/project-thread-27528z`, from `main` at ab77915. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md

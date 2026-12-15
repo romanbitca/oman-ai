@@ -43,7 +43,10 @@ import Testing
 
     @Test func theFileHoldsTheTitleWhenWhereAndEachTurnWithoutTheChat() {
         let text = MeetingExport.markdown(of: meeting("Pricing review"), turns: turns, timeZone: utc, locale: english)
-        #expect(text.hasPrefix("# Pricing review\n\n- Date: 15 December 2026, 14:00–14:30\n- Length: 30 min\n- App: Google Meet\n"))
+        #expect(text.hasPrefix(
+            "# Pricing review\n\n- Date: 15 December 2026, 14:00–14:30\n- Length: 30 min\n- App: Google Meet\n"
+                + "- Talk time: You under a minute (62%), Others under a minute (38%)\n"
+        ))
         #expect(text.contains("## Transcript\n\n**[00:12] Others:** Thanks for joining.\n\n**[01:22] You:** I will send the form by Friday.\n"))
     }
 
@@ -161,5 +164,27 @@ import Testing
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: base) }
         try await body(root, base.appendingPathComponent("support/MeetingExport.json"))
+    }
+}
+
+@Suite struct MeetingTalkTimeTests {
+    @Test func talkTimeCountsTurnsNotSilenceAndPutsTheMostTalkFirst() {
+        let turns = [
+            MeetingTurn(start: 0, end: 60, speaker: .you, text: "a"),
+            MeetingTurn(start: 100, end: 220, speaker: .others, text: "b"),
+            MeetingTurn(start: 300, end: 360, speaker: .you, text: "c"),
+            MeetingTurn(start: 400, end: 460, speaker: MeetingSpeaker(rawValue: "Dana"), text: "d"),
+        ]
+        let talk = MeetingTalkTime.of(turns)
+        #expect(talk.map(\.speaker) == [.you, .others, MeetingSpeaker(rawValue: "Dana")])
+        #expect(talk.map(\.seconds) == [120, 120, 60])
+        #expect(MeetingTalkTime.percents(of: talk) == [40, 40, 20])
+        #expect(MeetingTalkTime.summary(of: talk) == "You 2 min (40%), Others 2 min (40%), Dana 1 min (20%)")
+        #expect(MeetingTalkTime.of([]).isEmpty)
+    }
+
+    @Test func percentsAlwaysAddUpToAHundred() {
+        let thirds = ["a", "b", "c"].map { MeetingTalkTime(speaker: MeetingSpeaker(rawValue: $0), seconds: 1, share: 1.0 / 3) }
+        #expect(MeetingTalkTime.percents(of: thirds).reduce(0, +) == 100)
     }
 }
