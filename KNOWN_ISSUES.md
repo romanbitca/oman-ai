@@ -8,6 +8,7 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 Tried:
 - Unit tests with fakes for the recorder, the call watcher and the transcriber: a call offered, recorded and written; Record Right Away stopping with the call; a call that comes back within the 30-second wait; Do Nothing; a name found after the recording started; a transcript that fails, keeps its sound and works on Try Again; meetings left by a quit; live text; a recording that can't start; a Mac older than 14.4. In the window: folders, search in names, apps and words, the three copy formats and a turn's Copy, renaming and deleting with the sound, Record from the window opening the recording, and Record in the toolbar. Storage: the tables, the order, search with % and _, folders, and turns deleted with their meeting. Sound files: the WAV header, the repair after a crash, silence lining up a side, and live text's cut.
+- On the maintainer's Mac (macOS 27), off screen: all 849 tests pass, and the Mac and iPhone apps build. The new code added no warnings.
 
 Not yet tried:
 - Any of it with a real call. That Core Audio lists Chrome's helper processes as using the microphone during a Meet call, and that the process tap hears the call, is taken from Apple's documentation for macOS 14.4 (process objects, `CATapDescription`), not run.

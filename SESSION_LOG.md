@@ -4,6 +4,17 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — Meeting recording, folders and copy (W22), step 2 of the meetings build
+
+- Branch `claude/project-thread-cqv13z`, from `main` at 01ed162. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md. The parked `archive/meeting-recorder` branch is the Electron app, so nothing in it could be reused
+- OmanAI notices calls in Meet and Teams in a browser and in the Zoom, Teams, Slack, FaceTime and Webex apps, and offers to record from a window at the bottom right or under the menu bar, as Settings › Meetings says
+- A recording keeps the microphone and the call's sound in two files until Parakeet TDT v2 has written the transcript, as You and Others, then deletes them. Live text is a setting, off by default
+- OmanAI's window has a Meetings page: meetings by day with search, folders in the sidebar or as chips, a meeting's page with Copy Transcript, Copy Without Times and Copy Text Only, and a recording page with both sides' levels. Record is in the toolbar, the panel and the menu bar icon's menu, and the icon is a red clock while recording. README and the documentation page describe it
+- Written in a cloud container that can't build Swift, then compiled and tested on the maintainer's Mac in a separate worktree, off screen: two fixes, both in tests (a closure the type checker gave up on, and the 0.4.5 upgrade test now also drops the meetings tables). 849 tests pass; the Mac and iPhone apps build
+- Not tried with a real call. Not merged or released
+
+---
+
 ## 2026-12-15 — OmanAI's window redesign (W21), step 1 of the meetings build
 
 - Branch `claude/project-thread-qs93r0`, from `main` at cefa025. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
