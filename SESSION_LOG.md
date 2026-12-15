@@ -74,6 +74,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — The iPhone's quality footer matches the Mac's
+
+- Pushed 786e6f0, the note on installing the iPhone app on a real iPhone, to `iphone` as a fast-forward
+- The footer under "How long Claude thinks" in the iPhone's Settings now says what the Mac's says since #30: "Proofread, Describe your change and your own actions always take the time to think, whatever is chosen here." `iphone` wasn't rebased onto `main`, since that doesn't merge cleanly (KNOWN_ISSUES.md conflicts), so the thinking it describes arrives with #30 when the two branches meet
+- Every test passes (683) and the Mac and iPhone apps build. Not merged or released
+
+---
+
 ## 2026-11-30 — PRs #30 and #31 merged into `main`
 
 - The maintainer said yes to merging PR #30 (`pill-model-switch`, the instruction fix and the pill's model switch) and PR #31 (`panel-copied-at-top`, Copied at the top of a result). Both went in by fast-forward, #30 first; no release
