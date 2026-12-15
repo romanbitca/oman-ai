@@ -108,37 +108,50 @@ enum PromptBuilder {
 
     /// What a tidy does to dictated words, whatever the style. It keeps the person's wording: rewording is Say a
     /// change's job.
-    private static let tidySteps = """
+    private static func tidySteps(translating: Bool) -> String {
+        """
         The source text was dictated: a speech model wrote down what the person said, word for word. Make it the text they meant to write, in their own words:
         - Remove filler words, false starts, stutters and doubled words.
         - Where they correct themselves, as in "Thursday, no, Friday", keep only the corrected version.
         - "New line" and "new paragraph" are spoken layout, not words to write: start a new line, or leave an empty line for a new paragraph.
         - When they list things with first, second, third or one, two, three, write a numbered list with one item on each line.
         - Punctuate the sentences.
-        Keep everything else as it was said: never reword, shorten, summarise, translate, answer or add anything, and add no greeting or sign-off. Keep names, numbers, dates and links exactly.
+        Keep everything else as it was said: never reword, shorten, summarise, \(translating ? "" : "translate, ")answer or add anything, and add no greeting or sign-off. Keep names, numbers, dates and links exactly.
         """
+    }
+
+    /// A dictation key set to write in another language: the one place OmanAI translates, because the person
+    /// chose it for that key.
+    private static func writingStep(_ language: String?) -> String {
+        guard let language else { return "" }
+        return """
+
+
+            The person chose to write this in \(language). After tidying, write the text in \(language): translate it faithfully, keeping its meaning, tone and layout, and keep names, numbers, dates and links exactly. If it is already in \(language), only tidy it.
+            """
+    }
 
     /// Tidy with a template: the template's habits with capital letters and punctuation.
-    private static func tidyInstruction(following habits: WritingHabits, lowerCase: Bool) -> String {
+    private static func tidyInstruction(following habits: WritingHabits, lowerCase: Bool, writingIn language: String?) -> String {
         """
-            \(takeCare) \(tidySteps)
+            \(takeCare) \(tidySteps(translating: language != nil))\(writingStep(language))
 
             Write capital letters, apostrophes and full stops the way this person does:
             \(habitLines(habits, lowerCase: lowerCase))
 
-            Reply with the tidied text only.
+            Reply with the \(language == nil ? "tidied" : "finished") text only.
             """
     }
 
     /// Tidy with As written: ordinary capital letters and punctuation, or the text's own lower case.
-    private static func tidyInstruction(lowerCase: Bool) -> String {
+    private static func tidyInstruction(lowerCase: Bool, writingIn language: String?) -> String {
         let casing = lowerCase
             ? "The text is in lower case on purpose: keep every letter in lower case."
             : "Use capital letters and punctuation as careful writing does."
         return """
-            \(takeCare) \(tidySteps)
+            \(takeCare) \(tidySteps(translating: language != nil))\(writingStep(language))
 
-            \(casing) Reply with the tidied text only.
+            \(casing) Reply with the \(language == nil ? "tidied" : "finished") text only.
             """
     }
 
@@ -307,7 +320,7 @@ enum PromptBuilder {
         }
 
         switch request.task {
-        case .proofread(let text), .rewrite(let text, _), .explain(let text), .custom(let text, _, _), .tidy(let text):
+        case .proofread(let text), .rewrite(let text, _), .explain(let text), .custom(let text, _, _), .tidy(let text, _):
             parts.append(tagged("source_text", text, code: code))
         case .compose(_, let selectedText):
             if let selectedText {
@@ -351,13 +364,15 @@ enum PromptBuilder {
             }
             let habits = WritingHabits(of: style.samples.map(\.text))
             return proofreadInstruction(following: habits, lowerCase: habits.startsSentencesInLowerCase ?? inText)
-        case .tidy(let text):
+        case .tidy(let text, let language):
             let inText = WritingHabits(of: [text]).startsSentencesInLowerCase ?? false
             guard let style = activeStyle(in: request), !style.samples.isEmpty else {
-                return tidyInstruction(lowerCase: inText)
+                return tidyInstruction(lowerCase: inText, writingIn: language)
             }
             let habits = WritingHabits(of: style.samples.map(\.text))
-            return tidyInstruction(following: habits, lowerCase: habits.startsSentencesInLowerCase ?? inText)
+            return tidyInstruction(
+                following: habits, lowerCase: habits.startsSentencesInLowerCase ?? inText, writingIn: language
+            )
         case .rewrite(_, let instruction):
             // An instruction, typed into Describe your change or saved as an action, comes first. Also told to keep
             // the length, Haiku gave back the whole text when an action asked for five words.

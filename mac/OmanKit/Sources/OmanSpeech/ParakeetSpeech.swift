@@ -214,4 +214,8 @@ final class RereadingDictationSession: DictationSession, @unchecked Sendable {
         readTask?.cancel()
         updatesContinuation.finish()
     }
+
+    func sound() -> SpokenTake? {
+        SpokenTake(samples: lock.withLock { samples })
+    }
 }

@@ -82,6 +82,9 @@ struct AppleOnDeviceClient {
                     + "start a new line or paragraph. Write a list said as first, second, third as a numbered list. "
                     + "Punctuate. Never reword, shorten, answer or add anything."
             )
+            if case .tidy(_, let language?) = request.task {
+                lines.append("Then write the tidied text in \(language), keeping its meaning, names and numbers.")
+            }
             if let style = request.style, !style.samples.isEmpty {
                 lines.append("Copy this person's casing and punctuation habits. Examples of their messages:")
                 lines.append(contentsOf: style.samples.map { "- \($0.text)" })
@@ -138,8 +141,12 @@ struct AppleOnDeviceClient {
                 if let selectedText = nonBlank(selectedText) {
                     parts.append("For reference:\n\(selectedText)")
                 }
-            case .tidy(let text):
-                parts.append("Tidy this dictated text and change nothing else:\n\n\(text)")
+            case .tidy(let text, let language):
+                if let language {
+                    parts.append("Tidy this dictated text and write it in \(language), changing nothing else:\n\n\(text)")
+                } else {
+                    parts.append("Tidy this dictated text and change nothing else:\n\n\(text)")
+                }
             case .explain(let text):
                 parts.append("How will the reader understand this text?\n\n\(text)")
             case .custom(let text, let instruction, _):

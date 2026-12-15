@@ -403,6 +403,13 @@ final class FakeDictationSession: DictationSession, @unchecked Sendable {
         lock.withLock { didCancel = true }
         continuation.finish()
     }
+
+    private var kept: SpokenTake?
+
+    /// The sound the session says it heard, for hearing the take again.
+    func hears(_ sound: SpokenTake?) { lock.withLock { kept = sound } }
+
+    func sound() -> SpokenTake? { lock.withLock { kept } }
 }
 
 final class FakeSpeech: SpeechRecognizing, @unchecked Sendable {
@@ -440,8 +447,12 @@ final class FakeSpeech: SpeechRecognizing, @unchecked Sendable {
         lock.withLock { downloadError = error }
     }
 
+    /// Languages Apple's model hasn't downloaded yet.
+    var missingLanguages: Set<String> = []
+
     func status(of model: DictationModel, language: DictationLanguage) async -> DictationModelStatus {
-        lock.withLock { statuses[model] ?? .ready }
+        if model == .apple, missingLanguages.contains(language.id) { return .needsDownload(bytes: 1) }
+        return lock.withLock { statuses[model] ?? .ready }
     }
 
     func languages(for model: DictationModel) async -> [DictationLanguage] {
@@ -509,6 +520,34 @@ final class FakeSpeech: SpeechRecognizing, @unchecked Sendable {
 
     private var holdsStarts = false
     private var startHold: CheckedContinuation<Void, Never>?
+    private var limits: [[String]] = []
+    private var hearings: [(take: SpokenTake, model: DictationModel, language: DictationLanguage)] = []
+    private var hearAgainText = "heard again"
+    private var hearAgainError: Error?
+
+    var automaticLimits: [[String]] { lock.withLock { limits } }
+    var heardAgain: [(take: SpokenTake, model: DictationModel, language: DictationLanguage)] { lock.withLock { hearings } }
+
+    func willHearAgain(_ text: String, error: Error? = nil) {
+        lock.withLock {
+            hearAgainText = text
+            hearAgainError = error
+        }
+    }
+
+    func limitAutomatic(to codes: [String]) async {
+        lock.withLock { limits.append(codes) }
+    }
+
+    func hearAgain(
+        _ take: SpokenTake, model: DictationModel, language: DictationLanguage, words: [String]
+    ) async throws -> String {
+        try lock.withLock {
+            hearings.append((take, model, language))
+            if let hearAgainError { throw hearAgainError }
+            return hearAgainText
+        }
+    }
 
     /// Sessions wait to start until `releaseStarts()`, to see a dictation that is still starting.
     func holdStarts() { lock.withLock { holdsStarts = true } }
@@ -789,6 +828,8 @@ final class Harness {
     /// A dictation controller wired to a panel, as the app shell does it.
     func makeDictation(panel: PanelViewModel? = nil) -> DictationController {
         let controller = DictationController(services: services, presenter: dictationPresenter)
+        // Not the Mac's own languages, so the tests read the same everywhere. Tests of the language list set them.
+        controller.personLanguages = []
         controller.panel = panel
         panel?.dictation = controller
         return controller

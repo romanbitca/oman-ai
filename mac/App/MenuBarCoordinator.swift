@@ -13,6 +13,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     private let pillWindow = DictationPillWindow()
     private let pillState = DictationPillState()
     private var dictation: DictationController?
+    /// When an extra dictation key's shortcut went down, to tell a tap from a hold.
+    private var dictationKeyDownAt = Date.distantPast
     private var quickFix: QuickFixController?
     private var quickFixStatus: QuickFixStatus = .idle
     private var spokenChange: SpokenChangeController?
@@ -77,6 +79,10 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         services.system.onGlobalShortcutReleased = { [weak self] action in
             if action == .dictateHold { self?.dictation?.holdReleased() }
             if action == .sayChange { self?.spokenChange?.released() }
+            if case .dictateWith(let id) = action, let self, let key = self.dictationKey(id) {
+                let wasTap = Date().timeIntervalSince(self.dictationKeyDownAt) < ModifierKeyDictation.tapLimit
+                self.dictation?.keyReleased(key, wasTap: wasTap)
+            }
         }
         // A while after launch, so starting the app stays quick, the chosen model is loaded for the first dictation.
         Task { @MainActor [services] in
@@ -156,6 +162,10 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             dictation?.holdPressed(into: panelDictationField())
         case .dictateLong:
             dictation?.longPressed(into: panelDictationField())
+        case .dictateWith(let id):
+            guard let key = dictationKey(id) else { return }
+            dictationKeyDownAt = Date()
+            dictation?.keyPressed(key, into: panelDictationField())
         case .cancelDictation:
             if dictation?.isActive != true, spokenChange?.isShowing == true {
                 spokenChange?.keepMine()
@@ -172,6 +182,12 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         default:
             openPanel(then: action)
         }
+    }
+
+    /// One of the extra dictation keys, as Settings has it now.
+    private func dictationKey(_ id: UUID) -> DictationKey? {
+        let preferences = (try? services.settings.preferences()) ?? AppPreferences()
+        return preferences.dictationKeys.first { $0.id == id }
     }
 
     /// With the panel open and holding the keyboard, a dictation goes into its field instead of the app behind.
@@ -233,6 +249,19 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             menu.addItem(withTitle: "Show Last Change", action: #selector(showLastChangeFromMenu), keyEquivalent: "")
                 .target = self
         }
+        // For a minute after a dictation, another model can hear it again: the sound is kept in memory only.
+        if let choices = dictation?.hearAgainChoices, !choices.isEmpty {
+            let item = NSMenuItem(title: "Hear Last Dictation Again With", action: nil, keyEquivalent: "")
+            let models = NSMenu()
+            for model in choices {
+                let choice = NSMenuItem(title: model.displayName, action: #selector(hearAgainFromMenu(_:)), keyEquivalent: "")
+                choice.target = self
+                choice.representedObject = model.rawValue
+                models.addItem(choice)
+            }
+            item.submenu = models
+            menu.addItem(item)
+        }
         menu.addItem(withTitle: "OmanAI Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit OmanAI", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -255,6 +284,11 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
 
     @objc private func showLastChangeFromMenu() {
         openSpokenChangeInPanel()
+    }
+
+    @objc private func hearAgainFromMenu(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let model = DictationModel(rawValue: raw) else { return }
+        dictation?.hearAgain(with: model)
     }
 
     /// OmanAI's own window: what it did, how the person's writing goes, and their transcripts.

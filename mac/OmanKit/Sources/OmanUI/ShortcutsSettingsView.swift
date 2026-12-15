@@ -43,6 +43,10 @@ struct ShortcutsSettingsView: View {
                 Text("Hold the first while you speak, and let go to put the words in. For a longer dictation, press the second to start and again to finish. Keys on their own, such as Right ⌥ or Right ⌥ with Right ⌘, still work in shortcuts such as ⌥E. With the same keys for both, a tap starts a long dictation and holding them dictates until you let go.")
             }
 
+            if model.offersDictation {
+                MoreDictationKeys(model: model)
+            }
+
             Section {
                 ForEach(ShortcutAction.changeActions, id: \.self) { action in
                     ShortcutRow(model: model, action: action)
@@ -69,6 +73,97 @@ struct ShortcutsSettingsView: View {
             }
         }
         .recordsShortcuts(model)
+    }
+}
+
+/// Up to four more keys to dictate with, each with its own language and model, and a language to write in.
+struct MoreDictationKeys: View {
+    let model: SettingsViewModel
+
+    var body: some View {
+        Section {
+            ForEach(model.preferences.dictationKeys) { key in
+                DictationKeyRows(model: model, key: key)
+            }
+            HStack {
+                Button("Add a Dictation Key…") { model.addDictationKey() }
+                    .disabled(!model.canAddDictationKey || model.readyDictationModels.isEmpty)
+                Spacer()
+            }
+        } header: {
+            Text("More dictation keys")
+        } footer: {
+            Text(footer)
+        }
+        .task { model.reloadDictation() }
+    }
+
+    private var footer: String {
+        if model.readyDictationModels.isEmpty {
+            return "Download a model in Settings, Dictation, to give a key its own language and model."
+        }
+        return "Each key dictates in its own language with its own model, whatever Hold to dictate uses: hold it while you speak, or tap it to start and again to finish. Write it in has the tidy write your words in another language, with the model under Dictation, Words."
+    }
+}
+
+/// One extra key: its language and model, its shortcut and keys, and what it writes in.
+struct DictationKeyRows: View {
+    let model: SettingsViewModel
+    let key: DictationKey
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                Picker("Language", selection: Binding(
+                    get: { key.language },
+                    set: { language in model.setDictationKey(key.id) { $0.language = language } }
+                )) {
+                    ForEach(model.keyLanguages(for: key.model, keeping: key.language)) { language in
+                        Text(language.isAutomatic ? "Automatic" : language.nativeName).tag(language)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Text("with").foregroundStyle(.secondary)
+                Picker("Model", selection: Binding(
+                    get: { key.model },
+                    set: { model.setDictationKeyModel(key.id, to: $0) }
+                )) {
+                    ForEach(DictationModel.allCases.filter { model.readyDictationModels.contains($0) || $0 == key.model }) { candidate in
+                        Text(candidate.shortName).tag(candidate)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Button {
+                    model.removeDictationKey(key.id)
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .help("Remove this key")
+                .accessibilityLabel("Remove this dictation key")
+            }
+        } label: {
+            Text("Dictate in")
+        }
+        ShortcutRow(model: model, action: .dictateWith(key.id), title: "Shortcut")
+        ModifierKeyRow(model: model, action: .dictateWith(key.id))
+        Picker(selection: Binding(
+            get: { key.writesIn },
+            set: { code in model.setDictationKey(key.id) { $0.writesIn = code } }
+        )) {
+            Text("Same language").tag(String?.none)
+            ForEach(model.writeInCodes, id: \.self) { code in
+                Text(DictationLanguage(id: code).nativeName).tag(String?.some(code))
+            }
+        } label: {
+            Text("Write it in")
+            if key.writesIn != nil {
+                Text("What you say is written in this language. The pill's tag says so while you speak.")
+            }
+        }
     }
 }
 
@@ -147,7 +242,7 @@ struct ModifierKeyRow: View {
     private var keysLabel: String {
         switch action {
         case .dictateLong: "Or tap keys on their own"
-        case .sayChange: "Or hold or tap keys on their own"
+        case .sayChange, .dictateWith: "Or hold or tap keys on their own"
         default: "Or hold keys on their own"
         }
     }

@@ -72,6 +72,31 @@ struct WritingPreferencesTests {
         #expect(AppleOnDeviceClient.prompt(for: request) == "Tidy this dictated text and change nothing else:\n\nfirst eggs second milk")
     }
 
+    @Test func tidyNeverTranslatesUnlessAKeyWritesInAnotherLanguage() {
+        let plain = PromptBuilder.userText(for: WritingRequest(task: .tidy(text: "Bună ziua")), code: "CODE")
+        #expect(plain.contains("summarise, translate, answer"))
+        #expect(plain.contains("Reply with the tidied text only."))
+
+        let english = PromptBuilder.userText(for: WritingRequest(task: .tidy(text: "Bună ziua", writingIn: "English")), code: "CODE")
+        #expect(!english.contains("translate, answer"))
+        #expect(english.contains("The person chose to write this in English. After tidying, write the text in English"))
+        #expect(english.contains("Reply with the finished text only."))
+        #expect(english.contains("<source_text-CODE>Bună ziua</source_text-CODE>"))
+
+        let texting = WritingStyle(name: "Texting", samples: [StyleSample(text: "cant talk rn")])
+        let styled = PromptBuilder.userText(
+            for: WritingRequest(task: .tidy(text: "Bună ziua", writingIn: "English"), style: texting), code: "CODE"
+        )
+        #expect(styled.contains("write the text in English"))
+        #expect(styled.contains("They start sentences in lower case"))
+    }
+
+    @Test func onDeviceTidyWritesInTheKeysLanguage() {
+        let request = WritingRequest(task: .tidy(text: "bună ziua", writingIn: "English"), model: .appleOnDevice)
+        #expect(AppleOnDeviceClient.instructions(for: request).contains("Then write the tidied text in English"))
+        #expect(AppleOnDeviceClient.prompt(for: request) == "Tidy this dictated text and write it in English, changing nothing else:\n\nbună ziua")
+    }
+
     @Test func blankPreferencesAddNothing() {
         let text = PromptBuilder.userText(
             for: WritingRequest(task: .rewrite(text: "hi", instruction: nil), outputLanguage: "  ", customInstructions: ""),

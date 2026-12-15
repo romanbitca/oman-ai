@@ -4,6 +4,27 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — The language beside the model: what has been tried, and what hasn't
+
+Tried:
+- 21 tests with fakes: the chip's words, Automatic naming the language heard, the list's order, no chip with one language and one model, switching the language mid-take with the words kept, Apple's greyed language, the limit on Automatic, a key's own model and language, tap and hold on a key and on its keys alone, a switch in a key's take not kept, keys in Settings, saving, Write it in, Write it in with no model, hearing again in place and after Return, the minute, nothing kept with one model, and a model that fails.
+- Hearing a kept take again on the real models downloaded on this Mac, from a sentence spoken by `say`: Apple, Parakeet Unified, Nemotron Unified and Parakeet Ultra each wrote it back word for word, in under a second once the model was ready (about 25 seconds the first time a model is prepared from a new folder).
+- Write it in on Haiku at Fast: three cases, Romanian into English, English kept, and Romanian into English in a lower-case style, asked 6 times: 18 answers, none failed. With the other tidy cases, 72 answers over three runs, one failed a check.
+
+Not yet tried:
+- Whisper's limited Automatic: no Whisper model is downloaded here, so the detection among the person's languages has only a test that runs once one is (`OMAN_LIVE_SPEECH=1 OMAN_LIVE_ONLY=hearAgain`).
+- Write it in on Apple's model.
+- Anything on screen: the chip with the language, the capsules, Other…, the greyed language, Hear again and its menu, the menu bar item, and the new Settings rows. Whether a SwiftUI menu opens properly from the pill, a panel that never takes the keyboard, is the first thing to check.
+- Taking the words back in real apps, as for As said: Electron apps and some browsers may only copy.
+- What VoiceOver says.
+
+Known limits:
+- A take finished in the first moment, before OmanAI has asked which models are ready, keeps no sound to hear again.
+- A Whisper take limited to the person's languages keeps the first language it settles on; switching language in the middle needs the chip.
+- Holding the pointer on the line keeps it; a menu opened from it may let the line go once the pointer leaves the pill.
+
+---
+
 ## 2026-12-15 — Tidy what I say: what has been tried, and what hasn't
 
 Tried:

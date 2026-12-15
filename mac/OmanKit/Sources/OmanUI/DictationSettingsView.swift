@@ -54,6 +54,15 @@ struct DictationSettingsView: View {
                 Text("What \(chosen.displayName) listens for.")
             }
             .disabled(model.dictationLanguages.count < 2)
+            if chosen.canLimitAutomatic, model.dictationLanguage?.isAutomatic ?? true, !model.personLanguages.isEmpty {
+                Picker(selection: model.preference(\.automaticListensForYourLanguages)) {
+                    Text("Your languages (\(model.personLanguageNames))").tag(true)
+                    Text("Every language").tag(false)
+                } label: {
+                    Text("Automatic listens for")
+                    Text("Your languages are the ones in Language & Region, in System Settings. Whisper settles on one of them in the first seconds.")
+                }
+            }
             if chosen == .apple, case .needsDownload = model.dictationStatus {
                 LabeledContent {
                     if model.downloadingModel == .apple, let progress = model.downloadProgress {
@@ -75,8 +84,8 @@ struct DictationSettingsView: View {
                 Text("A model kept in memory starts at once. macOS looks after Apple's itself.")
             }
             Toggle(isOn: model.preference(\.showsModelSwitch)) {
-                Text("Switch models from the pill")
-                Text("A chip after the seconds shows the model listening. Click it to listen with another one you have downloaded.")
+                Text("Switch models and languages from the pill")
+                Text("A chip after the seconds shows the model and the language listening. Click it to listen in another language, or with another model you have downloaded. For a minute after the words go in, another model can hear them again.")
             }
             if let error = model.dictationError {
                 SettingsError(text: error)

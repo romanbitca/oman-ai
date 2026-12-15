@@ -34,6 +34,50 @@ import Testing
         return value
     }
 
+    /// The models already downloaded hear a kept take again, from its sound in memory. Nothing is downloaded:
+    /// a model not there is skipped. OMAN_LIVE_ONLY=hearAgain runs this alone.
+    @Test func keptTakesAreHeardAgain() async throws {
+        guard Self.isOn("hearAgain") else { return }
+        let service = SpeechService(modelsDirectory: Self.modelsDirectory)
+        let url = try SpokenSample.make(Self.english)
+        let take = SpokenTake(samples: try SpeechAudio.samples(ofFile: url))
+        var heardBy: [DictationModel] = []
+        for model in DictationModel.allCases {
+            let language = await service.defaultLanguage(for: model)
+            guard await service.status(of: model, language: language) == .ready else { continue }
+            let text = try await timed("\(model.displayName) hearing again") {
+                try await service.hearAgain(take, model: model, language: language, words: [])
+            }
+            print("\(model.displayName) heard again:", text)
+            #expect(text.lowercased().contains("report"), "\(model.displayName)")
+            heardBy.append(model)
+        }
+        print("Heard again by:", heardBy.map(\.displayName).joined(separator: ", "))
+        #expect(!heardBy.isEmpty)
+    }
+
+    /// Automatic limited to two languages chooses between them only. Needs a Whisper model downloaded.
+    @Test func whisperChoosesOnlyAmongTheLanguagesGiven() async throws {
+        guard Self.isOn("hearAgain") else { return }
+        let candidates: [DictationModel] = [.whisperSmall, .whisper, .whisperLarge]
+        let roots: [DictationModel: String] = [
+            .whisperSmall: "whisper-small", .whisper: "whisper", .whisperLarge: "whisper-large-v3",
+        ]
+        for model in candidates {
+            guard let folder = roots[model] else { continue }
+            let engine = WhisperEngine(model: model, root: Self.modelsDirectory.appendingPathComponent(folder))
+            guard await engine.isDownloaded else { continue }
+            let french = try SpeechAudio.samples(ofFile: SpokenSample.make(Self.french, voice: "Amélie"))
+            let free = try await engine.detectLanguage(french, among: ["en", "fr"])
+            let limited = try await engine.detectLanguage(french, among: ["en", "ro"])
+            print("\(model.displayName): among en, fr: \(free ?? "none"); among en, ro: \(limited ?? "none")")
+            #expect(free == "fr")
+            #expect(limited == "en" || limited == "ro")
+            return
+        }
+        print("No Whisper model downloaded: skipped")
+    }
+
     @Test func parakeetUnifiedStreamsEnglish() async throws {
         guard Self.isOn("parakeetEnglish") else { return }
         let engine = StreamingEngine(kind: .parakeetEnglish, root: Self.modelsDirectory.appendingPathComponent("parakeet-unified-en"))

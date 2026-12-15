@@ -84,6 +84,29 @@ enum AppleSpeech {
         return try await collector.value
     }
 
+    /// Hears a kept take again.
+    static func transcribe(_ take: SpokenTake, language: DictationLanguage) async throws -> String {
+        guard let modules = await modules(for: language), let transcriber = modules.first else {
+            throw DictationError.unavailable("Apple's model doesn't know this language.")
+        }
+        guard await AssetInventory.status(forModules: modules) == .installed else {
+            throw DictationError.modelNotReady(.apple)
+        }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules),
+              let source = SpeechAudio.buffer(from: take.samples),
+              let converter = AVAudioConverter(from: SpeechAudio.format16k, to: format),
+              let converted = MicrophoneCapture.convert(source, with: converter, to: format)
+        else { throw DictationError.failed("Apple's model can't take the kept sound.") }
+        let analyzer = SpeechAnalyzer(modules: modules)
+        let (inputs, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
+        let collector = Task { try await finalText(of: transcriber) }
+        try await analyzer.start(inputSequence: inputs)
+        continuation.yield(AnalyzerInput(buffer: converted))
+        continuation.finish()
+        try await analyzer.finalizeAndFinishThroughEndOfInput()
+        return try await collector.value
+    }
+
     private static func finalText(of module: any SpeechModule) async throws -> String {
         var text = ""
         if let transcriber = module as? SpeechTranscriber {
@@ -201,6 +224,10 @@ final class AppleDictationSession: DictationSession, @unchecked Sendable {
         try await resultsTask?.value
         updatesContinuation.finish()
         return lock.withLock { LiveTranscript.join(confirmed, tentative) }
+    }
+
+    func sound() -> SpokenTake? {
+        capture.keptSound()
     }
 
     func cancel() async {

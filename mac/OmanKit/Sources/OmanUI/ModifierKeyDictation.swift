@@ -9,7 +9,7 @@ import OmanCore
 @MainActor
 public final class ModifierKeyDictation {
     /// A press shorter than this is a tap.
-    static let tapLimit: TimeInterval = 0.35
+    public static let tapLimit: TimeInterval = 0.35
 
     private let controller: DictationController
     /// Set by the app shell, for the keys that say a change.
@@ -25,6 +25,8 @@ public final class ModifierKeyDictation {
     private var holdTask: Task<Void, Never>?
     /// The Say a change keys were confirmed as held on their own, and the change was told.
     private var toldChange = false
+    /// The extra dictation key whose keys are down.
+    private var pressedKey: DictationKey?
 
     public init(
         controller: DictationController,
@@ -47,7 +49,23 @@ public final class ModifierKeyDictation {
             usedWithOtherKey = false
             startedHold = false
             toldChange = false
+            pressedKey = nil
             holdTask?.cancel()
+            if let key = preferences().dictationKeys.first(where: { $0.chord == chord }) {
+                pressedKey = key
+                // A long take already listening is finished by a tap, when the keys come up.
+                guard !controller.isActive else { return }
+                let delay = holdDelay
+                holdTask = Task { [weak self] in
+                    try? await Task.sleep(for: delay)
+                    guard let self, !Task.isCancelled, self.pressed == chord, !self.usedWithOtherKey,
+                          !self.controller.isActive
+                    else { return }
+                    self.controller.keyPressed(key, into: panelField())
+                    self.startedHold = true
+                }
+                return
+            }
             if chord == preferences().sayChangeKey, let change {
                 let delay = holdDelay
                 holdTask = Task { [weak self] in
@@ -84,6 +102,19 @@ public final class ModifierKeyDictation {
             pressed = nil
             holdTask?.cancel()
             let isTap = now().timeIntervalSince(pressedAt) < Self.tapLimit && !usedWithOtherKey
+            if let key = pressedKey {
+                pressedKey = nil
+                if startedHold {
+                    controller.keyReleased(key, wasTap: isTap)
+                } else if isTap {
+                    // Let go before the hold began: a tap starts a long take, or finishes the one it started.
+                    let wasActive = controller.isActive
+                    controller.keyPressed(key, into: panelField())
+                    if !wasActive { controller.keyReleased(key, wasTap: true) }
+                }
+                startedHold = false
+                return
+            }
             if chord == preferences().sayChangeKey, let change {
                 if toldChange {
                     change.released()

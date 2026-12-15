@@ -101,6 +101,26 @@ actor StreamingEngine {
         return (seen.texts, text, seen.firstAt)
     }
 
+    /// Hears a kept take again, as fast as the model can.
+    func transcribe(_ take: SpokenTake, language: DictationLanguage) async throws -> String {
+        guard isDownloaded else {
+            throw DictationError.modelNotReady(kind == .parakeetEnglish ? .parakeetEnglish : .nemotron)
+        }
+        let manager = try await loaded(language: language)
+        try await manager.reset()
+        let step = Int(SpeechAudio.sampleRate)
+        for start in stride(from: 0, to: take.samples.count, by: step) {
+            guard let buffer = SpeechAudio.buffer(from: Array(take.samples[start..<min(start + step, take.samples.count)])) else {
+                continue
+            }
+            try await manager.appendAudio(buffer)
+            try await manager.processBufferedAudio()
+        }
+        let text = try await manager.finish()
+        try? await manager.reset()
+        return text
+    }
+
     private func loaded(language: DictationLanguage) async throws -> StreamingUnifiedAsrManager {
         // Nemotron takes its language when it loads, so another language needs it loaded again.
         if let manager, isLoaded(language: language) {
@@ -234,6 +254,10 @@ final class StreamingDictationSession: DictationSession, @unchecked Sendable {
         if let loadError { throw loadError }
         guard let manager else { return "" }
         return try await manager.finish()
+    }
+
+    func sound() -> SpokenTake? {
+        capture?.keptSound()
     }
 
     func cancel() async {

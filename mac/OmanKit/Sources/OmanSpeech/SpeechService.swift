@@ -11,6 +11,8 @@ public actor SpeechService: SpeechRecognizing {
     private let parakeets: [DictationModel: ParakeetEngine]
     private let whispers: [DictationModel: WhisperEngine]
     private var unloadTask: Task<Void, Never>?
+    /// The codes a limited Automatic chooses among, for the Whisper models.
+    private var automaticCodes: [String] = []
 
     /// `modelsDirectory` holds the downloaded models, one folder each, so removing one deletes its folder.
     public init(modelsDirectory: URL = SpeechService.defaultModelsDirectory) {
@@ -148,7 +150,43 @@ public actor SpeechService: SpeechRecognizing {
             return try await engine.startSession()
         case .whisper, .whisperLarge, .whisperSmall:
             guard let engine = whispers[model] else { throw DictationError.modelNotReady(model) }
-            return try await engine.startSession(language: language, words: words)
+            return try await engine.startSession(language: language, words: words, among: automaticCodes)
+        }
+    }
+
+    public func limitAutomatic(to codes: [String]) async {
+        automaticCodes = codes
+    }
+
+    public func hearAgain(
+        _ take: SpokenTake,
+        model: DictationModel,
+        language: DictationLanguage,
+        words: [String]
+    ) async throws -> String {
+        unloadTask?.cancel()
+        unloadTask = nil
+        guard !take.isEmpty else { return "" }
+        do {
+            switch model {
+            case .apple:
+                guard #available(macOS 26.0, *) else {
+                    throw DictationError.unavailable("Apple's speech model needs macOS 26 or later.")
+                }
+                return try await AppleSpeech.transcribe(take, language: language)
+            case .parakeetEnglish: return try await parakeetEnglish.transcribe(take, language: language)
+            case .nemotron: return try await nemotron.transcribe(take, language: language)
+            case .parakeet, .parakeetEnglishV2, .parakeetSmall:
+                guard let engine = parakeets[model], await engine.isDownloaded else { throw DictationError.modelNotReady(model) }
+                return try await engine.transcribe(take.samples)
+            case .whisper, .whisperLarge, .whisperSmall:
+                guard let engine = whispers[model] else { throw DictationError.modelNotReady(model) }
+                return try await engine.transcribe(take, language: language, words: words, among: automaticCodes)
+            }
+        } catch let error as DictationError {
+            throw error
+        } catch {
+            throw DictationError.failed("\(model.displayName) couldn't hear it again: \(error.localizedDescription)")
         }
     }
 

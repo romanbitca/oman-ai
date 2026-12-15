@@ -240,7 +240,7 @@ public final class PanelViewModel {
             runCustomAction(action)
         case .openPanel, .acceptResult, .copyResult, .tryAgain, .toggleOriginal:
             break
-        case .dictateHold, .dictateLong, .cancelDictation, .sayChange:
+        case .dictateHold, .dictateLong, .cancelDictation, .sayChange, .dictateWith:
             break
         }
     }

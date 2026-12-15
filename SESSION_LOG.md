@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — The language beside the model (W18)
+
+- Built W18 on branch `language-in-pill`, from `tidy-what-i-say`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- The pill's chip names the model and the language and switches either mid-take; Automatic can be limited to the person's languages for Whisper; up to four more dictation keys each with a language, a model and Write it in; the last take is kept in memory for a minute so another model can hear it again, from the pill or the menu bar icon
+- Tests: 23 new, 752 in all, every one passing; the Mac app builds. Live: three Write it in cases, 18 answers on Haiku, none failed. Real models heard a kept take again: Apple, Parakeet Unified, Nemotron Unified, Parakeet Ultra. Not merged or released
+
+---
+
 ## 2026-12-15 — Tidy what I say (W17)
 
 - Built W17 on branch `tidy-what-i-say`, from `say-a-change`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md

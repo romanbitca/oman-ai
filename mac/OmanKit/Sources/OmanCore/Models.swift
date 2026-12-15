@@ -162,7 +162,9 @@ public enum WritingTask: Equatable, Sendable {
     /// its instruction into the panel sends. With `.read` the answer is for the person alone, as Explain's is.
     case custom(text: String, instruction: String, output: CustomAction.Output)
     /// Dictated words made into written text, keeping the person's wording: Tidy what I say.
-    case tidy(text: String)
+    /// `writingIn` is a language the person chose for a dictation key, such as "English": the tidied words are
+    /// written in it. Nil keeps the language that was said.
+    case tidy(text: String, writingIn: String? = nil)
 }
 
 public struct Refinement: Equatable, Sendable {
@@ -332,6 +334,9 @@ public enum ShortcutAction: Hashable, Sendable {
     /// Held over selected text while the person says what to change, or tapped to start and again to finish.
     /// With nothing selected, what is said is written at the cursor.
     case sayChange
+    /// One of the extra dictation keys, each with its own language and model. Held, it dictates until let go;
+    /// tapped, it starts a long dictation.
+    case dictateWith(UUID)
 
     public static let globalActions: [ShortcutAction] = [.openPanel, .proofread, .rewrite, .explain, .compose]
     public static let panelActions: [ShortcutAction] = [.acceptResult, .copyResult, .tryAgain, .toggleOriginal]
@@ -343,14 +348,14 @@ public enum ShortcutAction: Hashable, Sendable {
     public var isGlobal: Bool {
         switch self {
         case .openPanel, .proofread, .rewrite, .explain, .compose, .style, .custom: true
-        case .dictateHold, .dictateLong, .cancelDictation, .sayChange: true
+        case .dictateHold, .dictateLong, .cancelDictation, .sayChange, .dictateWith: true
         case .acceptResult, .copyResult, .tryAgain, .toggleOriginal: false
         }
     }
 
     public var isDictation: Bool {
         switch self {
-        case .dictateHold, .dictateLong, .cancelDictation: true
+        case .dictateHold, .dictateLong, .cancelDictation, .dictateWith: true
         default: false
         }
     }
@@ -372,11 +377,14 @@ public enum ShortcutAction: Hashable, Sendable {
         case .dictateLong: "dictateLong"
         case .cancelDictation: "cancelDictation"
         case .sayChange: "sayChange"
+        case .dictateWith(let id): "dictateWith:\(id.uuidString)"
         }
     }
 
     public init?(storageKey: String) {
-        for (prefix, make) in [("style:", ShortcutAction.style), ("custom:", ShortcutAction.custom)]
+        for (prefix, make) in [
+            ("style:", ShortcutAction.style), ("custom:", ShortcutAction.custom), ("dictateWith:", ShortcutAction.dictateWith),
+        ]
         where storageKey.hasPrefix(prefix) {
             guard let id = UUID(uuidString: String(storageKey.dropFirst(prefix.count))) else { return nil }
             self = make(id)
@@ -429,6 +437,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var showsTidyBeforeInsert = false
     /// The tidy chosen in the pill for each app, keyed as the panel keys its style for an app.
     public var tidyChoices: [String: TidyChoice] = [:]
+    /// Up to four more keys to dictate with, each in its own language and model.
+    public var dictationKeys: [DictationKey] = []
+    /// Automatic listens only for the person's own languages, where the model can be told.
+    public var automaticListensForYourLanguages = true
     /// The microphone's identifier, or nil for the one chosen in System Settings.
     public var dictationMicrophone: String?
     public var playsDictationSounds = false
@@ -495,6 +507,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         showsTidyBeforeInsert =
             (try? values.decodeIfPresent(Bool.self, forKey: .showsTidyBeforeInsert)) ?? defaults.showsTidyBeforeInsert
         tidyChoices = (try? values.decodeIfPresent([String: TidyChoice].self, forKey: .tidyChoices)) ?? defaults.tidyChoices
+        dictationKeys = (try? values.decodeIfPresent([DictationKey].self, forKey: .dictationKeys)) ?? defaults.dictationKeys
+        automaticListensForYourLanguages =
+            (try? values.decodeIfPresent(Bool.self, forKey: .automaticListensForYourLanguages))
+            ?? defaults.automaticListensForYourLanguages
         dictationMicrophone = try? values.decodeIfPresent(String.self, forKey: .dictationMicrophone)
         playsDictationSounds =
             (try? values.decodeIfPresent(Bool.self, forKey: .playsDictationSounds)) ?? defaults.playsDictationSounds
@@ -513,7 +529,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
 
     /// Option or Command keys that dictate on their own, to be watched.
     public var dictationChords: Set<ModifierChord> {
-        Set([dictationHoldKey, dictationLongKey, sayChangeKey].compactMap { $0 })
+        Set(([dictationHoldKey, dictationLongKey, sayChangeKey] + dictationKeys.map(\.chord)).compactMap { $0 })
     }
 
     public func dictationLanguage(for model: DictationModel) -> DictationLanguage? {

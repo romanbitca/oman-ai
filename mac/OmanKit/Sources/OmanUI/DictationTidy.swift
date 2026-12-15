@@ -10,6 +10,37 @@ public struct TidyOffer: Equatable, Sendable {
     var appKey: String
     var model: WritingModel
     var style: WritingStyle?
+    /// The dictation key writes in this language, as a code such as "en": the tidy writes the words in it.
+    var writesIn: String?
+
+    /// The tidy runs: always to write in another language, otherwise unless As said, for more than a few words.
+    func tidies(_ text: String) -> Bool {
+        writesIn != nil || (choice != .asSaid && DictationCount.words(in: text) >= DictationTidy.fewestWords)
+    }
+}
+
+/// One language in the pill's list.
+public struct LanguageChoice: Identifiable, Equatable, Sendable {
+    public var language: DictationLanguage
+    /// In the language itself, such as "Română".
+    public var name: String
+    /// Apple's model needs this language downloaded first, in Settings.
+    public var needsDownload: Bool
+    public var id: String { language.id }
+}
+
+/// The take just put in, kept in memory for a minute so another model can hear it again. Never written to disk.
+struct LastTake {
+    var sound: SpokenTake
+    var model: DictationModel
+    var language: DictationLanguage
+    /// Exactly what was pasted, the space after it included.
+    var pasted: String
+    var app: SourceApp?
+    var pressedReturn: Bool
+    var offer: TidyOffer?
+    /// The transcript kept of it, to be replaced by what the other model hears.
+    var saved: SavedDictation?
 }
 
 /// One line of the tag's list.
@@ -89,17 +120,20 @@ enum DictationTidy {
         return styleID.map(TidyChoice.style) ?? .asWritten
     }
 
-    static func label(of choice: TidyChoice, styles: [WritingStyle]) -> String {
-        switch choice {
+    /// "As written", or "As written, in English" for a key that writes in another language.
+    static func label(of choice: TidyChoice, styles: [WritingStyle], writingIn code: String? = nil) -> String {
+        let label = switch choice {
         case .asSaid: "As said"
         case .asWritten: "As written"
         case .style(let id): styles.first { $0.id == id }?.displayName ?? "As written"
         }
+        guard let code else { return label }
+        return "\(label), in \(DictationLanguage(id: code).displayName)"
     }
 
-    static func options(styles: [WritingStyle]) -> [TidyOption] {
-        [
-            TidyOption(choice: .asSaid, title: "As said", detail: "Exactly what you said"),
+    /// As said isn't offered while a key writes in another language: the words can't stay as said.
+    static func options(styles: [WritingStyle], writing: Bool = false) -> [TidyOption] {
+        (writing ? [] : [TidyOption(choice: .asSaid, title: "As said", detail: "Exactly what you said")]) + [
             TidyOption(choice: .asWritten, title: "As written", detail: "Tidied, keeping how you write"),
         ] + styles.map { style in
             TidyOption(

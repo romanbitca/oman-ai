@@ -113,6 +113,22 @@ public final class DictationController {
     /// The tidy's entry on the Spending page, marked once the tidied words go in.
     @ObservationIgnored private var tidyActionID: UUID?
     @ObservationIgnored private var reviewDuration: TimeInterval = 0
+    /// The person's languages, as macOS's Language & Region lists them, as codes.
+    @ObservationIgnored var personLanguages: [String] = DictationLanguage.personCodes()
+    /// How long the last take's sound is kept in memory, to be heard again by another model.
+    @ObservationIgnored var lastTakeKeptFor = Duration.seconds(60)
+    /// The extra dictation key this take was started with: its model and language, and the language it writes in.
+    @ObservationIgnored private var keyTake: DictationKey?
+    /// What the models before this one heard, when the model or language was switched during the take.
+    @ObservationIgnored private var carriedSound = SpokenTake(samples: [])
+    /// This take's sound, from when listening stops until the words are in.
+    @ObservationIgnored private var takeSound: SpokenTake?
+    @ObservationIgnored private var lastTake: LastTake?
+    @ObservationIgnored private var lastTakeTask: Task<Void, Never>?
+    @ObservationIgnored private var savedDictation: SavedDictation?
+    @ObservationIgnored private var languagesTask: Task<Void, Never>?
+    /// A key writes in a language no model can write in now: the words go in as said, and the pill says why.
+    @ObservationIgnored private var writeInMissing: String?
 
     public private(set) var phase: DictationPhase = .idle
     public private(set) var mode: DictationMode?
@@ -149,6 +165,18 @@ public final class DictationController {
     public private(set) var tidyLine: TidyLine?
     /// The tidied words waiting for Put in or As said.
     public private(set) var tidyReview: TidyReview?
+    /// The language the model listens for, for the pill's chip: Automatic until it hears which, where it says.
+    public private(set) var listeningLanguage: DictationLanguage = .automatic
+    /// Automatic and the person's languages the listening model knows, for the chip's list.
+    public private(set) var languageChoices: [LanguageChoice] = []
+    /// The model's other languages, under Other… in the chip's list.
+    public private(set) var otherLanguages: [LanguageChoice] = []
+    /// For each ready model, which of the person's languages it knows, such as "English, Română".
+    public private(set) var theirLanguagesByModel: [DictationModel: String] = [:]
+    /// Another model is hearing the last take again.
+    public private(set) var isHearingAgain = false
+    /// The models that can hear the last take again, while it is kept.
+    public private(set) var hearAgainModels: [DictationModel] = []
 
     public init(services: AppServices, presenter: any DictationPresenting, now: @escaping () -> Date = Date.init) {
         self.services = services
@@ -169,7 +197,22 @@ public final class DictationController {
     /// The pill offers its model switch: turned on in Settings, with another model ready, while a dictation into an
     /// app listens. Not while it starts: a start begun again could leave two sessions on the microphone.
     public var offersModelSwitch: Bool {
-        showsModelSwitch && readyModels.count > 1 && field == nil && phase == .listening && purpose == .words
+        showsModelSwitch && (readyModels.count > 1 || languageChoices.count > 1) && field == nil
+            && phase == .listening && purpose == .words
+    }
+
+    /// The language chosen for this take, Automatic included, for the list's lit capsule.
+    public var chosenLanguage: DictationLanguage { language }
+
+    /// The chip's words: the model and the language, such as "Whisper Turbo · RO".
+    public var chipText: String { "\(listeningModel.shortName) · \(listeningLanguage.shortName)" }
+
+    /// The line after the words went in offers to hear them again with another model.
+    public var offersHearAgain: Bool { phase == .idle && tidyLine != nil && !hearAgainModels.isEmpty }
+
+    /// Which models can hear the last take again now, for the menu bar icon's menu.
+    public var hearAgainChoices: [DictationModel] {
+        phase == .idle && !isHearingAgain && lastTake != nil ? hearAgainModels : []
     }
 
     /// The words of the last dictation: this one's since OmanAI started, or else the newest transcript kept.
@@ -199,6 +242,29 @@ public final class DictationController {
             if mode == .long { finish() }
         case .finishing, .reviewing:
             break
+        }
+    }
+
+    /// One of the extra dictation keys went down: dictates with its model and language while held, or finishes the
+    /// long dictation a tap on it started.
+    public func keyPressed(_ key: DictationKey, into field: PanelField?) {
+        switch phase {
+        case .idle, .holding:
+            start(.hold, into: field, key: key)
+        case .starting, .listening:
+            if mode == .long, keyTake?.id == key.id { finish() }
+        case .finishing, .reviewing:
+            break
+        }
+    }
+
+    /// The extra key came up: a tap keeps listening until it is tapped again, a hold puts the words in.
+    public func keyReleased(_ key: DictationKey, wasTap: Bool) {
+        guard mode == .hold, keyTake?.id == key.id else { return }
+        if wasTap {
+            keepListening()
+        } else {
+            finish()
         }
     }
 
@@ -291,7 +357,9 @@ public final class DictationController {
         }
     }
 
-    private func start(_ mode: DictationMode, into field: PanelField?, purpose: DictationPurpose = .words) {
+    private func start(
+        _ mode: DictationMode, into field: PanelField?, purpose: DictationPurpose = .words, key: DictationKey? = nil
+    ) {
         // Words still waiting for a field are copied, so a new dictation never loses them.
         let wasHolding = phase == .holding
         if wasHolding, let heldText {
@@ -308,6 +376,13 @@ public final class DictationController {
         pendingTidyLine = nil
         tidyActionID = nil
         isTidying = false
+        // A new take replaces the one kept to be heard again.
+        forgetLastTake()
+        keyTake = purpose == .words ? key : nil
+        carriedSound = SpokenTake(samples: [])
+        takeSound = nil
+        savedDictation = nil
+        writeInMissing = nil
         if purpose == .words {
             // A change on show in the pill gives way to the words.
             spokenChange?.wordsDictationStarting()
@@ -327,9 +402,12 @@ public final class DictationController {
         self.preferences = preferences
         position = preferences.dictationPillPosition
         pillStyle = preferences.dictationPillStyle
-        model = preferences.dictationModel
+        model = keyTake?.model ?? preferences.dictationModel
         modelName = model.displayName
         listeningModel = model
+        listeningLanguage = keyTake?.language ?? preferences.dictationLanguage(for: model) ?? .automatic
+        languageChoices = []
+        otherLanguages = []
         isLoadingModel = false
         carriedText = ""
         finishAfterSwitch = false
@@ -378,15 +456,21 @@ public final class DictationController {
             fail(DictationError.microphoneDenied)
             return
         }
-        guard phase == .starting else { return }
+        // A start cancelled meanwhile stops here, even if another take has started since.
+        guard phase == .starting, !Task.isCancelled else { return }
 
         let language: DictationLanguage
-        if let chosen = preferences.dictationLanguage(for: model) {
+        if let keyTake {
+            language = keyTake.language
+        } else if let chosen = preferences.dictationLanguage(for: model) {
             language = chosen
         } else {
             language = await speech.defaultLanguage(for: model)
         }
         self.language = language
+        listeningLanguage = language
+        refreshLanguages(of: model, speech: speech)
+        await speech.limitAutomatic(to: preferences.automaticListensForYourLanguages ? personLanguages : [])
         switch await speech.status(of: model, language: language) {
         case .ready:
             break
@@ -397,7 +481,7 @@ public final class DictationController {
             fail(DictationError.unavailable(reason))
             return
         }
-        guard phase == .starting else { return }
+        guard phase == .starting, !Task.isCancelled else { return }
 
         do {
             await speech.useMicrophone(preferences.dictationMicrophone)
@@ -450,6 +534,9 @@ public final class DictationController {
         finishTask = Task { [weak self] in
             do {
                 let text = try await session.finish()
+                if let self {
+                    self.takeSound = self.carriedSound + (session.sound() ?? SpokenTake(samples: []))
+                }
                 await self?.deliver(LiveTranscript.join(carried, text))
             } catch {
                 self?.fail(error)
@@ -460,51 +547,73 @@ public final class DictationController {
     // MARK: Switching the model
 
     /// The pill's model switch: another model listens from here on, and stays chosen for the next dictations. The
-    /// words heard so far stay, and the new model hears what follows.
+    /// words heard so far stay, and the new model hears what follows. During a take started with an extra key, the
+    /// switch lasts for that take only, and the new model keeps the key's language if it knows it.
     public func switchModel(to newModel: DictationModel) {
         guard newModel != model, readyModels.contains(newModel), field == nil, phase == .listening,
               switchTask == nil, let previous = session else { return }
-        var stored = (try? services.settings.preferences()) ?? preferences
-        stored.dictationModel = newModel
-        try? services.settings.setPreferences(stored)
-        preferences.dictationModel = newModel
+        if keyTake == nil {
+            var stored = (try? services.settings.preferences()) ?? preferences
+            stored.dictationModel = newModel
+            try? services.settings.setPreferences(stored)
+            preferences.dictationModel = newModel
+        }
         model = newModel
         modelName = newModel.displayName
         listeningModel = newModel
+        listenAgain(after: previous, wanting: keyTake?.language)
+    }
 
+    /// The pill's language list: the model listens for another language from here on, keeping the words heard so
+    /// far. The choice stays for the model's next dictations, except during a take started with an extra key.
+    public func switchLanguage(to newLanguage: DictationLanguage) {
+        let known = (languageChoices + otherLanguages).first { $0.language == newLanguage }
+        guard newLanguage != language, let known, !known.needsDownload, field == nil, phase == .listening,
+              switchTask == nil, let previous = session else { return }
+        if keyTake == nil {
+            var stored = (try? services.settings.preferences()) ?? preferences
+            stored.setDictationLanguage(newLanguage, for: model)
+            try? services.settings.setPreferences(stored)
+            preferences.setDictationLanguage(newLanguage, for: model)
+        }
+        listeningLanguage = newLanguage
+        listenAgain(after: previous, wanting: newLanguage)
+    }
+
+    /// The old session settles the words it heard and lets go of the microphone; then the new one listens.
+    private func listenAgain(after previous: any DictationSession, wanting wanted: DictationLanguage?) {
         session = nil
         updatesTask?.cancel()
         updatesTask = nil
         isLoadingModel = true
         switchTask = Task { [weak self] in
-            // The old model settles the last words it heard before it lets go of the microphone.
             let heard = (try? await previous.finish()) ?? ""
-            await self?.listenAfterSwitch(heard: heard)
+            let sound = previous.sound()
+            await self?.listenAfterSwitch(heard: heard, sound: sound, wanting: wanted)
         }
     }
 
-    private func listenAfterSwitch(heard: String) async {
+    private func listenAfterSwitch(heard: String, sound: SpokenTake?, wanting wanted: DictationLanguage?) async {
         guard phase == .listening, let speech = services.speech else {
             switchTask = nil
             return
         }
         carriedText = LiveTranscript.join(carriedText, heard)
+        if let sound { carriedSound = carriedSound + sound }
         transcript = LiveTranscript(confirmed: tidy(carriedText))
         if finishAfterSwitch {
             finishAfterSwitch = false
             switchTask = nil
             isLoadingModel = false
             phase = .finishing
+            takeSound = carriedSound
             await deliver(carriedText)
             return
         }
-        let language: DictationLanguage
-        if let chosen = preferences.dictationLanguage(for: model) {
-            language = chosen
-        } else {
-            language = await speech.defaultLanguage(for: model)
-        }
+        let language = await self.language(for: model, wanting: wanted, speech: speech)
         self.language = language
+        listeningLanguage = language
+        refreshLanguages(of: model, speech: speech)
         do {
             let session = try await speech.startSession(model: model, language: language, words: words)
             guard phase == .listening, !Task.isCancelled else {
@@ -529,13 +638,70 @@ public final class DictationController {
         }
     }
 
+    /// The language a model listens for: the one wanted, or one with the same code, if the model knows it;
+    /// otherwise the one chosen for the model in Settings, or its own default.
+    private func language(
+        for model: DictationModel, wanting wanted: DictationLanguage?, speech: any SpeechRecognizing
+    ) async -> DictationLanguage {
+        if let wanted {
+            let known = await speech.languages(for: model)
+            if known.contains(wanted) { return wanted }
+            if !wanted.isAutomatic, let same = known.first(where: { !$0.isAutomatic && $0.code == wanted.code }) {
+                return same
+            }
+        }
+        if let chosen = preferences.dictationLanguage(for: model) { return chosen }
+        return await speech.defaultLanguage(for: model)
+    }
+
+    /// The chip's list of languages for the model listening: Automatic where it can work the language out, then the
+    /// person's languages it knows, in the order macOS lists them. The rest go under Other….
+    private func refreshLanguages(of model: DictationModel, speech: any SpeechRecognizing) {
+        languagesTask?.cancel()
+        guard showsModelSwitch, field == nil else {
+            languageChoices = []
+            otherLanguages = []
+            return
+        }
+        let person = personLanguages
+        let current = language
+        languagesTask = Task { [weak self] in
+            let known = await speech.languages(for: model)
+            var theirs: [LanguageChoice] = []
+            if known.contains(.automatic) {
+                theirs.append(LanguageChoice(language: .automatic, name: "Automatic", needsDownload: false))
+            }
+            var used: Set<String> = [DictationLanguage.automatic.id]
+            for code in person {
+                let matches = known.filter { !$0.isAutomatic && $0.code == code }
+                guard let language = matches.first(where: { $0 == current }) ?? matches.first else { continue }
+                // Apple's model downloads each language once, in Settings: switching to one it lacks would stall.
+                var needsDownload = false
+                if model == .apple {
+                    needsDownload = await speech.status(of: model, language: language) != .ready
+                }
+                theirs.append(LanguageChoice(language: language, name: language.nativeName, needsDownload: needsDownload))
+                used.insert(language.id)
+            }
+            let others = known
+                .filter { !used.contains($0.id) }
+                .map { LanguageChoice(language: $0, name: $0.displayName, needsDownload: false) }
+            guard !Task.isCancelled, let self, self.model == model else { return }
+            self.languageChoices = theirs
+            self.otherLanguages = others
+        }
+    }
+
     /// Which models can listen, asked of each with its language, while the dictation starts. Only for the switch.
     private func refreshReadyModels(_ preferences: AppPreferences) {
         readyTask?.cancel()
         readyModels = []
+        theirLanguagesByModel = [:]
         guard preferences.showsModelSwitch, let speech = services.speech else { return }
+        let person = personLanguages
         readyTask = Task { [weak self] in
             var ready: [DictationModel] = []
+            var theirs: [DictationModel: String] = [:]
             for model in DictationModel.allCases {
                 let language: DictationLanguage
                 if let chosen = preferences.dictationLanguage(for: model) {
@@ -545,10 +711,15 @@ public final class DictationController {
                 }
                 if case .ready = await speech.status(of: model, language: language) {
                     ready.append(model)
+                    let codes = Set(await speech.spokenLanguages(of: model).map(DictationLanguage.code(of:)))
+                    theirs[model] = person.filter(codes.contains)
+                        .map { DictationLanguage(id: $0).nativeName }
+                        .joined(separator: ", ")
                 }
                 guard !Task.isCancelled else { return }
             }
             self?.readyModels = ready
+            self?.theirLanguagesByModel = theirs
         }
     }
 
@@ -568,6 +739,9 @@ public final class DictationController {
             level = value
         case .loadingModel(let loading):
             isLoadingModel = loading
+        case .heardLanguage(let heard):
+            // Automatic worked the language out: the chip names it, and the transcript keeps it.
+            listeningLanguage = heard
         }
     }
 
@@ -637,7 +811,12 @@ public final class DictationController {
 
         var putIn = text
         var said: String?
-        if let offer = tidyOffer, offer.choice != .asSaid, DictationCount.words(in: text) >= DictationTidy.fewestWords {
+        if let writeInMissing {
+            pendingTidyLine = TidyLine(
+                text: "Put in as said: \(writeInMissing)", heard: nil, pasted: text, app: targetApp, pressedReturn: false
+            )
+        }
+        if let offer = tidyOffer, offer.tidies(text) {
             isTidying = true
             let outcome = await tidy(text, with: offer)
             isTidying = false
@@ -648,7 +827,7 @@ public final class DictationController {
                 putIn = tidied
                 said = text
                 pendingTidyLine = TidyLine(
-                    text: offer.choice == .asWritten ? "Tidied" : "Tidied in \(offer.label)",
+                    text: Self.lineText(for: offer),
                     heard: text, pasted: tidied, app: targetApp, pressedReturn: false
                 )
             case .tidied:
@@ -697,35 +876,50 @@ public final class DictationController {
     private func prepareTidy(_ preferences: AppPreferences) {
         tidyOffer = nil
         tidyOptions = []
-        guard field == nil, purpose == .words, preferences.tidiesDictation else { return }
+        let writesIn = keyTake?.writesIn
+        guard field == nil, purpose == .words, preferences.tidiesDictation || writesIn != nil else { return }
         let hasKey = (try? services.apiKeys.hasAPIKey()) ?? false
         guard let model = DictationTidy.model(
             engine: preferences.tidyEngine,
             appleUnavailable: services.writing.unavailableReason(for: .appleOnDevice),
             hasAPIKey: hasKey
-        ) else { return }
+        ) else {
+            if let writesIn {
+                writeInMissing = "no model can write it in \(DictationLanguage(id: writesIn).displayName)"
+            }
+            return
+        }
         let styles = (try? services.styles.loadStyles()) ?? []
-        let choice = DictationTidy.choice(for: targetApp, styles: styles, preferences: preferences, store: services.styles)
-        tidyOptions = DictationTidy.options(styles: styles)
+        var choice = DictationTidy.choice(for: targetApp, styles: styles, preferences: preferences, store: services.styles)
+        // Writing in another language can't be done as said, so As said becomes As written for this key.
+        if writesIn != nil, choice == .asSaid { choice = .asWritten }
+        tidyOptions = DictationTidy.options(styles: styles, writing: writesIn != nil)
         tidyOffer = TidyOffer(
             choice: choice,
-            label: DictationTidy.label(of: choice, styles: styles),
+            label: DictationTidy.label(of: choice, styles: styles, writingIn: writesIn),
             appKey: TemplateMemory.key(for: targetApp),
             model: model,
-            style: styles.first { TidyChoice.style($0.id) == choice }
+            style: styles.first { TidyChoice.style($0.id) == choice },
+            writesIn: writesIn
         )
+    }
+
+    /// The line after tidied words went in.
+    static func lineText(for offer: TidyOffer) -> String {
+        if let writesIn = offer.writesIn { return "Written in \(DictationLanguage(id: writesIn).displayName)" }
+        return offer.choice == .asWritten ? "Tidied" : "Tidied in \(offer.label)"
     }
 
     /// The tag's list: tidies this dictation another way, and the next ones in this app too.
     public func chooseTidy(_ choice: TidyChoice) {
-        guard var offer = tidyOffer, offersTidyChoice else { return }
+        guard var offer = tidyOffer, offersTidyChoice, offer.writesIn == nil || choice != .asSaid else { return }
         var stored = (try? services.settings.preferences()) ?? preferences
         stored.tidyChoices[offer.appKey] = choice
         try? services.settings.setPreferences(stored)
         preferences.tidyChoices[offer.appKey] = choice
         let styles = (try? services.styles.loadStyles()) ?? []
         offer.choice = choice
-        offer.label = DictationTidy.label(of: choice, styles: styles)
+        offer.label = DictationTidy.label(of: choice, styles: styles, writingIn: offer.writesIn)
         offer.style = styles.first { TidyChoice.style($0.id) == choice }
         tidyOffer = offer
     }
@@ -741,8 +935,10 @@ public final class DictationController {
         } else {
             return .asSaid("the Claude key couldn't be read")
         }
+        // The model is told the language's English name, which every model knows.
+        let writingIn = offer.writesIn.map { Locale(identifier: "en").localizedString(forLanguageCode: $0) ?? $0 }
         let request = WritingRequest(
-            task: .tidy(text: text),
+            task: .tidy(text: text, writingIn: writingIn),
             style: offer.choice == .asWritten ? nil : offer.style,
             model: offer.model,
             quality: preferences.quality
@@ -785,7 +981,8 @@ public final class DictationController {
         let tidied = ResultCleaner.clean(draft, source: text).text.trimmingCharacters(in: .whitespacesAndNewlines)
         recordTidy(model: offer.model)
         guard !tidied.isEmpty else { return .asSaid("the tidy came back empty") }
-        guard !DictationTidy.changedTooMuch(from: text, to: tidied) else {
+        // Written in another language, every word changes, as it should.
+        guard offer.writesIn != nil || !DictationTidy.changedTooMuch(from: text, to: tidied) else {
             return .asSaid("the tidy changed too much")
         }
         return .tidied(tidied)
@@ -854,6 +1051,137 @@ public final class DictationController {
         }
     }
 
+    // MARK: Hearing the last take again
+
+    /// Keeps the take's sound in memory for a minute, so another model can hear it again, when the words went
+    /// into an app and another model is ready. Returns whether it was kept.
+    private func keepLastTake(pasted: String, pressedReturn: Bool) -> Bool {
+        guard let sound = takeSound, !sound.isEmpty, purpose == .words, field == nil, showsModelSwitch else {
+            return false
+        }
+        let others = readyModels.filter { $0 != model }
+        guard !others.isEmpty else { return false }
+        lastTake = LastTake(
+            sound: sound, model: model, language: language, pasted: pasted, app: targetApp,
+            pressedReturn: pressedReturn, offer: tidyOffer, saved: savedDictation
+        )
+        hearAgainModels = others
+        lastTakeTask?.cancel()
+        let keptFor = lastTakeKeptFor
+        lastTakeTask = Task { [weak self] in
+            try? await Task.sleep(for: keptFor)
+            guard !Task.isCancelled, let self, !self.isHearingAgain else { return }
+            self.forgetLastTake()
+        }
+        return true
+    }
+
+    /// The sound is let go: after the minute, at the next take, or when OmanAI quits.
+    private func forgetLastTake() {
+        lastTakeTask?.cancel()
+        lastTakeTask = nil
+        lastTake = nil
+        hearAgainModels = []
+    }
+
+    /// The list on the line after the words went in is open: the line stays until it closes.
+    public func keepLineOpen(_ open: Bool) {
+        guard phase == .idle, tidyLine != nil, !isHearingAgain else { return }
+        noticeTask?.cancel()
+        guard !open else { return }
+        hideLine(after: tidyTiming.lineShownFor)
+    }
+
+    private func hideLine(after delay: Duration) {
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled, self.phase == .idle else { return }
+            self.tidyLine = nil
+            self.presenter?.hideDictationPill()
+        }
+    }
+
+    /// Another model hears the last take again, from its kept sound. Its words take the place of the ones put in,
+    /// if the same field still has the cursor right after them; otherwise, or after Return, they are copied.
+    public func hearAgain(with newModel: DictationModel) {
+        guard phase == .idle, !isHearingAgain, var take = lastTake, hearAgainModels.contains(newModel),
+              let speech = services.speech else { return }
+        noticeTask?.cancel()
+        isHearingAgain = true
+        var line = tidyLine ?? TidyLine(text: "", heard: nil, pasted: take.pasted, app: take.app, pressedReturn: take.pressedReturn)
+        line.heard = nil
+        line.text = "Hearing it with \(newModel.shortName)…"
+        tidyLine = line
+        presenter?.showDictationPill(at: position)
+        noticeTask = Task { [weak self] in
+            guard let self else { return }
+            let language = await self.language(for: newModel, wanting: take.language, speech: speech)
+            let heard: String
+            do {
+                heard = try await speech.hearAgain(take.sound, model: newModel, language: language, words: words)
+            } catch {
+                let message = (error as? DictationError)?.message ?? error.localizedDescription
+                await self.endHearingAgain(saying: "\(newModel.shortName) couldn't hear it: \(message)")
+                return
+            }
+            let text = tidy(heard.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard !text.isEmpty else {
+                await self.endHearingAgain(saying: "\(newModel.shortName) heard no words")
+                return
+            }
+            var putIn = text
+            if let offer = take.offer, offer.tidies(text), case .tidied(let tidied) = await tidy(text, with: offer) {
+                putIn = tidied
+            }
+            let replacement = preferences.addsSpaceAfterDictation ? putIn + " " : putIn
+            var putBack = false
+            if !take.pressedReturn, let app = take.app {
+                putBack = await services.system.takeBack(take.pasted, with: replacement, in: app) == .inserted
+            }
+            guard !Task.isCancelled else { return }
+            if putBack {
+                take.pasted = replacement
+            } else {
+                services.system.copyToClipboard(putIn)
+            }
+            lastText = putIn
+            take.saved = replaceTranscript(take.saved, with: putIn, heard: putIn == text ? nil : text, model: newModel, language: language)
+            hearAgainModels = hearAgainModels.filter { $0 != newModel } + [take.model]
+            take.model = newModel
+            take.language = language
+            lastTake = take
+            await self.endHearingAgain(
+                saying: putBack ? "Heard again by \(newModel.shortName)" : "Copied what \(newModel.shortName) heard"
+            )
+        }
+    }
+
+    private func endHearingAgain(saying text: String) async {
+        isHearingAgain = false
+        tidyLine?.text = text
+        hideLine(after: tidyTiming.lineShownFor)
+    }
+
+    /// The transcript kept of the take now holds what the other model heard.
+    private func replaceTranscript(
+        _ saved: SavedDictation?, with text: String, heard: String?, model: DictationModel, language: DictationLanguage
+    ) -> SavedDictation? {
+        guard let saved, let store = services.dictations else { return saved }
+        let replacement = SavedDictation(
+            id: saved.id, date: saved.date, text: text, duration: saved.duration, model: model.rawValue,
+            language: language.isAutomatic ? saved.language : language.id, appName: saved.appName, heardText: heard
+        )
+        do {
+            try store.deleteDictation(id: saved.id)
+            try store.saveDictation(replacement)
+            return replacement
+        } catch {
+            dictationLog.error("Replacing a transcript failed: \(error.localizedDescription, privacy: .public)")
+            return saved
+        }
+    }
+
     /// Pastes the words at the cursor of the app in front, with a space after them and Return if Settings says so.
     private func paste(_ text: String) async {
         let pasted = preferences.addsSpaceAfterDictation ? text + " " : text
@@ -870,6 +1198,13 @@ public final class DictationController {
             var line = pendingTidyLine
             line?.pasted = pasted
             line?.pressedReturn = preferences.dictationSubmit != .off
+            if keepLastTake(pasted: pasted, pressedReturn: preferences.dictationSubmit != .off), line == nil {
+                // A moment to hear the words again with another model.
+                line = TidyLine(
+                    text: "Put in", heard: nil, pasted: pasted, app: targetApp,
+                    pressedReturn: preferences.dictationSubmit != .off
+                )
+            }
             end(showing: line)
         case .permissionMissing:
             services.system.copyToClipboard(text)
@@ -936,10 +1271,11 @@ public final class DictationController {
             text: text,
             duration: duration,
             model: model.rawValue,
-            language: language.isAutomatic ? nil : language.id,
+            language: language.isAutomatic ? (listeningLanguage.isAutomatic ? nil : listeningLanguage.id) : language.id,
             appName: appName,
             heardText: heard
         )
+        savedDictation = nil
         do {
             // Counted whatever is kept: the numbers in OmanAI's window need no words.
             try store.recordDictationCount(DictationCount(
@@ -947,6 +1283,7 @@ public final class DictationController {
             ))
             guard history != .off else { return }
             try store.saveDictation(dictation)
+            savedDictation = dictation
             if let limit = history.limit {
                 try store.trimDictations(keepingNewest: limit)
             }
@@ -981,6 +1318,10 @@ public final class DictationController {
         holdTask?.cancel()
         holdTask = nil
         heldText = nil
+        takeSound = nil
+        carriedSound = SpokenTake(samples: [])
+        languagesTask?.cancel()
+        languagesTask = nil
         // Accessibility support switched on in apps while words waited goes back off, however the wait ended.
         services.system.switchOffFocusReporting()
         restoreOutput()
@@ -1024,13 +1365,7 @@ public final class DictationController {
             field = nil
             tidyLine = line
             presenter?.showDictationPill(at: position)
-            let shownFor = tidyTiming.lineShownFor
-            noticeTask = Task { [weak self] in
-                try? await Task.sleep(for: shownFor)
-                guard let self, !Task.isCancelled, self.phase == .idle else { return }
-                self.tidyLine = nil
-                self.presenter?.hideDictationPill()
-            }
+            hideLine(after: tidyTiming.lineShownFor)
             return
         }
         guard let message else {

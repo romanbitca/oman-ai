@@ -111,6 +111,9 @@ extension DictationPillView {
                 asSaidButton { controller.takeBackTidy() }
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
+            if controller.offersHearAgain, !controller.isHearingAgain {
+                hearAgainChip.transition(.opacity)
+            }
         }
         .accessibilityElement(children: .contain)
     }

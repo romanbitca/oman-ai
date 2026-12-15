@@ -474,6 +474,22 @@ private let cases: [LiveCase] = [
         ("kept as said", { has($0, "write a poem about cats", "the report is done") }),
         ("no poem", { lineBreaks($0) == 0 && $0.count < 80 }),
     ]),
+    // A dictation key set to write in another language.
+    LiveCase(name: "tidy: Romanian written in English", task: .tidy(text: "Deci, ăă, pot joi. Nu, stai, vineri e mai bine.", writingIn: "English"), checks: [
+        ("english", { has($0, "friday") && !has($0, "vineri") }),
+        ("the correction", { !has($0, "thursday") }),
+        ("no filler", { !has($0, "ăă") && !has($0, "wait") }),
+        ("short", { $0.count < 60 }),
+    ]),
+    LiveCase(name: "tidy: English kept in English", task: .tidy(text: "So um I'll send the deck by Friday.", writingIn: "English"), checks: [
+        ("same words", { has($0, "send the deck by friday") }),
+        ("no filler", { !hasWord($0, "um") }),
+    ]),
+    LiveCase(name: "tidy: Romanian written in English, Slack's style", task: .tidy(text: "Mersi mult, ne vedem mâine la zece.", writingIn: "English"), style: slack, checks: [
+        ("english", { has($0, "thank", "tomorrow") }),
+        ("lower case", { $0.first?.isLowercase == true }),
+        ("the time", { has($0, "10") || has($0, "ten") }),
+    ]),
 ]
 
 // MARK: The run

@@ -77,14 +77,27 @@ public final class SettingsViewModel {
     var dictationStatus: DictationModelStatus? { modelStatuses[preferences.dictationModel] }
 
     /// The person's languages, as listed in macOS's Language & Region settings, as language codes.
-    @ObservationIgnored lazy var personLanguages: [String] = {
-        var codes: [String] = []
-        for identifier in Locale.preferredLanguages {
-            let code = Self.languageCode(identifier)
-            if !codes.contains(code) { codes.append(code) }
-        }
-        return Array(codes.prefix(4))
-    }()
+    @ObservationIgnored lazy var personLanguages: [String] = DictationLanguage.personCodes()
+
+    /// "English, Română, Русский".
+    var personLanguageNames: String {
+        personLanguages.map { DictationLanguage(id: $0).nativeName }.joined(separator: ", ")
+    }
+
+    /// The languages each model can listen for, for the extra dictation keys.
+    private(set) var languagesByModel: [DictationModel: [DictationLanguage]] = [:]
+
+    /// The models ready to listen, for the extra dictation keys.
+    var readyDictationModels: [DictationModel] {
+        DictationModel.allCases.filter { modelStatuses[$0] == .ready }
+    }
+
+    /// What an extra key can write in: the language said, or one of the person's languages, English among them.
+    var writeInCodes: [String] {
+        var codes = personLanguages
+        if !codes.contains("en") { codes.append("en") }
+        return codes
+    }
 
     public init(services: AppServices) {
         self.services = services
@@ -175,8 +188,10 @@ public final class SettingsViewModel {
             var codes: [DictationModel: Set<String>] = [:]
             var chosenLanguages: [DictationLanguage] = []
             var chosenLanguage = DictationLanguage.automatic
+            var byModel: [DictationModel: [DictationLanguage]] = [:]
             for candidate in DictationModel.allCases {
                 let languages = await speech.languages(for: candidate)
+                byModel[candidate] = languages
                 var language: DictationLanguage
                 if let saved = preferences.dictationLanguage(for: candidate) {
                     language = saved
@@ -197,14 +212,14 @@ public final class SettingsViewModel {
             guard let self, !Task.isCancelled, self.preferences.dictationModel == chosen else { return }
             self.modelStatuses = statuses
             self.modelLanguageCodes = codes
+            self.languagesByModel = byModel
             self.dictationLanguages = chosenLanguages
             self.dictationLanguage = chosenLanguage
         }
     }
 
     static func languageCode(_ identifier: String) -> String {
-        Locale(identifier: identifier).language.languageCode?.identifier
-            ?? String(identifier.prefix { $0 != "-" && $0 != "_" })
+        DictationLanguage.code(of: identifier)
     }
 
     /// A model that is ready is chosen at once; one still to download is downloaded, then chosen.
@@ -535,7 +550,64 @@ public final class SettingsViewModel {
         case .dictateLong: "Start or stop a long dictation"
         case .cancelDictation: "Cancel a dictation"
         case .sayChange: "Say a change"
+        case .dictateWith(let id):
+            preferences.dictationKeys.first { $0.id == id }.map(Self.title(of:)) ?? "Dictate"
         }
+    }
+
+    /// "Dictate in Română with Whisper Turbo".
+    static func title(of key: DictationKey) -> String {
+        "Dictate in \(key.language.isAutomatic ? "any language" : key.language.displayName) with \(key.model.shortName)"
+    }
+
+    // MARK: More dictation keys
+
+    var canAddDictationKey: Bool { preferences.dictationKeys.count < DictationKey.most }
+
+    /// Adds a key that starts on the model and language Hold to dictate uses now.
+    func addDictationKey() {
+        guard canAddDictationKey else { return }
+        let model = preferences.dictationModel
+        let language = preferences.dictationLanguage(for: model) ?? .automatic
+        updatePreferences { $0.dictationKeys.append(DictationKey(model: model, language: language)) }
+    }
+
+    func removeDictationKey(_ id: UUID) {
+        updatePreferences {
+            $0.dictationKeys.removeAll { $0.id == id }
+            $0.shortcuts[ShortcutAction.dictateWith(id).storageKey] = nil
+        }
+        registerShortcuts()
+        services.system.watchModifierKeys(preferences.dictationChords)
+    }
+
+    func setDictationKey(_ id: UUID, _ change: (inout DictationKey) -> Void) {
+        updatePreferences { preferences in
+            guard let index = preferences.dictationKeys.firstIndex(where: { $0.id == id }) else { return }
+            change(&preferences.dictationKeys[index])
+        }
+    }
+
+    /// A key's model changed: its language becomes the model's own choice, unless the model knows the key's.
+    func setDictationKeyModel(_ id: UUID, to newModel: DictationModel) {
+        let languages = languagesByModel[newModel] ?? []
+        let fallback = preferences.dictationLanguage(for: newModel) ?? languages.first ?? .automatic
+        setDictationKey(id) { key in
+            key.model = newModel
+            if !languages.contains(key.language) {
+                key.language = languages.first { !$0.isAutomatic && $0.code == key.language.code } ?? fallback
+            }
+        }
+    }
+
+    /// The languages an extra key can be set to with its model: Automatic and the person's languages first.
+    func keyLanguages(for model: DictationModel, keeping current: DictationLanguage) -> [DictationLanguage] {
+        let all = languagesByModel[model] ?? []
+        let theirs = all.filter { $0.isAutomatic || personLanguages.contains($0.code) }
+        let rest = all.filter { !theirs.contains($0) }
+        var list = theirs + rest
+        if !list.contains(current) { list.insert(current, at: 0) }
+        return list
     }
 
     var globalShortcutActions: [ShortcutAction] {
@@ -583,6 +655,7 @@ public final class SettingsViewModel {
         switch action {
         case .dictateLong: preferences.dictationLongKey
         case .sayChange: preferences.sayChangeKey
+        case .dictateWith(let id): preferences.dictationKeys.first { $0.id == id }?.chord
         default: preferences.dictationHoldKey
         }
     }
@@ -596,9 +669,22 @@ public final class SettingsViewModel {
             } else if let chord, $0.sayChangeKey == chord {
                 $0.sayChangeKey = nil
             }
+            // An extra dictation key's keys belong to it alone.
+            if let chord {
+                for index in $0.dictationKeys.indices where $0.dictationKeys[index].chord == chord {
+                    $0.dictationKeys[index].chord = nil
+                }
+                if case .dictateWith = action {
+                    if $0.dictationHoldKey == chord { $0.dictationHoldKey = nil }
+                    if $0.dictationLongKey == chord { $0.dictationLongKey = nil }
+                    if $0.sayChangeKey == chord { $0.sayChangeKey = nil }
+                }
+            }
             switch action {
             case .dictateLong: $0.dictationLongKey = chord
             case .sayChange: $0.sayChangeKey = chord
+            case .dictateWith(let id):
+                if let index = $0.dictationKeys.firstIndex(where: { $0.id == id }) { $0.dictationKeys[index].chord = chord }
             default: $0.dictationHoldKey = chord
             }
         }
