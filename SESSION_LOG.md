@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — OmanAI's window redesign (W21), step 1 of the meetings build
+
+- Branch `claude/project-thread-qs93r0`, from `main` at cefa025. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
+- Home takes the quiet tiles look (direction A): white cards, one blue accent, a line that stops at today. Its list is Recent Dictations, keeping the last-5 limit; a Dictations page lists every transcript
+- The pages sit in a sidebar (default) or as tabs in the toolbar, chosen in Settings, General, Layout, with a drawing of each; an open window switches at once
+- Tests: 2 new, 813 in all, every one passing after the toolbar test was updated for the sidebar layout; the Mac and iPhone apps build. Pictures drawn off-screen looked right; nothing seen in a real window. Not merged or released
+
+---
+
 ## 2026-12-15 — `iphone` (PR #29) rebased onto `main`
 
 - Rebased the nine commits of `iphone` onto `main` at 829af47. Conflicts: `DictationSettingsView.swift` kept main's Paste a List sheet inside the iPhone's `#if os(macOS)`; General Settings kept main's "OmanAI's window" section and the iPhone's iCloud section after it; KNOWN_ISSUES.md and SESSION_LOG.md kept both sides, newest first. DECISIONS.md and PLAN.md merged by themselves

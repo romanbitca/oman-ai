@@ -126,7 +126,7 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
 
     // MARK: Toolbar
 
-    private static let periodTitles = ["Week", "Month", "All Time"]
+    private static let periodTitles = HomeSummary.Period.allCases.map(\.chipTitle)
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         switch layout {

@@ -32,7 +32,7 @@ struct HomeView: View {
                         .contentTransition(.opacity)
                     Spacer(minLength: 8)
                     if showsPeriodChips {
-                        HomeChips(values: HomeSummary.Period.allCases, selection: $model.period) { $0.title }
+                        HomeChips(values: HomeSummary.Period.allCases, selection: $model.period) { $0.chipTitle }
                     } else if let range = model.periodRange {
                         Text(range)
                             .font(.system(size: 14))

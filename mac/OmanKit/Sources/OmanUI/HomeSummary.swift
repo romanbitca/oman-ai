@@ -16,6 +16,15 @@ struct HomeSummary: Equatable {
             case .all: "All time"
             }
         }
+
+        /// On the control that chooses the stretch, in the toolbar or beside the title.
+        var chipTitle: String {
+            switch self {
+            case .week: "Week"
+            case .month: "Month"
+            case .all: "All Time"
+            }
+        }
     }
 
     enum StepLength: Equatable { case day, week, month }
