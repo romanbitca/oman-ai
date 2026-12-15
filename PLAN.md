@@ -2,7 +2,7 @@
 
 Phased roadmap. Mark each phase with status: [TODO], [IN PROGRESS], [DONE date], [BLOCKED reason].
 
-W1 to W15 are marked done with the date their work reached a release: 0.4.6 on 16 November 2026, and W12's model switch, merged on 30 November, in 0.4.7. What hasn't been tried on screen for each is in KNOWN_ISSUES.md.
+W1 to W15 are marked done with the date their work reached a release: 0.4.6 on 16 November 2026, and W12's model switch, merged on 30 November, in 0.4.8, since 0.4.7 was never published. W16 to W19 and the Mac half of W20 are in 0.4.8 too. What hasn't been tried on screen for each is in KNOWN_ISSUES.md.
 
 ---
 
@@ -211,7 +211,7 @@ Acceptance:
 
 ---
 
-## W16: Say a change [IN PROGRESS]
+## W16: Say a change [DONE 2026-12-15]
 
 A shortcut held over selected text listens for an edit, runs it, and shows the result in the pill before it goes in. With nothing selected the words become a Compose request at the cursor. Details in `reports/OmanAI next five features.md`, build 1.
 
@@ -222,21 +222,21 @@ Acceptance:
 - Nothing is pasted if the selection changed; ⌘Z in the app brings back what was there
 - Show Last Change opens the last change in the panel
 
-## W17: Tidy what I say [TODO]
+## W17: Tidy what I say [DONE 2026-12-15]
 
 Each dictation is proofread for speech in the style remembered for its app before it goes in, with the words as said one click back. On by default (DECISIONS.md, 2026-12-15).
 
-## W18: The language beside the model [TODO]
+## W18: The language beside the model [DONE 2026-12-15]
 
 The pill's chip names and switches the language as well as the model; extra dictation keys each have a language and a model; Automatic can be limited to the person's languages; a key can write in another language.
 
-## W19: Your words that learn [TODO]
+## W19: Your words that learn [DONE 2026-12-15]
 
 Spellings learned from the fixes the person makes, kept in Your words and used by dictation and the writing tools.
 
-## W20: Shortcuts, Control Center and the Action button [TODO]
+## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
-OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone.
+OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).
 
 ---
 
