@@ -681,3 +681,12 @@ The maintainer reported that the window's list of transcripts, 229 of them, lagg
 - **Opening the window starts again from the first few.** Coming back to it from another app keeps what was shown, so a list someone opened up doesn't close while they look elsewhere.
 - **Settings, General, has "Transcripts shown" under "OmanAI's window": the last 5, 10, 20 or 50, 5 by default.** There is no "all", which would bring the lag back; Show More reaches every one. A change shows the next time the window becomes the front window. A saved count that isn't one of these falls back to 5.
 - The rows stay in the page's own scroll view rather than a lazy list: with at most 50 at first, laying them out is cheap, and the page keeps scrolling as one.
+
+## 2026-12-15 — Three open choices for the next five features
+
+The maintainer asked for the open choices in "OmanAI next five features" to be decided rather than asked. The choices below are the assistant's.
+
+- **Tidy what I say is on by default.** A pass nobody turns on helps nobody. It starts with As written, so the person's own habits, lower case included, are kept; it runs on Apple's model where Apple Intelligence is on, otherwise on Claude when a key is saved, and with neither it stays off and the Words page says why. Terminals start on As said. The raw words are one click back for four seconds, and the transcript keeps both texts. This supersedes "Off at first" in the report.
+- **The last take is kept for one minute,** in memory only, so it can be heard again by another model from the pill's chip. The sound is never written to disk, and it is gone after the minute, after the next take, or when OmanAI quits. "The sound is never kept" in W12 still holds for anything stored.
+- **"Write it in" is allowed, as a choice the person makes on a dictation key.** The 12 November decision against translation stays for everything OmanAI does by itself: Proofread, Rewrite, Explain, Tidy and Automatic never change the language of the text. Only a key the person set to "Write it in" another language writes in that language, and the pill's tag says so during the take.
+- **Dependabot watches the website's nginx image,** once a month, and opens a pull request when a newer image than the pinned digest is out. The pin stays, so nothing changes until that pull request is merged, which redeploys the site and so waits for the maintainer.
