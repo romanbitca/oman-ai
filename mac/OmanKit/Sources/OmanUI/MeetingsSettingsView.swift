@@ -109,6 +109,34 @@ struct MeetingsSettingsView: View {
                 }
             }
 
+            Section("Claude Code access") {
+                Toggle(isOn: model.preference(\.meetingClaudeAccess)) {
+                    Text("Let Claude Code read meetings")
+                    Text(
+                        "Claude Code can list, search and read your transcripts, to summarize them or answer about "
+                            + "them. It can't change or delete anything, and nothing leaves this Mac but what Claude Code "
+                            + "sends to Claude."
+                    )
+                }
+                if model.preferences.meetingClaudeAccess {
+                    LabeledContent("Add it to Claude Code") {
+                        HStack(spacing: 8) {
+                            Text(Self.setupLine)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .textSelection(.enabled)
+                            Button(copiedSetup ? "Copied" : "Copy") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(Self.setupLine, forType: .string)
+                                copiedSetup = true
+                            }
+                        }
+                    }
+                }
+            }
+
             Section {
                 if !Self.canRecord {
                     SettingsError(text: "Recording meetings needs macOS 14.4 or later.")
@@ -124,6 +152,15 @@ struct MeetingsSettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    @State private var copiedSetup = false
+
+    /// The command that adds OmanAI's helper to Claude Code, for wherever this copy of OmanAI is.
+    static var setupLine: String {
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/omanai-mcp").path
+        let quoted = helper.contains(" ") ? "\"\(helper)\"" : helper
+        return "claude mcp add omanai -- \(quoted)"
     }
 
     private var exportFolderName: String {

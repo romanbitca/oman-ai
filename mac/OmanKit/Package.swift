@@ -12,6 +12,8 @@ let package = Package(
         .library(name: "OmanUI", targets: ["OmanUI"]),
         .library(name: "OmanSpeech", targets: ["OmanSpeech"]),
         .library(name: "OmanSync", targets: ["OmanSync"]),
+        .library(name: "OmanMCP", targets: ["OmanMCP"]),
+        .executable(name: "omanai-mcp", targets: ["omanai-mcp"]),
     ],
     dependencies: [
         // GRDB 7.12.0, pinned to its commit so a release never picks up code nobody chose.
@@ -44,11 +46,15 @@ let package = Package(
             ]
         ),
         .target(name: "OmanSync", dependencies: ["OmanCore"]),
+        // Claude Code's read-only access to the meetings, as the helper omanai-mcp inside OmanAI.app.
+        .target(name: "OmanMCP", dependencies: ["OmanCore", "OmanStorage"]),
+        .executableTarget(name: "omanai-mcp", dependencies: ["OmanMCP"]),
         .testTarget(name: "ClaudeAPITests", dependencies: ["ClaudeAPI"]),
         .testTarget(name: "OmanStorageTests", dependencies: ["OmanStorage"]),
         .testTarget(name: "SystemBridgeTests", dependencies: ["SystemBridge"]),
         .testTarget(name: "OmanUITests", dependencies: ["OmanUI"]),
         .testTarget(name: "OmanSpeechTests", dependencies: ["OmanSpeech"]),
         .testTarget(name: "OmanSyncTests", dependencies: ["OmanSync"]),
+        .testTarget(name: "OmanMCPTests", dependencies: ["OmanMCP", "OmanStorage"]),
     ]
 )
