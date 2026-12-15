@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — Open choices decided, PLAN.md brought up to date
+
+- The maintainer asked for the open items to be finished and the open choices decided. Tidy what I say is on by default, the last take is kept in memory for one minute, and "Write it in" is allowed only as a choice on a dictation key. See DECISIONS.md
+- PLAN.md marks W1 to W15 done with the date their work reached a release, and adds W16 to W20 for the next five features, W16 (Say a change) in progress
+- `.github/dependabot.yml` asks Dependabot for a monthly pull request when nginx publishes a newer image than `site/Dockerfile` pins
+- Still waiting for the maintainer: the PayPal address for the Donate button (`data-donate-url` in `site/index.html`)
+
+---
+
 ## 2026-11-30 — PRs #30 and #31 merged into `main`
 
 - The maintainer said yes to merging PR #30 (`pill-model-switch`, the instruction fix and the pill's model switch) and PR #31 (`panel-copied-at-top`, Copied at the top of a result). Both went in by fast-forward, #30 first; no release

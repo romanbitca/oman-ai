@@ -2,13 +2,15 @@
 
 Phased roadmap. Mark each phase with status: [TODO], [IN PROGRESS], [DONE date], [BLOCKED reason].
 
+W1 to W15 are marked done with the date their work reached a release: 0.4.6 on 16 November 2026, and W12's model switch, merged on 30 November, in 0.4.7. What hasn't been tried on screen for each is in KNOWN_ISSUES.md.
+
 ---
 
 # Writing tool (current focus)
 
 Native Swift menu bar app in `mac/`. See DECISIONS.md, 2026-11-10.
 
-## W1: Capture and replace [IN PROGRESS]
+## W1: Capture and replace [DONE 2026-11-16]
 
 Clicking the menu bar icon reads the selected text from the frontmost app without taking focus. Replace pastes over it and restores the clipboard.
 
@@ -18,7 +20,7 @@ Acceptance:
 - The clipboard holds its previous contents afterwards
 - If the selection changed, nothing is pasted and the panel says so
 
-## W2: Panel, Claude and Compose [IN PROGRESS]
+## W2: Panel, Claude and Compose [DONE 2026-11-16]
 
 Panel laid out like Apple's Writing Tools: Proofread, Rewrite, free-text instruction, Compose. Streaming result with Replace or Insert, Copy, Try again and a typed adjustment. API key and model picker in Settings, with Haiku 5.5 as the default model.
 
@@ -27,7 +29,7 @@ Acceptance:
 - With nothing selected the panel opens in Compose, and Insert pastes at the cursor
 - API errors appear in the panel and the original text is untouched
 
-## W3: Styles [IN PROGRESS]
+## W3: Styles [DONE 2026-11-16]
 
 Settings editor to create styles from pasted messages, with an optional note and a test sentence. Style buttons in the panel. The style chosen last in each app is preselected, As written included.
 
@@ -36,7 +38,7 @@ Acceptance:
 - A second request with the same style shows `cache_read_input_tokens > 0`
 - A rewrite sounds like the person who wrote the samples
 
-## W4: Context [IN PROGRESS]
+## W4: Context [DONE 2026-11-16]
 
 Paste box, Use clipboard, Pin, and a screenshot of the window being written in with a thumbnail preview.
 
@@ -45,7 +47,7 @@ Acceptance:
 - Only the source window is captured
 - Screen Recording permission is requested only on first use
 
-## W5: Finish [IN PROGRESS]
+## W5: Finish [DONE 2026-11-16]
 
 First-run setup in the panel, launch at login, signed build.
 
@@ -53,7 +55,7 @@ Acceptance:
 - A fresh install reaches a working rewrite by following the panel alone
 - Accessibility permission survives a rebuild
 
-## W6: Shortcuts, floating panel, on-device model [IN PROGRESS]
+## W6: Shortcuts, floating panel, on-device model [DONE 2026-11-16]
 
 Assignable global and result shortcuts, a redesigned Settings with more options, a pinned panel that works as a floating window, and Apple's on-device model as an alternative to Claude.
 
@@ -72,7 +74,7 @@ Acceptance:
 - An older installed version finds the new one and installs it, and Accessibility keeps working afterwards
 - Someone without an Apple Developer account can clone the repo, build it and run the tests
 
-## W8: Explain and spending [IN PROGRESS]
+## W8: Explain and spending [DONE 2026-11-16]
 
 An Explain action that tells the person how a reader will understand their text, smaller action buttons, and a Spending page in Settings with charts per day and per week.
 
@@ -82,7 +84,7 @@ Acceptance:
 - Proofread, Rewrite and Explain fit on one row
 - Spending shows today, this week, the last 14 days and the last 8 weeks, and a Claude request appears there straight after it finishes
 
-## W9: Choices in the panel, Settings and the icon [IN PROGRESS]
+## W9: Choices in the panel, Settings and the icon [DONE 2026-11-16]
 
 The panel hangs where Control Center does. Templates and context are plain choices that start nothing. Settings and the menu bar icon are redesigned from proposals the maintainer picks.
 
@@ -104,7 +106,7 @@ Everything below is parked until the writing tool ships. P1 and P2 produced an E
 
 ---
 
-## W10: Answers that hold up [IN PROGRESS]
+## W10: Answers that hold up [DONE 2026-11-16]
 
 The prompts are judged by what the real models answer, many times over, and not by one reply. On 12 November 2026 the maintainer said yes to the two changes a person can see, Proofread about a second slower on Haiku and As written keeping lower case, and they ship in 0.3.5.
 
@@ -119,7 +121,7 @@ Acceptance:
 
 ---
 
-## W11: What Proofread changed [IN PROGRESS]
+## W11: What Proofread changed [DONE 2026-11-16]
 
 After a proofread the panel shows what changed, in one of two ways chosen in Settings.
 
@@ -132,7 +134,7 @@ Acceptance:
 
 ---
 
-## W12: Dictation [IN PROGRESS]
+## W12: Dictation [DONE 2026-11-30]
 
 Speak instead of typing, in any app or in the panel, with the words shown live and turned into text on the Mac.
 
@@ -161,7 +163,7 @@ Acceptance:
 
 ---
 
-## W13: OmanAI's own window [IN PROGRESS]
+## W13: OmanAI's own window [DONE 2026-11-16]
 
 What OmanAI did for the person, in a window that opens when OmanAI is opened again or from the menu bar icon's menu.
 
@@ -179,7 +181,7 @@ Acceptance:
 
 ---
 
-## W14: Quick fix [IN PROGRESS]
+## W14: Quick fix [DONE 2026-11-16]
 
 An option on Proofread's global shortcut that corrects the selection and puts it back without opening the panel. See DECISIONS.md, 2026-11-13.
 
@@ -193,7 +195,7 @@ Acceptance:
 
 ---
 
-## W15: The person's own actions [IN PROGRESS]
+## W15: The person's own actions [DONE 2026-11-16]
 
 Instructions written once in Settings, such as "Make it shorter" or "Turn into bullet points", run on the selection from the panel or from a shortcut, as saved versions of Describe your change.
 
@@ -206,6 +208,35 @@ Acceptance:
 - An action's shortcut runs it on the selection from any app
 - Actions and their shortcuts are still there after OmanAI restarts, and a database from 0.4.5 opens with them
 - An action that asks for a length or a form, such as five words or one sentence, gets it, on dictated words too
+
+---
+
+## W16: Say a change [IN PROGRESS]
+
+A shortcut held over selected text listens for an edit, runs it, and shows the result in the pill before it goes in. With nothing selected the words become a Compose request at the cursor. Details in `reports/OmanAI next five features.md`, build 1.
+
+Acceptance:
+- Holding the Say a change keys over a selection in any app shows the pill listening for a change, and letting go writes the change in the style remembered for that app
+- Words naming Proofread, Rewrite, Explain or one of the person's actions run that action
+- The result shows in the pill with its changes marked; Replace or a tap of the key puts it in, Esc keeps the original, holding the key again changes the result further
+- Nothing is pasted if the selection changed; ⌘Z in the app brings back what was there
+- Show Last Change opens the last change in the panel
+
+## W17: Tidy what I say [TODO]
+
+Each dictation is proofread for speech in the style remembered for its app before it goes in, with the words as said one click back. On by default (DECISIONS.md, 2026-12-15).
+
+## W18: The language beside the model [TODO]
+
+The pill's chip names and switches the language as well as the model; extra dictation keys each have a language and a model; Automatic can be limited to the person's languages; a key can write in another language.
+
+## W19: Your words that learn [TODO]
+
+Spellings learned from the fixes the person makes, kept in Your words and used by dictation and the writing tools.
+
+## W20: Shortcuts, Control Center and the Action button [TODO]
+
+OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone.
 
 ---
 
