@@ -14,6 +14,13 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+---
+
+## 2026-12-15 — Backup file (W24, second part), step 6 of the meetings build
+
+- Same branch. Settings › General › Data has Export Data… and Import Data…, with the checkboxes of board 11. One .omanai file, JSON; the API key never goes in. Import adds what isn't here and deletes nothing
+- 4 new tests pass on Linux, 92 in all there; the sheets wait for the Mac. Still open in step 6: iCloud sync of meetings and chats
+
 ## 2026-12-15 — Talk time (W26), first part of step 5 of the meetings build
 
 - Same branch. A ready meeting shows each side's talk time and share, and a bar, as board 4 draws it; the export file has the same line. 2 new tests pass on Linux; the page waits for the Mac

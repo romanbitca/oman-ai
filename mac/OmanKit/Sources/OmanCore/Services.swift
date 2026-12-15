@@ -242,6 +242,8 @@ public struct AppServices {
     public let sync: (any CloudSyncing)?
     /// Records meetings, on the Mac.
     public let meetings: MeetingServices?
+    /// Writes and reads backup files, in Settings › General › Data.
+    public let backup: (any DataBackingUp)?
 
     public init(
         writing: any WritingService,
@@ -256,7 +258,8 @@ public struct AppServices {
         actions: (any ActionStore)? = nil,
         customActions: (any CustomActionStore)? = nil,
         sync: (any CloudSyncing)? = nil,
-        meetings: MeetingServices? = nil
+        meetings: MeetingServices? = nil,
+        backup: (any DataBackingUp)? = nil
     ) {
         self.writing = writing
         self.styles = styles
@@ -271,5 +274,6 @@ public struct AppServices {
         self.customActions = customActions
         self.sync = sync
         self.meetings = meetings
+        self.backup = backup
     }
 }
