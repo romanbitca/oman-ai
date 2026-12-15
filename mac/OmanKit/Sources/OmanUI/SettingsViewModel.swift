@@ -924,3 +924,38 @@ extension SettingsViewModel {
         return !(FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue)
     }
 }
+
+// MARK: - Backup file
+
+extension SettingsViewModel {
+    /// Whether this build can write backup files.
+    var offersBackup: Bool { services.backup != nil }
+
+    func backupSummary() -> [BackupPart: String] {
+        (try? services.backup?.backupSummary()) ?? [:]
+    }
+
+    /// The file's bytes, made off the main thread.
+    func exportBackup(_ parts: Set<BackupPart>, device: String?) async throws -> Data {
+        guard let backup = services.backup else { return Data() }
+        return try await Task.detached { try backup.exportBackup(parts, device: device) }.value
+    }
+
+    func readBackup(_ data: Data) async throws -> BackupFileInfo {
+        guard let backup = services.backup else { throw BackupError.notABackup }
+        return try await Task.detached { try backup.readBackup(data) }.value
+    }
+
+    /// Adds what the file holds and this Mac doesn't. Styles, actions and settings go through the stores that iCloud
+    /// watches; then every window shows what came in.
+    func importBackup(_ data: Data, parts: Set<BackupPart>) async throws -> [BackupPart: BackupCount] {
+        guard let backup = services.backup, let actions = services.customActions else { return [:] }
+        let styles = services.styles
+        let settings = services.settings
+        let counts = try await Task.detached {
+            try backup.importBackup(data, parts: parts, styles: styles, actions: actions, settings: settings)
+        }.value
+        NotificationCenter.default.post(name: HomeViewModel.dataDidImport, object: nil)
+        return counts
+    }
+}

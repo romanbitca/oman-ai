@@ -859,3 +859,13 @@ The maintainer wants no summaries in the app; Claude Code summarizes through MCP
 
 - **Talk time is the length of a side's turns,** so pauses count for no one. Shares are whole percents that add up to 100 (largest remainder). The side that talked most comes first; on a tie, You.
 - **Shown only for a ready meeting with turns,** as one line of names and one bar in the accent's shades, between the heading and the transcript. The export file's header gets the same numbers.
+
+## 2026-12-15 — Backup file (W24, second part)
+
+The maintainer asked for a backup file with checkboxes that never holds the API key, and an import that merges and skips duplicates. The details below are the assistant's.
+
+- **One file, "OmanAI 2026-12-15.omanai", JSON:** a format name, a version, when and on which Mac it was made, and each chosen table's rows column by column. An older OmanAI skips columns it doesn't know; a newer file version is refused with a message to update.
+- **Seven parts:** settings, styles, actions, dictations (with their counts), meetings and folders (with turns), chats, spending (usage and actions). The template last chosen in each app stays with its Mac. Screen pictures join when they exist. The API key lives in the Keychain and has no part.
+- **Import skips what is here by id,** so a file imported twice adds nothing; spending rows, which have no id of their own, match on time, model and cost. A turn or chat whose meeting isn't here is skipped; a meeting whose folder isn't here goes in no folder.
+- **Settings replace this Mac's** and are unticked in Import Data… until chosen. Styles, actions and settings go in through the same stores as an edit, so iCloud sends them like any change.
+- **The file is read before importing** to show each part's total and how much is new, by running the import in a transaction that is rolled back.

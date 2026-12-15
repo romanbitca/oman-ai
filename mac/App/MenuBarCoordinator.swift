@@ -81,6 +81,9 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             self.meetings = meetings
             meetings.start()
         }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(dataWasImported), name: HomeViewModel.dataDidImport, object: nil
+        )
 
         modifierDictation = ModifierKeyDictation(controller: dictation) { [services] in
             (try? services.settings.preferences()) ?? AppPreferences()
@@ -326,6 +329,12 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     /// OmanAI's own window: what it did, how the person's writing goes, and their transcripts.
     /// Changes made on another device were written here: what is open reads them again. A shortcut whose style or
     /// action was deleted there does nothing until the shortcuts are next registered.
+    /// Import Data… added styles, meetings or settings: every window shows them, and new meetings are exported.
+    @objc private func dataWasImported() {
+        syncedDataChanged()
+        meetings?.exportMeetings()
+    }
+
     func syncedDataChanged() {
         panelModel?.reloadChoices()
         settingsModel?.reloadSyncedData()

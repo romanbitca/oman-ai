@@ -15,8 +15,8 @@ enum OmanDatabaseError: LocalizedError, Equatable {
 
 public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, DictationStore, ActionStore, CustomActionStore,
     Sendable {
-    private static let selectedModelKey = "selected_model"
-    private static let preferencesKey = "app_preferences"
+    static let selectedModelKey = "selected_model"
+    static let preferencesKey = "app_preferences"
 
     let writer: any DatabaseWriter
     private let now: @Sendable () -> Date

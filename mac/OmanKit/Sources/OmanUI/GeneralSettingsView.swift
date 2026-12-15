@@ -71,6 +71,10 @@ struct GeneralSettingsView: View {
                 CloudSyncSection(sync: sync)
             }
 
+            if model.offersBackup {
+                DataBackupSection(model: model)
+            }
+
             if model.canUpdate {
                 Section("Updates") {
                     Toggle(

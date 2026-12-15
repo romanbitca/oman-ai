@@ -4,6 +4,18 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — Backup file (W24, second part): what has been tried
+
+Tried, in a Linux container with Swift 6.2: a file with every part and no API key, counting what is new, importing into an empty database and again into the same one (nothing doubled), only the ticked parts, chats whose meeting isn't there skipped, and other or newer files refused. All 4 tests pass.
+
+Not yet tried:
+- The Data section, both sheets, and the open and save panels, which were written without compiling SwiftUI.
+- Imported styles, actions and settings reaching iCloud: they go through the same stores as an edit, so they should.
+- Imported settings that act on the Mac, such as Open at login or the theme, may only take effect once OmanAI restarts. The export folder chosen on the other Mac comes along too.
+- A big file: it is read whole into memory, and meetings are matched row by row.
+
+---
+
 ## 2026-12-15 — Talk time (W26): what has been tried
 
 Tried, in a Linux container with Swift 6.2: the sums and shares, and the export line. Not yet tried: the Talk time row on the meeting page, which was written without compiling SwiftUI. Until speakers are split, the call's sound is one side, "Others".

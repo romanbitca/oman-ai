@@ -45,6 +45,8 @@ public final class HomeViewModel {
 
     /// Posted by Settings when the window's layout is chosen, so an open window switches at once.
     public static let layoutDidChange = Notification.Name("OmanHomeLayoutDidChange")
+    /// Posted after Import Data… added something, so the window shows it.
+    public static let dataDidImport = Notification.Name("OmanDataDidImport")
 
     @ObservationIgnored let services: AppServices
     @ObservationIgnored var copiedTask: Task<Void, Never>?
