@@ -701,6 +701,19 @@ Built on the decision of the same day that Tidy is on by default. The details be
 - **The transcripts table gains one column, `heard_text`,** filled only when what went in was tidied. Nothing in OmanAI's window shows it yet, since another session is changing the transcripts list; "Show what I said" waits for that.
 - **Not tidied:** the panel's fields, the pill's ✨, which sends the words as heard to the panel, and Say a change.
 
+## 2026-12-15 — OmanAI in the Shortcuts app (W20)
+
+The maintainer asked for the next features to be built and the details decided. These choices are the assistant's.
+
+- **The Mac half only.** The iPhone app lives on the `iphone` branch (PR #29), which isn't merged, and the plan's iPhone parts (a Control Center control, the Action button, a Live Activity) also wait on how that app ships. They are left for after #29.
+- **Six actions, in the app target:** Proofread Text, Rewrite Text, Run Action, Explain Text, Dictate and Get Last Transcript. Each returns text, and none opens the app or the panel. The logic is `ShortcutRunner` in the package, so the iPhone app can use it later; the intents themselves stay in the Mac app, where Xcode extracts their metadata.
+- **Model: As in Settings by default,** with Apple's model as the other choice on each writing action. Apple's model needs no key and sends nothing. The panel's rule that everything sent is shown first can't hold here, since a shortcut runs without a window; the docs say so, and the Spending page lists these requests under the app name "Shortcuts", not as put in.
+- **The menu bar icon shows the work,** as for a quick fix: it rocks while one works, then a check mark or an exclamation mark for three seconds. Errors go back to Shortcuts, which shows them, rather than waiting in the panel.
+- **The request is the panel's:** the style chosen, the Settings for quality, language, instructions and the person's spellings; no context or screen. A proofread notes how many places it changed.
+- **Dictate** opens the pill for a long dictation, without ✨, and on ✓ hands the words back to the shortcut, fillers removed and the person's words spelled their way, but not tidied, since the shortcut can Proofread next. The transcript is kept, under Shortcuts. A model and a language code can be given for that take only. × or Esc stops the shortcut with an error; a dictation already running makes it fail at once.
+- **Get Last Transcript** gives the last dictation's words, or after a restart the newest kept transcript.
+- **No Siri phrases yet:** the actions are found in Shortcuts and Spotlight by name. Phrases can come once they have been tried.
+
 ## 2026-12-15 — Words that learn (W19)
 
 The maintainer asked for the next features to be built and the details decided. These choices are the assistant's.

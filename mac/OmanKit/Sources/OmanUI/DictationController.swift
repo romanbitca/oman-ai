@@ -25,6 +25,8 @@ public enum DictationPurpose: Equatable, Sendable {
     case words
     /// What to change in the selected text, or what to write at the cursor: Say a change.
     case change
+    /// Words a shortcut asked for, handed back to it rather than put in.
+    case shortcut
 }
 
 public enum DictationPhase: Equatable, Sendable {
@@ -82,6 +84,8 @@ public final class DictationController {
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
     @ObservationIgnored private(set) var finishTask: Task<Void, Never>?
     @ObservationIgnored var noticeTask: Task<Void, Never>?
+    /// The shortcut waiting for the words of a dictation it started.
+    @ObservationIgnored private var shortcutWaiter: CheckedContinuation<String, any Error>?
     // Learning from fixes: the field watched after a paste, what was found, and the offer in the pill.
     @ObservationIgnored var watchTask: Task<Void, Never>?
     @ObservationIgnored var fieldWatch: FieldWatch?
@@ -285,6 +289,24 @@ public final class DictationController {
         finish()
     }
 
+    /// Dictates for Shortcuts: the pill as for a long dictation, and on Done the words go back to the shortcut
+    /// instead of in at the cursor. A model given is used for this take only, in its language as Settings has it
+    /// unless one is given. Cancel or Esc ends it with an error.
+    public func dictateForShortcut(model: DictationModel? = nil, language: DictationLanguage? = nil) async throws -> String {
+        guard !isActive else { throw DictationError.failed("OmanAI is already dictating.") }
+        let preferences = (try? services.settings.preferences()) ?? AppPreferences()
+        let key = model.map { model in
+            DictationKey(model: model, language: language ?? preferences.dictationLanguage(for: model) ?? .automatic)
+        } ?? language.map { DictationKey(model: preferences.dictationModel, language: $0) }
+        return try await withCheckedThrowingContinuation { continuation in
+            shortcutWaiter = continuation
+            start(.long, into: nil, purpose: .shortcut, key: key)
+        }
+    }
+
+    /// Whether the pill offers ✨, which opens the words in the panel.
+    public var offersImprove: Bool { field == nil && purpose == .words }
+
     /// The pill's ✨ button: finishes, and opens the panel with the words to proofread or rewrite them first.
     public func improveNow() {
         guard field == nil, purpose == .words, phase == .starting || phase == .listening else { return }
@@ -390,7 +412,7 @@ public final class DictationController {
         // A new take replaces the one kept to be heard again, and ends the watch for fixes to the last.
         forgetLastTake()
         watchEndsForNewTake()
-        keyTake = purpose == .words ? key : nil
+        keyTake = purpose == .words || purpose == .shortcut ? key : nil
         carriedSound = SpokenTake(samples: [])
         takeSound = nil
         savedDictation = nil
@@ -808,6 +830,14 @@ public final class DictationController {
             return
         }
         lastText = text
+        if purpose == .shortcut {
+            save(text, duration: duration, appName: "Shortcuts")
+            let waiter = shortcutWaiter
+            shortcutWaiter = nil
+            end()
+            waiter?.resume(returning: text)
+            return
+        }
         if let field, let panel {
             panel.setText(LiveTranscript.join(panelBase, text), in: field)
             save(text, duration: duration, appName: "OmanAI")
@@ -1331,6 +1361,11 @@ public final class DictationController {
 
     /// Back to idle. With a notice, the sentence stays on screen for a moment.
     private func end(notice message: String? = nil, showing line: TidyLine? = nil) {
+        if let waiter = shortcutWaiter {
+            // Cancelled, or no words were heard: the shortcut stops with a reason.
+            shortcutWaiter = nil
+            waiter.resume(throwing: DictationError.failed(transcript.text.isEmpty ? "No words were heard." : "The dictation was cancelled."))
+        }
         tidyReview = nil
         isTidying = false
         pendingTidyLine = nil

@@ -55,6 +55,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         let quickFix = QuickFixController(services: services, presenter: self)
         model.quickFix = quickFix
         self.quickFix = quickFix
+        OmanShortcuts.runner = ShortcutRunner(services: services, presenter: self, dictation: dictation)
         let spokenChange = SpokenChangeController(services: services, presenter: self)
         spokenChange.dictation = dictation
         dictation.spokenChange = spokenChange

@@ -298,7 +298,7 @@ public struct DictationPillView: View {
         } else if showsDone {
             Group {
                 cancelButton
-                if controller.field == nil { improveButton }
+                if controller.offersImprove { improveButton }
                 doneButton
             }
             .transition(.opacity.combined(with: .scale(scale: 0.8)))

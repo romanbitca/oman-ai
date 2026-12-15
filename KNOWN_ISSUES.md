@@ -4,6 +4,22 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-15 — OmanAI in the Shortcuts app: what has been tried, and what hasn't
+
+Tried:
+- 7 tests with fakes for the runner: Proofread with a style, the spellings, the key and the icon; Apple's model without a key; Rewrite with an instruction; Run Action and Explain; unknown styles and actions and empty text; a failure going back with the icon's mark; Dictate handing the words back, with its own model and language, and Cancel; the last transcript from the store.
+- The app builds, and the metadata Xcode extracts lists the six actions, the Style and Action choices and both model lists.
+
+Not yet tried:
+- Running any of the actions from the Shortcuts app. Whether macOS starts OmanAI in the background for an action when it isn't running, and how long the action waits for it (up to two seconds here), is untested.
+- Whether a running shortcut keeps the pill's ✓ and × clickable, and Esc working, while Shortcuts is in front.
+- The style and action lists in Shortcuts' editor.
+
+Known limits:
+- The iPhone half of the plan is not built; see DECISIONS.md.
+
+---
+
 ## 2026-12-15 — Words that learn: what has been tried, and what hasn't
 
 Tried:

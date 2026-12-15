@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-15 — OmanAI in the Shortcuts app (W20)
+
+- Built W20's Mac half on branch `shortcuts-actions`, from `words-that-learn`. The choices are in DECISIONS.md, including why the iPhone half waits for PR #29, and what hasn't been tried in KNOWN_ISSUES.md
+- Six actions in Apple's Shortcuts app: Proofread Text, Rewrite Text, Run Action, Explain Text, Dictate and Get Last Transcript. Text in, text out, no panel; the menu bar icon shows the work, and Spending lists them under Shortcuts
+- Tests: 7 new, 779 in all, every one passing; the Mac app builds and lists the six actions. Nothing was run from Shortcuts. Not merged or released
+
+---
+
 ## 2026-12-15 — Words that learn (W19)
 
 - Built W19 on branch `words-that-learn`, from `language-in-pill`. The choices are in DECISIONS.md and what hasn't been tried in KNOWN_ISSUES.md
