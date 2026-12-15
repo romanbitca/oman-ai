@@ -31,6 +31,13 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
         return try open(inDirectory: applicationSupport.appendingPathComponent("oman", isDirectory: true))
     }
 
+    /// Where the meetings' export keeps track of the files it wrote, beside the database.
+    public static var meetingExportLedgerURL: URL {
+        let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return applicationSupport.appendingPathComponent("oman/MeetingExport.json")
+    }
+
     static func open(
         inDirectory directory: URL,
         now: @escaping @Sendable () -> Date = { Date() }

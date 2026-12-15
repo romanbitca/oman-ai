@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import Foundation
 import OmanCore
 import SwiftUI
@@ -62,6 +63,52 @@ struct MeetingsSettingsView: View {
                 }
             }
 
+            Section("Export") {
+                Picker(selection: Binding(
+                    get: { model.preferences.meetingExport },
+                    set: { scope in model.setMeetingExport { $0.meetingExport = scope } }
+                )) {
+                    ForEach(MeetingExportScope.allCases) { scope in
+                        Text(scope.displayName).tag(scope)
+                    }
+                } label: {
+                    Text("Export transcripts")
+                    Text(
+                        "Each transcript is written as a Markdown file once it's ready, without its chat. A folder of "
+                            + "OmanAI's becomes a folder there. To have them in Google Drive, choose the folder Google "
+                            + "Drive keeps on this Mac."
+                    )
+                }
+                if model.preferences.meetingExport != .off {
+                    LabeledContent("Folder") {
+                        HStack(spacing: 8) {
+                            Text(exportFolderName)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(model.preferences.meetingExportFolder ?? "")
+                            Button("Choose…") { chooseExportFolder() }
+                        }
+                    }
+                    if model.meetingExportFolderIsMissing {
+                        SettingsError(text: "The folder isn't there now. The files are written once it's back.")
+                    }
+                }
+                if model.preferences.meetingExport == .chosenFolders {
+                    let folders = model.meetingFolders()
+                    if folders.isEmpty {
+                        Text("Make a folder on the Meetings page first.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(folders) { folder in
+                        Toggle(folder.name, isOn: Binding(
+                            get: { model.exportsMeetingFolder(folder.id) },
+                            set: { model.setExportsMeetingFolder(folder.id, $0) }
+                        ))
+                    }
+                }
+            }
+
             Section {
                 if !Self.canRecord {
                     SettingsError(text: "Recording meetings needs macOS 14.4 or later.")
@@ -77,6 +124,26 @@ struct MeetingsSettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var exportFolderName: String {
+        guard let path = model.preferences.meetingExportFolder else { return "None chosen" }
+        return FileManager.default.displayName(atPath: path)
+    }
+
+    private func chooseExportFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.message = "Choose the folder OmanAI writes the meeting transcripts into."
+        if let path = model.preferences.meetingExportFolder {
+            panel.directoryURL = URL(fileURLWithPath: path, isDirectory: true)
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.setMeetingExport { $0.meetingExportFolder = url.path }
     }
 
     private var callStartDetail: String {

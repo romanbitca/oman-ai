@@ -23,6 +23,16 @@ Seen, not changed:
 
 ---
 
+## 2026-12-15 — Meeting export to a folder (W24): what has been tried
+
+Tried, in a Linux container with Swift 6.2: the file's name and text, meetings written once, subfolders, Chosen Folders, a rename and a move moving the file, a deleted meeting leaving it, a file changed by hand left alone, two meetings with one name, and a missing folder. All 8 tests pass.
+
+Not yet tried:
+- The Settings section and its folder chooser on a Mac, and the runs from MeetingsController and the window, which weren't compiled.
+- Google Drive for desktop's folder: that Drive uploads files written there, and how its folder behaves while Drive starts.
+
+---
+
 ## 2026-12-15 — Chat per meeting (W23): what has been tried
 
 Tried, in a Linux container with Swift 6.2 (no AppKit or SwiftUI there):

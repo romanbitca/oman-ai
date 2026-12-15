@@ -891,3 +891,36 @@ public final class SettingsViewModel {
         }
     }
 }
+
+// MARK: - Meetings export
+
+extension SettingsViewModel {
+    /// The meeting folders, for choosing which are exported.
+    func meetingFolders() -> [MeetingFolder] {
+        (try? services.meetings?.store.meetingFolders()) ?? []
+    }
+
+    /// Changes what is exported or where, and has the files written at once.
+    func setMeetingExport(_ change: (inout AppPreferences) -> Void) {
+        updatePreferences(change)
+        NotificationCenter.default.post(name: MeetingsController.exportSettingsDidChange, object: nil)
+    }
+
+    func exportsMeetingFolder(_ id: UUID) -> Bool {
+        preferences.meetingExportFolders.contains(id)
+    }
+
+    func setExportsMeetingFolder(_ id: UUID, _ exports: Bool) {
+        setMeetingExport { preferences in
+            preferences.meetingExportFolders.removeAll { $0 == id }
+            if exports { preferences.meetingExportFolders.append(id) }
+        }
+    }
+
+    /// Whether the chosen export folder is there now. Google Drive's isn't while Drive isn't running.
+    var meetingExportFolderIsMissing: Bool {
+        guard let path = preferences.meetingExportFolder else { return false }
+        var isFolder: ObjCBool = false
+        return !(FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue)
+    }
+}

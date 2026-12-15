@@ -538,6 +538,8 @@ extension HomeViewModel {
             body(&meeting)
             try store.saveMeeting(meeting)
         }
+        // A renamed or moved meeting's exported file follows it.
+        meetingsController?.exportMeetings()
     }
 
     // MARK: Folders
@@ -557,6 +559,7 @@ extension HomeViewModel {
         guard !name.isEmpty, let store = services.meetings?.store, var folder = folder(id) else { return }
         folder.name = name
         change { try store.saveMeetingFolder(folder) }
+        meetingsController?.exportMeetings()
     }
 
     /// Deletes a folder. Its meetings stay, in no folder.
@@ -564,6 +567,7 @@ extension HomeViewModel {
         guard let store = services.meetings?.store else { return }
         if meetingFolder == id { meetingFolder = nil }
         change { try store.deleteMeetingFolder(id: id) }
+        meetingsController?.exportMeetings()
     }
 
     // MARK: Copying

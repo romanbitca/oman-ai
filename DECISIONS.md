@@ -834,6 +834,17 @@ The maintainer asked for a chat for every meeting, and no summaries. The details
 - **Cost** shows on the Spending page as its own kind, Meeting chat.
 - **Not in this step:** dictating a question with the microphone button drawn on board 5, chats in iCloud sync and in the backup file (step 6), and screen text in the chat (step 7).
 
+## 2026-12-15 — Meeting transcripts exported to a folder (first part of step 6 of the meetings build)
+
+The maintainer asked for export of all meetings or chosen folders, as Markdown without the chat, into a folder such as Google Drive's, with no Drive sign-in. The details below are the assistant's.
+
+- **Settings › Meetings › Export transcripts:** Off (default), All Meetings or Chosen Folders, with a Choose… button for the folder and a switch for each meeting folder under Chosen Folders. These settings stay on each Mac.
+- **One file per meeting,** named like "2026-12-15 14.00 Pricing review with Northwind.md", with slashes and colons made dashes. Inside: the title, the date with the times, the length and the app, then each turn as "**[01:22] You:** …". No chat, no pictures. Talk time and people come with step 5.
+- **A meeting in a folder of OmanAI's goes into a subfolder of that name.** Two meetings that would share a name get " 2", " 3".
+- **A file is written once its transcript is ready,** and again when the meeting is renamed or moved, or its folder renamed: the old file is removed, unless it was changed by hand since. Deleting a meeting in OmanAI leaves its file. A ledger beside the database, MeetingExport.json, keeps each meeting's file and a fingerprint of its text, so a run writes only what changed. Choosing another folder writes everything there again.
+- **Runs happen off the main thread:** at launch, when a transcript is ready, after a rename or a move, and when these settings change. When the folder isn't there, as Google Drive's while Drive isn't running, Settings says so and a run is tried again every 5 minutes.
+- **Not in this part:** the backup file (Export Data… and Import Data…) and iCloud sync of meetings and chats, which are the rest of step 6.
+
 ## 2026-12-16 — System Audio Recording in Settings, after testing 0.4.10
 
 - **Key & Permissions lists System Audio Recording** with Open Settings… to its pane (Screen & System Audio Recording), not Allow…, and no Allowed mark: macOS gives an app no public way to read whether it may record other apps' sound, so the row can't say. macOS still asks at the first recording.
