@@ -20,8 +20,10 @@ import Testing
     }
 
     @Test func aLongTurnEndsAtItsFirstFullStopAfterAMinute() {
-        let words = (0..<70).map { index in
-            TimedWord(index == 10 || index == 61 ? "w\(index)." : "w\(index)", start: Double(index), end: Double(index) + 0.5)
+        let words: [TimedWord] = (0..<70).map { (index: Int) -> TimedWord in
+            let text = index == 10 || index == 61 ? "w\(index)." : "w\(index)"
+            let start = Double(index)
+            return TimedWord(text, start: start, end: start + 0.5)
         }
         let turns = MeetingTurns.build(you: words, others: [])
         #expect(turns.count == 2)
