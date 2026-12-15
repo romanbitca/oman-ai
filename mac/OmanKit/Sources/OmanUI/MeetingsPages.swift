@@ -346,6 +346,13 @@ private struct MeetingPage: View {
                 .padding(.bottom, 14)
                 MeetingHeading(model: model, meeting: meeting, detail: MeetingsUI.when(meeting, model: model))
                     .padding(.bottom, 18)
+                if meeting.state == .ready {
+                    let talk = MeetingTalkTime.of(model.openTurns)
+                    if !talk.isEmpty {
+                        MeetingTalkTimeView(times: talk)
+                            .padding(.bottom, 16)
+                    }
+                }
                 content
             }
             .padding(.horizontal, HomeMetrics.sideMargin)
@@ -700,6 +707,52 @@ private struct MeetingRecordingPage: View {
 // MARK: - Parts
 
 /// Over a meeting's page: back to the list on the left, the page's buttons on the right.
+/// Who talked how long, board 4: a name with its minutes and share per side, then one bar split by share.
+private struct MeetingTalkTimeView: View {
+    let times: [MeetingTalkTime]
+
+    private static let shades = [HomePalette.accent, HomePalette.map3, HomePalette.accentSoft, HomePalette.accentPale]
+
+    private func shade(_ index: Int) -> Color {
+        Self.shades[min(index, Self.shades.count - 1)]
+    }
+
+    var body: some View {
+        let percents = MeetingTalkTime.percents(of: times)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 16) {
+                Text("Talk time")
+                    .font(.subheadline.weight(.semibold))
+                ForEach(Array(times.enumerated()), id: \.offset) { index, time in
+                    HStack(spacing: 6) {
+                        Circle().fill(shade(index)).frame(width: 8, height: 8)
+                        Text(time.speaker.name)
+                            .font(.subheadline)
+                        Text("\(MeetingFormat.duration(time.seconds)) · \(percents[index])%")
+                            .font(.subheadline)
+                            .foregroundStyle(HomePalette.dim)
+                            .monospacedDigit()
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            GeometryReader { proxy in
+                HStack(spacing: 2) {
+                    ForEach(Array(times.enumerated()), id: \.offset) { index, time in
+                        Rectangle()
+                            .fill(shade(index))
+                            .frame(width: max((proxy.size.width - CGFloat(times.count - 1) * 2) * time.share, 2))
+                    }
+                }
+            }
+            .frame(height: 6)
+            .clipShape(Capsule())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Talk time: \(MeetingTalkTime.summary(of: times))")
+    }
+}
+
 private struct MeetingPageBar<Trailing: View>: View {
     let model: HomeViewModel
     let layout: HomeLayout

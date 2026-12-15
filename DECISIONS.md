@@ -855,3 +855,7 @@ The maintainer wants no summaries in the app; Claude Code summarizes through MCP
 - **It opens the database read-only** and never migrates it; a read waits up to 5 seconds while OmanAI writes. It is opened afresh for each tool call, so new meetings and the switch take effect at once. OMANAI_DATABASE names another database, for tests.
 - **Off by default:** Settings › Meetings › Claude Code access. While it is off, every tool answers with an error that says where to turn it on.
 
+## 2026-12-15 — Talk time (W26)
+
+- **Talk time is the length of a side's turns,** so pauses count for no one. Shares are whole percents that add up to 100 (largest remainder). The side that talked most comes first; on a tie, You.
+- **Shown only for a ready meeting with turns,** as one line of names and one bar in the accent's shades, between the heading and the transcript. The export file's header gets the same numbers.

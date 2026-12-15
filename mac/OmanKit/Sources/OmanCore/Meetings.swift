@@ -520,3 +520,55 @@ public enum CallApps {
         name.replacingOccurrences(of: #"^\(\d+\)\s*"#, with: "", options: .regularExpression).lowercased()
     }
 }
+
+/// How long each side talked in a meeting: the length of its turns, so silence doesn't count.
+public struct MeetingTalkTime: Equatable, Sendable {
+    public let speaker: MeetingSpeaker
+    public let seconds: TimeInterval
+    /// Of all the talk, from 0 to 1.
+    public let share: Double
+
+    public init(speaker: MeetingSpeaker, seconds: TimeInterval, share: Double) {
+        self.speaker = speaker
+        self.seconds = seconds
+        self.share = share
+    }
+
+    /// Each side that spoke, the one who talked most first. When two talked as long, the person comes first.
+    public static func of(_ turns: [MeetingTurn]) -> [MeetingTalkTime] {
+        var seconds: [MeetingSpeaker: TimeInterval] = [:]
+        var order: [MeetingSpeaker] = []
+        for turn in turns {
+            if seconds[turn.speaker] == nil { order.append(turn.speaker) }
+            seconds[turn.speaker, default: 0] += max(turn.end - turn.start, 0)
+        }
+        let total = seconds.values.reduce(0, +)
+        guard total > 0 else { return [] }
+        return order
+            .map { MeetingTalkTime(speaker: $0, seconds: seconds[$0] ?? 0, share: (seconds[$0] ?? 0) / total) }
+            .enumerated()
+            .sorted { first, second in
+                if first.element.seconds != second.element.seconds { return first.element.seconds > second.element.seconds }
+                if (first.element.speaker == .you) != (second.element.speaker == .you) { return first.element.speaker == .you }
+                return first.offset < second.offset
+            }
+            .map(\.element)
+    }
+
+    /// Whole percents that add up to 100, largest remainders rounded up.
+    public static func percents(of times: [MeetingTalkTime]) -> [Int] {
+        let raw = times.map { $0.share * 100 }
+        var whole = raw.map { Int($0.rounded(.down)) }
+        let missing = 100 - whole.reduce(0, +)
+        let byRemainder = raw.indices.sorted { (raw[$0] - Double(whole[$0])) > (raw[$1] - Double(whole[$1])) }
+        for index in byRemainder.prefix(max(missing, 0)) { whole[index] += 1 }
+        return times.isEmpty ? [] : whole
+    }
+
+    /// "You 18 min (43%), Others 24 min (57%)"
+    public static func summary(of times: [MeetingTalkTime]) -> String {
+        zip(times, percents(of: times)).map { time, percent in
+            "\(time.speaker.name) \(MeetingFormat.duration(time.seconds)) (\(percent)%)"
+        }.joined(separator: ", ")
+    }
+}

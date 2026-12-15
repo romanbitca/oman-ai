@@ -75,7 +75,8 @@ public enum MeetingExport {
         return cleaned.isEmpty ? fallback : cleaned
     }
 
-    /// The file's text: the title, when it was, how long and in which app, then each turn with its time.
+    /// The file's text: the title, when it was, how long, in which app and who talked how long, then each turn with its
+    /// time.
     public static func markdown(
         of meeting: Meeting, turns: [MeetingTurn], timeZone: TimeZone = .current, locale: Locale = .current
     ) -> String {
@@ -92,6 +93,10 @@ public enum MeetingExport {
         }
         if let app = meeting.app, app != .mac {
             lines.append("- App: \(app.name)")
+        }
+        let talk = MeetingTalkTime.of(turns)
+        if !talk.isEmpty {
+            lines.append("- Talk time: \(MeetingTalkTime.summary(of: talk))")
         }
         lines += ["", "## Transcript", ""]
         for turn in turns {

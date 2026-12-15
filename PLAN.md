@@ -286,6 +286,14 @@ Acceptance (first part):
 - With Settings › Meetings › Claude Code access on, `claude mcp add omanai -- <the line Settings shows>` gives Claude Code list_folders, list_meetings, search_meetings and get_transcript
 - With it off, each tool says so; the helper never changes the database
 
+## W26: Speakers and talk time [IN PROGRESS]
+
+Step 5 of the meetings build (see DECISIONS.md, 2026-12-15). First part: talk time per side on the meeting page and in the export file. Still to come: Speaker 1, 2, 3 within the call's sound, renaming a speaker, and the Chrome extension that brings names from Google Meet.
+
+Acceptance (first part):
+- A ready meeting shows "Talk time" with each side's minutes and share, and a bar split by share, between its heading and the transcript
+- The export file's header has a "Talk time" line; shares add up to 100
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).
