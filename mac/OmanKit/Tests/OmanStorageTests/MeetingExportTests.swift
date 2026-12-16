@@ -50,6 +50,45 @@ import Testing
         #expect(text.contains("## Transcript\n\n**[00:12] Others:** Thanks for joining.\n\n**[01:22] You:** I will send the form by Friday.\n"))
     }
 
+    @Test func theTextReadOnScreenFollowsTheTurnItWasTakenInAsAQuote() {
+        let id = UUID()
+        let pictures = [
+            MeetingPicture(meetingID: id, at: 90, text: "Q4 pricing\n\nPro: $12"),
+            MeetingPicture(meetingID: id, at: 3, text: "Welcome"),
+            MeetingPicture(meetingID: id, at: 40, text: ""),
+        ]
+        let text = MeetingExport.markdown(
+            of: meeting("Pricing review"), turns: turns, pictures: pictures, timeZone: utc, locale: english
+        )
+        #expect(text.contains(
+            "**[00:12] Others:** Thanks for joining.\n\n> **[00:03] On screen:**\n> Welcome\n\n"
+                + "**[01:22] You:** I will send the form by Friday.\n\n"
+                + "> **[01:30] On screen:**\n> Q4 pricing\n>\n> Pro: $12\n"
+        ))
+        // A picture whose text is empty adds nothing.
+        #expect(!text.contains("[00:40]"))
+    }
+
+    @Test func aPictureReadAfterTheFileWasWrittenRewritesIt() async throws {
+        try await withFoldersAsync { root, ledger in
+            let database = try OmanDatabase.inMemory()
+            let pricing = meeting("Pricing review")
+            try database.saveMeeting(pricing)
+            try database.setTurns(turns, ofMeeting: pricing.id)
+            let exporter = MeetingExporter(
+                store: database, pictures: database, ledgerURL: ledger, timeZone: utc, locale: english
+            )
+            let settings = MeetingExportSettings(scope: .allMeetings, folder: root)
+            #expect(await exporter.run(settings) == .written(1))
+
+            try database.addPicture(MeetingPicture(meetingID: pricing.id, at: 30, text: "Agenda"), jpeg: nil)
+            #expect(await exporter.run(settings) == .written(1))
+            let file = root.appendingPathComponent("2026-12-15 14.00 Pricing review.md")
+            let written = try String(contentsOf: file, encoding: .utf8)
+            #expect(written.contains("> **[00:30] On screen:**\n> Agenda\n"))
+        }
+    }
+
     @Test func readyMeetingsAreWrittenOnceAndFoldersBecomeSubfolders() async throws {
         try await withFoldersAsync { root, ledger in
             let database = try OmanDatabase.inMemory()

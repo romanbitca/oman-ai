@@ -399,16 +399,9 @@ extension HomeViewModel {
         }
     }
 
-    /// The pictures shown with each turn, by the turn's index: those taken from its start until the next turn's, and
-    /// for the first turn those taken before it too.
+    /// The pictures shown with each turn, by the turn's index.
     var picturesByTurn: [Int: [MeetingPicture]] {
-        guard !openPictures.isEmpty, !openTurns.isEmpty else { return [:] }
-        var result: [Int: [MeetingPicture]] = [:]
-        for picture in openPictures {
-            let index = openTurns.lastIndex { $0.start <= picture.at } ?? 0
-            result[index, default: []].append(picture)
-        }
-        return result
+        ScreenText.byTurn(openPictures, turns: openTurns)
     }
 
     /// Where a picture's file is, while this Mac keeps it.

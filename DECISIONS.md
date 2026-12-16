@@ -934,6 +934,14 @@ The maintainer didn't like the corner card and picked "One line in the corner" (
 - **Open moved onto the words.** The card's Open buttons are gone. A click on the line's icon and words opens the meeting, and their tooltip says so. For No transcript the tooltip also gives the reason
 - **The app's own glass**, as on the dictation pill: Liquid Glass on macOS 26 and later, frosted material before. It follows the light or dark mode, as the card did. The window answers that it has the key window's look, as the pill's does, because glass in a window that is never key is drawn dim and flat. Record and Copy are the accent blue and Stop is red, each lit along its top edge. × is a flat round patch, since glass isn't meant to sit on glass. Copied takes the place of Copy and its icon for a moment, in their room, so the line doesn't move. The icons are the board's own shapes drawn in code, so each line is as wide as on the board to within 1.5 points
 
+## 2026-12-16 — Screen pictures on the meeting page and in the export
+
+The maintainer asked for the pictures on the meeting page and their text in the export. The details below are the assistant's.
+
+- **On the meeting page, a picture is a small picture** (132 by 76 points) with its time, under the turn it was taken in, several to a row. Clicking it shows it larger in a popover. This supersedes the time-only mark above; a picture whose file is gone, or that came from another Mac, keeps that mark and shows its text.
+- **The Markdown export puts each picture's text after its turn,** as a quote headed with its time and "On screen". Pictures without text add nothing. The pictures themselves aren't exported. A text that arrives later, as from iCloud, rewrites the file.
+- **Copy Transcript and Claude Code's get_transcript stay without screen text;** Claude Code has get_screen_text for it.
+
 ## 2026-12-16 — Calendar names (W27, step 4 of the meetings build)
 
 The maintainer chose a Google sign-in inside OmanAI over the Mac's Calendar app, and set up the Google Cloud project with the assistant in their browser. The details below are the assistant's.

@@ -7,9 +7,18 @@ Date-stamped log of what each work session accomplished.
 ## 2026-12-16 — Calendar names (step 4 of the meetings build)
 
 - Google Cloud set up with the maintainer, in their browser: the OmanAI project with the Calendar API; Google Auth Platform with the name OmanAI, External, no logo, and the website and the docs' privacy section as links; two read-only permissions; an iOS client for com.romanbitca.oman. Published, not sent for verification. The maintainer ticked the box for Google's API data policy themself
-- Branch `claude/project-thread-6ij5u5`, from `main` at 36aefba, with `main` brought in once sync, speakers, pictures and the call line had landed: the Google sign-in and calendar reading (SystemBridge), matching an event to a call and finding call links (OmanCore), the people invited in a new table (migration v13), Settings › Meetings › Names, Coming Up over All Meetings, the people on a meeting's page and in the export file, and the docs, with a Google Calendar entry in Privacy and data
-- 967 tests pass, 37 of them new, and the Mac and iPhone apps build. Coming Up, Settings › Names and a meeting's page were drawn off-screen in light and dark and compared with boards 3 and 8
+- Branch `claude/project-thread-6ij5u5`, from `main` at 36aefba, with `main` brought in once sync, speakers, pictures, the call line and PR 45 had landed: the Google sign-in and calendar reading (SystemBridge), matching an event to a call and finding call links (OmanCore), the people invited in a new table (migration v13), Settings › Meetings › Names, Coming Up over All Meetings, the people on a meeting's page and in the export file, and the docs, with a Google Calendar entry in Privacy and data
+- 969 tests pass, 37 of them new, and the Mac and iPhone apps build. Coming Up, Settings › Names and a meeting's page were drawn off-screen in light and dark and compared with boards 3 and 8
 - Not tried with a real Google account. Not merged or released
+
+---
+
+## 2026-12-16 — Screen pictures on the meeting page and in the export
+
+- Branch `claude/project-thread-y2nsoo` from `main` after PR 44, put on top of `main` again after PR 43; only the notes clashed
+- The meeting page shows each picture small, with its time, under its turn, and larger when clicked. The Markdown export has each picture's text after its turn
+- 932 tests pass, and the Mac and iPhone apps build. Nothing was shown on screen
+- At the maintainer's yes, `main` was fast-forwarded to it, which merged PR 45. Not released
 
 ---
 

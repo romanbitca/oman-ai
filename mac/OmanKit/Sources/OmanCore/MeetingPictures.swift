@@ -155,6 +155,18 @@ public enum ScreenText {
         return all == 0 || shared / all < sameSlide
     }
 
+    /// Which turn each picture goes with, by the turn's index: the last turn that started at or before it, and the
+    /// first turn for pictures taken before anyone spoke.
+    public static func byTurn(_ pictures: [MeetingPicture], turns: [MeetingTurn]) -> [Int: [MeetingPicture]] {
+        guard !pictures.isEmpty, !turns.isEmpty else { return [:] }
+        var result: [Int: [MeetingPicture]] = [:]
+        for picture in pictures.sorted(by: { $0.at < $1.at }) {
+            let index = turns.lastIndex { $0.start <= picture.at } ?? 0
+            result[index, default: []].append(picture)
+        }
+        return result
+    }
+
     /// The pictures' text as lines for Claude: each picture's time, then what it shows.
     public static func transcriptLines(of pictures: [MeetingPicture]) -> String {
         pictures.filter { !$0.text.isEmpty }.map { picture in

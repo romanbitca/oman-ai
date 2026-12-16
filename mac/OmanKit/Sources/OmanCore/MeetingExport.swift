@@ -76,11 +76,13 @@ public enum MeetingExport {
     }
 
     /// The file's text: the title, when it was, how long, in which app, who was invited and who talked how long, then
-    /// each turn with its time.
+    /// each turn with its time. The text read on screen goes after the turn it was taken in, as a quote with its own
+    /// time.
     public static func markdown(
         of meeting: Meeting,
         turns: [MeetingTurn],
         people: [CalendarPerson] = [],
+        pictures: [MeetingPicture] = [],
         timeZone: TimeZone = .current,
         locale: Locale = .current
     ) -> String {
@@ -106,9 +108,18 @@ public enum MeetingExport {
             lines.append("- Talk time: \(MeetingTalkTime.summary(of: talk))")
         }
         lines += ["", "## Transcript", ""]
-        for turn in turns {
+        let screens = ScreenText.byTurn(pictures.filter { !$0.text.isEmpty }, turns: turns)
+        for (index, turn) in turns.enumerated() {
             lines.append("**[\(MeetingFormat.clock(turn.start))] \(turn.speaker.name):** \(turn.text)")
             lines.append("")
+            for picture in screens[index] ?? [] {
+                lines.append("> **[\(MeetingFormat.clock(picture.at))] On screen:**")
+                for line in picture.text.components(separatedBy: .newlines) {
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    lines.append(trimmed.isEmpty ? ">" : "> \(trimmed)")
+                }
+                lines.append("")
+            }
         }
         return lines.joined(separator: "\n")
     }
@@ -143,6 +154,7 @@ public actor MeetingExporter {
 
     private let store: any MeetingStore
     private let people: (any MeetingPeopleStore)?
+    private let pictures: (any MeetingPictureStore)?
     private let ledgerURL: URL
     private let timeZone: TimeZone
     private let locale: Locale
@@ -151,12 +163,14 @@ public actor MeetingExporter {
     public init(
         store: any MeetingStore,
         people: (any MeetingPeopleStore)? = nil,
+        pictures: (any MeetingPictureStore)? = nil,
         ledgerURL: URL,
         timeZone: TimeZone = .current,
         locale: Locale = .current
     ) {
         self.store = store
         self.people = people
+        self.pictures = pictures
         self.ledgerURL = ledgerURL
         self.timeZone = timeZone
         self.locale = locale
@@ -188,8 +202,9 @@ public actor MeetingExporter {
                 guard !turns.isEmpty else { continue }
                 let path = freePath(for: meeting, in: folders, taken: &taken)
                 let invited = (try? people?.people(ofMeeting: meeting.id)) ?? []
+                let screen = (try? pictures?.pictures(ofMeeting: meeting.id)) ?? []
                 let text = MeetingExport.markdown(
-                    of: meeting, turns: turns, people: invited, timeZone: timeZone, locale: locale
+                    of: meeting, turns: turns, people: invited, pictures: screen, timeZone: timeZone, locale: locale
                 )
                 let fingerprint = MeetingExport.fingerprint(text)
                 let url = root.appendingPathComponent(path)
