@@ -286,7 +286,10 @@ import Testing
         #expect(manifest["name"] as? String == "com.romanbitca.oman.meet")
         #expect(manifest["path"] as? String == "/Apps/OmanAI.app/Contents/MacOS/omanai-chrome")
         #expect(manifest["type"] as? String == "stdio")
-        #expect(manifest["allowed_origins"] as? [String] == ["chrome-extension://eiopiopdklpnodiceiooakjabdicdiil/"])
+        #expect(manifest["allowed_origins"] as? [String] == [
+            "chrome-extension://eiopiopdklpnodiceiooakjabdicdiil/",
+            "chrome-extension://agijkgcmlihbfpmnjknhmkljfdjdgmam/",
+        ])
         #expect(!FileManager.default.fileExists(atPath: support.appendingPathComponent("Arc").path), "Only browsers that are here")
         #expect(FileManager.default.fileExists(atPath: setup.folder.appendingPathComponent("manifest.json").path))
     }

@@ -48,8 +48,9 @@ public struct ChromiumBrowser: Equatable, Sendable {
 /// Sets up OmanAI's Chrome extension: the manifest that lets the browsers start OmanAI's helper, and a copy of the
 /// extension's folder that stays put across updates, to load by hand in the browser's Extensions page.
 public struct ChromeExtensionSetup: Sendable {
-    /// The extension's id, fixed by the public key in its manifest.json, for a copy loaded by hand.
-    public static let extensionIDs = ["eiopiopdklpnodiceiooakjabdicdiil"]
+    /// The extension's ids: first the one fixed by the public key in its manifest.json, for a copy loaded by hand,
+    /// then the one the Chrome Web Store gave its copy (docs/WEBSTORE.md).
+    public static let extensionIDs = ["eiopiopdklpnodiceiooakjabdicdiil", "agijkgcmlihbfpmnjknhmkljfdjdgmam"]
     /// The extension's id in Firefox, from browser_specific_settings in its Firefox manifest.
     public static let firefoxID = "meet@oman-ai.romanbitca.com"
     static let manifestName = "\(MeetHost.name).json"

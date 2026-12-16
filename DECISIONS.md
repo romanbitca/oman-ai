@@ -1027,3 +1027,12 @@ The maintainer asked for everything left in the spec and PLAN.md to be built and
 - **The iPhone's Meetings tab,** between Dictate and Home: the meetings that came through iCloud, by day, newest first, searched by name, folder, words said and people invited. A meeting shows its heading, people and turns, with Copy Transcript (with times, without, or words only) and each turn's Copy as on the Mac. Reading and copying only: no recording, renaming, folders or chat on the iPhone
 - **W20's iPhone half.** The writing actions of 2026-12-15 (Proofread, Rewrite, Run Action, Explain, Get Last Transcript) are in Shortcuts on the iPhone too, from code both apps share; Apple's model reads "on this device" there. Open OmanAI opens a tab: Dictate, Write or Meetings. A Dictate control, for Control Center, the Lock Screen and the Action button, opens OmanAI listening, from a new controls extension (iOS 26, com.romanbitca.oman.controls) without iCloud. Still no Siri phrases, as on the Mac
 - **The website's Privacy section and the docs** say what leaves the Mac for meetings, Google Calendar, the extension and iCloud
+
+## 2026-12-16 — The browser extension in the Chrome Web Store
+
+The maintainer pointed to their Chrome Web Store developer account and chose, on a card, to submit the extension unlisted. The rest is the assistant's.
+
+- **Unlisted.** Only people with the item's link can install it, and OmanAI is the way in, so the store's search adds little. It can be made public later.
+- **Two ids.** The store refuses a manifest with a `key` and gives its copy an id of its own, agijkgcmlihbfpmnjknhmkljfdjdgmam. The helper's manifest allows both ids (above: "The Web Store gives its own id"), so a copy loaded by hand keeps working. `mac/scripts/webstore-zip.sh` writes the upload, without the key and the tests.
+- **What the listing declares:** the names the call shows (personally identifiable information) and website content: who speaks, share labels, pictures of the person's own shared window or tab. All of it goes only to OmanAI on the same Mac. The privacy policy is the docs' "Names from Google Meet and Teams" section. Text, answers and reviewer notes are in docs/WEBSTORE.md.
+- **Add to Chrome… still has the folder loaded by hand** until Google approves the item; then it can open the item's page instead.

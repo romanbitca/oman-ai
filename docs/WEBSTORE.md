@@ -2,6 +2,8 @@
 
 The extension in `mac/ChromeExtension` is also in the Chrome Web Store, so it installs and updates like any other. A copy loaded by hand keeps working: its id comes from the `key` in manifest.json, and the store gives its copy an id of its own. OmanAI's helper answers both, from `ChromeExtensionSetup.extensionIDs`.
 
+The item is agijkgcmlihbfpmnjknhmkljfdjdgmam, unlisted: only people with its link can install it, at https://chromewebstore.google.com/detail/agijkgcmlihbfpmnjknhmkljfdjdgmam once Google has approved it.
+
 ## Upload a new version
 
 1. Raise `version` in `mac/ChromeExtension/manifest.json`. The store refuses a version it already has.
