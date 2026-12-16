@@ -5,8 +5,8 @@ import SwiftUI
 struct CloudSyncSection: View {
     let sync: any CloudSyncing
 
-    static let explanation = "Keeps your styles, actions and writing settings the same on each device signed in to "
-        + "your Apple Account. Your API key, transcripts and dictation models stay on each device."
+    static let explanation = "Keeps your styles, actions, writing settings and meetings the same on each device signed "
+        + "in to your Apple Account. Your API key, dictations and speech models stay on each device."
 
     var body: some View {
         Section {

@@ -125,6 +125,48 @@ import Testing
 @Suite struct MeetingsControllerTests {
     static let call = DetectedCall(app: .meet, title: "Sprint review", soundSources: ["com.google.Chrome"])
 
+    @Test func theOthersAreToldApartAsSpeakersInTheOrderTheyFirstSpoke() async throws {
+        let harness = MeetingHarness()
+        harness.transcriber.setWords(
+            you: [TimedWord("Ready?", start: 0, end: 0.5)],
+            others: [
+                TimedWord("Yes.", start: 1, end: 1.4),
+                TimedWord("Same", start: 1.6, end: 1.9), TimedWord("here.", start: 2, end: 2.3),
+                TimedWord("Good.", start: 5, end: 5.4),
+            ]
+        )
+        harness.voices.setVoices([
+            VoiceStretch(voice: "S7", start: 0.9, end: 1.5),
+            VoiceStretch(voice: "S2", start: 1.5, end: 2.4),
+            VoiceStretch(voice: "S7", start: 4.9, end: 5.5),
+        ])
+        let controller = harness.makeController()
+        controller.start()
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        let id = try #require(controller.recording?.id)
+        await controller.stop()
+        #expect(await eventually { (try? harness.store.meeting(id: id))?.state == .ready })
+        let turns = try harness.store.turns(ofMeeting: id)
+        #expect(turns.map(\.speaker.name) == ["You", "Speaker 1", "Speaker 2", "Speaker 1"])
+        #expect(turns.map(\.text) == ["Ready?", "Yes.", "Same here.", "Good."])
+        #expect(harness.voices.files == ["others.wav"], "Only the call's sound is split")
+    }
+
+    @Test func withoutTheSpeakerSplitTheOthersStayOneSide() async throws {
+        let harness = MeetingHarness()
+        harness.transcriber.setWords(you: [], others: [TimedWord("Hi.", start: 1, end: 1.3)])
+        harness.voices.fails = true
+        let controller = harness.makeController()
+        controller.start()
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        let id = try #require(controller.recording?.id)
+        await controller.stop()
+        #expect(await eventually { (try? harness.store.meeting(id: id))?.state == .ready })
+        #expect(try harness.store.turns(ofMeeting: id).map(\.speaker) == [.others])
+    }
+
     @Test func aCallIsOfferedRecordedAndWrittenDownAfterIt() async throws {
         let harness = MeetingHarness()
         harness.transcriber.setWords(

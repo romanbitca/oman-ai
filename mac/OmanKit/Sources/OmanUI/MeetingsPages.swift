@@ -418,6 +418,7 @@ private struct MeetingPage: View {
 
     private var transcript: some View {
         let turns = model.shownTurns
+        let pictures = model.picturesByTurn
         let timeWidth = MeetingTurnRow.timeWidth(upTo: model.openTurns.last?.start ?? 0)
         return LazyVStack(alignment: .leading, spacing: 0) {
             if turns.isEmpty {
@@ -433,6 +434,8 @@ private struct MeetingPage: View {
                     isHovered: hovered == shown.id,
                     isLit: model.litTurn == shown.id,
                     isCopied: model.copiedTurn == shown.id,
+                    pictures: pictures[shown.id] ?? [],
+                    pictureFile: { model.pictureFile($0) },
                     copy: { model.copyTurn(shown) }
                 )
                 .id(shown.id)
@@ -455,6 +458,9 @@ private struct MeetingTurnRow: View {
     /// A time in a chat answer points to it.
     var isLit = false
     let isCopied: Bool
+    /// Pictures of the call's window taken during this turn, each a small mark under its words.
+    var pictures: [MeetingPicture] = []
+    var pictureFile: (MeetingPicture) -> URL? = { _ in nil }
     let copy: () -> Void
 
     /// Wide enough for "59:59", or for "1:02:09" in a meeting that ran past an hour.
@@ -478,6 +484,14 @@ private struct MeetingTurnRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
+                if !pictures.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(pictures) { picture in
+                            MeetingPictureMark(picture: picture, file: pictureFile(picture))
+                        }
+                    }
+                    .padding(.top, 4)
+                }
             }
             // Room for the Copy button, so the words don't move when it shows.
             Color.clear.frame(width: 28, height: 1)
@@ -1281,6 +1295,46 @@ enum MeetingsUI {
             "Delete the folder “\(folder.name)”?",
             detail: count == 0 ? "It holds no meetings." : "Its meetings stay, in All Meetings."
         ) { model.deleteFolder(folder.id) }
+    }
+}
+
+/// A picture of the call's window, as a small mark with its time under a turn. Clicking it shows the picture, or its
+/// text once the picture was deleted or was taken on another Mac.
+private struct MeetingPictureMark: View {
+    let picture: MeetingPicture
+    let file: URL?
+    @State private var isShown = false
+
+    var body: some View {
+        Button { isShown.toggle() } label: {
+            Label(MeetingFormat.clock(picture.at), systemImage: file == nil ? "text.viewfinder" : "photo")
+                .font(.system(size: 11.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(HomePalette.accent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(HomePalette.accentPale))
+        }
+        .buttonStyle(.plain)
+        .help(file == nil ? "What was on screen" : "The screen at this moment")
+        .popover(isPresented: $isShown, arrowEdge: .bottom) {
+            if let file, let image = NSImage(contentsOf: file) {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: 640, maxHeight: 420)
+                    .padding(10)
+            } else {
+                ScrollView {
+                    Text(picture.text)
+                        .font(.system(size: 13))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                }
+                .frame(width: 380, height: 260)
+            }
+        }
     }
 }
 #endif

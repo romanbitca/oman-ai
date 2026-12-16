@@ -168,8 +168,10 @@ public final class MeetingChatModel {
         }
         let context = transcript()
         let history = Array(messages.prefix { $0.id != asked.id })
+        let screen = (try? services.meetings?.pictures?.pictures(ofMeeting: meetingID)) ?? []
         let request = MeetingChatRequest(
-            heading: context.heading, turns: context.turns, history: history, question: asked.text, model: model
+            heading: context.heading, turns: context.turns, screen: screen, history: history, question: asked.text,
+            model: model
         )
         let reply = MeetingChatMessage(chatID: chatID, role: .claude, text: "", createdAt: now(), model: model.rawValue)
         messages.append(reply)

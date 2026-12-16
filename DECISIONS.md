@@ -882,6 +882,48 @@ The maintainer asked for a backup file with checkboxes that never holds the API 
 - **The chat's model menu and Settings › Meetings › Chat model follow each other at once,** and a choice in either stays when something else changes in Settings
 - **The helper refuses a day not written as YYYY-MM-DD,** so a filter never quietly answers with every meeting
 
+## 2026-12-16 — How the Chrome extension reaches OmanAI, and how it is installed
+
+The maintainer chose both, in the thread Build meeting sync, speakers and screen pictures.
+
+- **Chrome's native messaging.** Chrome starts a small helper inside OmanAI.app; no network and no open port. OmanAI writes the helper's manifest file for each Chromium browser it finds (Chrome, Arc, Brave, Edge).
+- **Loaded by hand first,** in developer mode, then uploaded to the Chrome Web Store from the maintainer's own developer account.
+
+## 2026-12-16 — Meetings in iCloud sync (W24, third part)
+
+The spec set CloudKit records extending the iCloud sync, not a shared iCloud Drive folder. The details below are the assistant's.
+
+- **Three new kinds of record in the OmanAI zone:** a meeting with its transcript, a meeting folder, and a chat. Everything the person said or wrote is in encrypted fields. A meeting's turns go as one compressed JSON field, so a long meeting stays well under CloudKit's 1 MB a record.
+- **Only a meeting with its transcript syncs.** One being recorded, written or that failed stays on the Mac doing it, and is sent once its transcript is saved.
+- **Meetings and folders follow the templates' rule:** the newer change wins, and a deletion is followed on every device. Deleting a meeting deletes its chats in iCloud too; deleting a folder sends its meetings without it.
+- **Chats merge by message:** a chat continued on two devices keeps every message of both, in time order.
+- **Out of order is fine:** a meeting whose folder hasn't come yet, or a chat whose meeting hasn't, waits and is taken once it has.
+- **No switch of its own:** Sync with iCloud now covers meetings. The iPhone leaves meeting records alone until it has a Meetings list.
+- **Import Data… offers everything to iCloud again,** because the backup writes to the database directly.
+- **Dictations don't sync yet.** The spec lists them; they are a later part.
+
+## 2026-12-16 — Speaker 1, 2, 3 (W26, second part)
+
+The spec set FluidAudio's offline speaker split on the call's sound, no voiceprints, and Speaker 1, 2, 3 in the order they first speak. The details below are the assistant's.
+
+- **FluidAudio's Diarizer trait is now built,** at the same pinned revision. Its models (about 30 MB) go in SpeechModels/speaker-split and download the first time a meeting is written; nothing is kept between meetings.
+- **Each of the others' words goes to the voice that spoke longest during it,** or else to the nearest voice within 2 seconds; a word farther from every voice stays "Others". Turns are then cut per speaker as before.
+- **When the split fails,** as offline before its models are downloaded, the meeting is still written, with the others as one side, "Others". A setting to turn it off isn't added.
+- **Speakers are stored as speaker1, speaker2…** in the turns, shown as "Speaker 1". Talk time, export, chat, MCP and sync read them like any side. The chat prompt and the MCP instructions now say the others are Speaker 1, 2, 3 told apart by sound.
+- **Not in this part:** renaming a speaker, and names from the Chrome extension.
+
+## 2026-12-16 — Screen pictures (W25, second part)
+
+The spec set ScreenCaptureKit pictures of the call window, text read by Vision on the Mac, the two settings, and pictures that never leave the Mac. The details below are the assistant's.
+
+- **Without the Chrome extension, text decides when a share is on.** A look at the call's window is kept only when Vision reads at least 20 words in it, so a grid of faces with names is skipped and slides are kept. When the extension exists, its share start and stop can gate this as the spec says.
+- **"When the screen changes" looks every 2 seconds** and keeps a look whose words overlap the last kept one's by less than 70%, so a slide with a ticking clock is kept once. The timed choices keep every look whose words changed at all.
+- **The call's window:** in a browser, the window whose title shows the meeting (a Meet tab that isn't the front tab isn't seen); in a call app, its largest window. Pictures are JPEG at 70%, at most 1,920 pixels on the long edge, in MeetingPictures/<meeting> beside the database.
+- **The user's own share isn't pictured,** as the spec's open question recommends: nothing until the extension says which window or tab is shared.
+- **On the meeting page,** a small mark with the time sits under the turn the picture was taken in; clicking it shows the picture in a popover, or its text once the picture is gone or came from another Mac.
+- **Screen text goes to chat** in a screen section after the transcript, with times Claude cites like turns, **to Claude Code** as get_screen_text and in search_meetings, and **to iCloud** inside the meeting's record. The pictures don't sync and aren't in the backup file yet.
+- **Without Screen Recording, nothing is looked at.** Settings › Meetings shows an Allow… button then; OmanAI never asks during a call.
+
 ## 2026-12-16 — The call window becomes one line
 
 The maintainer didn't like the corner card and picked "One line in the corner" (10c) from four small versions on the design canvas. The details below are the assistant's.

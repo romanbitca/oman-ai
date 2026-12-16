@@ -30,6 +30,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     private var homeWindow: HomeWindowController?
     /// Records meetings, in builds that can.
     private var meetings: MeetingsController?
+    /// Called after Import Data… added data, so that the sync offers it to iCloud.
+    var onDataImported: (() -> Void)?
     private var meetingCard: MeetingCardWindow?
     /// When the meeting being recorded started, for the menu bar icon's clock.
     private var meetingStartedAt: Date?
@@ -333,6 +335,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     @objc private func dataWasImported() {
         syncedDataChanged()
         meetings?.exportMeetings()
+        onDataImported?()
     }
 
     func syncedDataChanged() {

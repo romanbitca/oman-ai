@@ -49,6 +49,37 @@ struct MeetingsSettingsView: View {
                 }
             }
 
+            Section("Screen pictures") {
+                Picker(selection: model.preference(\.meetingPictures)) {
+                    ForEach(MeetingPictureTiming.allCases) { timing in
+                        Text(timing.displayName).tag(timing)
+                    }
+                } label: {
+                    Text("Screen pictures")
+                    Text(
+                        "Pictures of the call's window while something with text is on it, such as slides. Their text "
+                            + "is read on this Mac, and chat and Claude Code can use it."
+                    )
+                }
+                Picker(selection: model.preference(\.meetingPictureKeeping)) {
+                    ForEach(MeetingPictureKeeping.allCases) { keeping in
+                        Text(keeping.displayName).tag(keeping)
+                    }
+                } label: {
+                    Text("Keep pictures")
+                    Text("Older pictures are deleted and their text stays. Pictures never leave this Mac.")
+                }
+                .disabled(model.preferences.meetingPictures == .off)
+                if model.preferences.meetingPictures != .off, !model.isScreenCaptureGranted {
+                    LabeledContent {
+                        Button("Allow…") { model.requestScreenCapture() }
+                    } label: {
+                        Text("Screen Recording")
+                        Text("Pictures need Screen Recording, which the Screen chip also uses.")
+                    }
+                }
+            }
+
             Section("Chat") {
                 Picker(selection: Binding(
                     get: { model.preferences.meetingChatModel },

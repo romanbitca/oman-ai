@@ -7,9 +7,20 @@ Date-stamped log of what each work session accomplished.
 ## 2026-12-16 — The call window as one line
 
 - The corner card is now the one line the maintainer picked on the design canvas (10c): the call's name with Record and ×, the time and Stop, Transcript ready with Copy and ×, at the bottom right or under the menu bar. Today's timings stay; Record now shrinks the line to the time and Stop for 6 seconds instead of closing it, and a click on the words opens the meeting, in place of the Open buttons. See DECISIONS.md
-- Built on 0.4.12, for a pull request of its own. 901 tests pass and the app builds
+- Built on 0.4.12, for a pull request of its own, then put on top of `main` again once sync, speakers and pictures landed there; only the notes clashed. 930 tests pass and the app builds
 - Checked off screen: sizes against the board. KNOWN_ISSUES.md says why pictures drawn off screen get glass colours wrong
 - Then seen on the maintainer's screen, at their yes, over a solo Zoom call with a build signed like a release: the line offering to record, the time and Stop after Record, and Transcript ready after the call, whose words opened the meeting. Their OmanAI and its database were put back as they were. What is still untried is in KNOWN_ISSUES.md
+
+---
+
+## 2026-12-16 — Meetings in iCloud sync, Speaker 1, 2, 3 and screen pictures (W24, W26, W25)
+
+- Branch `claude/project-thread-y2nsoo`, on `main` after PR 42 and its fixes
+- Sync: meetings with their transcripts, folders and chats in CloudKit, beside templates and actions. Chats merge by message
+- Speakers: FluidAudio's offline speaker split on the call's sound gives Speaker 1, 2, 3; the Diarizer trait is now built
+- Screen pictures: the call's window every 2 seconds while recording, kept when it has text that changed; text read by Vision, used by chat, Claude Code and sync. Settings › Meetings › Screen pictures and Keep pictures
+- The maintainer chose native messaging for the Chrome extension, loaded by hand first (DECISIONS.md)
+- 924 tests pass on the Mac, the meeting chat's live test 6 of 6 on Haiku, and the Mac and iPhone apps build. Nothing was shown on screen, and nothing was tried with a real call or a second device. Not merged, not released
 
 ---
 

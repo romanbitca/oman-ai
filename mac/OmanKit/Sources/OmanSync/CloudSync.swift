@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import OmanCore
 
-/// Keeps the person's templates, actions and shared settings the same on each of their devices, through a zone of
+/// Keeps the person's templates, actions, shared settings and, on the Mac, meetings the same on each of their devices, through a zone of
 /// its own in the private database of the person's iCloud. Off until the person turns it on.
 ///
 /// CloudKit stops an app that asks for a container it isn't entitled to, so nothing here reaches CloudKit in a build
@@ -19,12 +19,20 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
     /// The templates, actions and settings for the app to use in place of the database's own, so that each change
     /// is noted and sent.
     @ObservationIgnored public let stores: SyncingStores
+    /// The meetings, folders and chats for the app to use in place of the database's own, in a build that keeps
+    /// meetings. Nil on the iPhone, which leaves meetings in iCloud as they are.
+    @ObservationIgnored public let meetingStores: SyncingMeetingStores?
 
     @ObservationIgnored private let containerIdentifier: String
     @ObservationIgnored private let styles: any StyleStore
     @ObservationIgnored private let actions: any CustomActionStore
     @ObservationIgnored private let settings: any AppSettingsStore
+    @ObservationIgnored private let meetings: (any MeetingStore)?
+    @ObservationIgnored private let chats: (any MeetingChatStore)?
+    @ObservationIgnored private let pictures: (any MeetingPictureStore)?
     @ObservationIgnored private let ledger: SyncLedger
+    /// Meetings whose folder, and chats whose meeting, hasn't come from iCloud yet: taken once it has.
+    @ObservationIgnored private var waiting: [String: CKRecord] = [:]
     @ObservationIgnored private var engine: CKSyncEngine?
     /// Set when syncing is turned on, so that everything here is sent once and weighed against what iCloud has.
     @ObservationIgnored private var sendsEverything = false
@@ -48,13 +56,15 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         styles: any StyleStore,
         actions: any CustomActionStore,
         settings: any AppSettingsStore,
+        meetings: (any MeetingStore & MeetingChatStore & MeetingPictureStore)? = nil,
         bundle: Bundle = .main
     ) -> CloudSync? {
         guard let identifier = containerIdentifier(in: bundle), let ledger = try? SyncLedger.openDefault() else {
             return nil
         }
         return CloudSync(
-            containerIdentifier: identifier, styles: styles, actions: actions, settings: settings, ledger: ledger
+            containerIdentifier: identifier, styles: styles, actions: actions, settings: settings,
+            meetings: meetings, chats: meetings, pictures: meetings, ledger: ledger
         )
     }
 
@@ -63,9 +73,15 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         styles: any StyleStore,
         actions: any CustomActionStore,
         settings: any AppSettingsStore,
+        meetings: (any MeetingStore)? = nil,
+        chats: (any MeetingChatStore)? = nil,
+        pictures: (any MeetingPictureStore)? = nil,
         ledger: SyncLedger
     ) {
+        self.pictures = pictures
         let relay = ChangeRelay()
+        self.meetings = meetings
+        self.chats = chats
         self.containerIdentifier = containerIdentifier
         self.styles = styles
         self.actions = actions
@@ -78,6 +94,16 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
                 Task { @MainActor in relay.owner?.queueLocalChange(recordName) }
             }
         )
+        if let meetings, let chats {
+            meetingStores = SyncingMeetingStores(
+                meetings: meetings, chats: chats, ledger: ledger,
+                changed: { recordName in
+                    Task { @MainActor in relay.owner?.queueLocalChange(recordName) }
+                }
+            )
+        } else {
+            meetingStores = nil
+        }
         relay.owner = self
     }
 
@@ -122,6 +148,13 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
                 self?.finishSync(of: engine, error: error)
             }
         }
+    }
+
+    /// Offers everything here to iCloud again, as after Import Data… added what no store noted.
+    public func offerEverything() {
+        guard isOn, let engine else { return }
+        queueEverything(in: engine)
+        syncNow()
     }
 
     /// Syncs unless that was done in the last minute, as when the app comes to the front.
@@ -219,6 +252,18 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         var names = ((try? styles.loadStyles()) ?? []).map { SyncRecords.recordName(.style, $0.id.uuidString) }
         names += ((try? actions.loadCustomActions()) ?? []).map { SyncRecords.recordName(.action, $0.id.uuidString) }
         names.append(SyncRecords.settingsRecordName)
+        if let meetings {
+            names += ((try? meetings.meetingFolders()) ?? []).map { SyncRecords.recordName(.meetingFolder, $0.id.uuidString) }
+            let ready = ((try? meetings.meetings()) ?? []).filter { $0.state == .ready }
+            names += ready.map { SyncRecords.recordName(.meeting, $0.id.uuidString) }
+            if let chats {
+                for meeting in ready {
+                    names += ((try? chats.chats(ofMeeting: meeting.id)) ?? []).map {
+                        SyncRecords.recordName(.meetingChat, $0.id.uuidString)
+                    }
+                }
+            }
+        }
         names += ledger.deletedItemNames
         for name in names { queue(name, in: engine) }
     }
@@ -249,12 +294,14 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             zonesChanged(changes, in: syncEngine)
         case let .fetchedRecordZoneChanges(changes):
             var changedHere = false
-            for modification in changes.modifications {
+            // Folders before meetings and meetings before chats, so that each finds what it belongs to.
+            for modification in changes.modifications.sorted(by: { Self.order($0.record) < Self.order($1.record) }) {
                 changedHere = take(modification.record, in: syncEngine) || changedHere
             }
             for deletion in changes.deletions {
                 changedHere = takeDeletion(of: deletion.recordID, in: syncEngine) || changedHere
             }
+            changedHere = takeWaiting(in: syncEngine) || changedHere
             if changedHere { onRemoteChange?() }
         case let .sentRecordZoneChanges(sent):
             recordsSent(sent, in: syncEngine)
@@ -347,8 +394,11 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
     private func take(_ record: CKRecord, in syncEngine: CKSyncEngine) -> Bool {
         let name = record.recordID.recordName
         guard let (kind, _) = SyncRecords.parse(name) else { return false }
+        // Without meetings here, as on the iPhone, they are left in iCloud as they are.
+        if Self.isMeetingKind(kind), meetings == nil { return false }
         ledger.setSystemFields(SyncRecords.systemFields(of: record), for: name)
         if kind == .settings { return takeSettings(from: record, in: syncEngine) }
+        if kind == .meetingChat { return takeChat(record, in: syncEngine) }
 
         let modified = SyncRecords.modified(record)
         switch SyncMerge.outcome(remoteModified: modified, local: ledger.item(name)) {
@@ -357,9 +407,17 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             switch kind {
             case .style: saved = SyncRecords.style(from: record).map { (try? styles.save($0)) != nil } ?? false
             case .action: saved = SyncRecords.action(from: record).map { (try? actions.saveCustomAction($0)) != nil } ?? false
-            case .settings: saved = false
+            case .meeting: saved = saveMeeting(from: record)
+            case .meetingFolder:
+                saved = SyncRecords.meetingFolder(from: record).map { (try? meetings?.saveMeetingFolder($0)) != nil } ?? false
+            case .settings, .meetingChat: saved = false
             }
-            guard saved else { return false }
+            guard saved else {
+                // A meeting whose folder isn't here yet is taken once the folder is.
+                if kind == .meeting { waiting[name] = record }
+                return false
+            }
+            waiting[name] = nil
             ledger.setItem(SyncMerge.Item(modified: modified), for: name)
             syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(record.recordID), .deleteRecord(record.recordID)])
             return true
@@ -400,6 +458,8 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         let name = id.recordName
         guard let (kind, itemName) = SyncRecords.parse(name), kind != .settings,
               let uuid = UUID(uuidString: itemName) else { return false }
+        if Self.isMeetingKind(kind), meetings == nil { return false }
+        waiting[name] = nil
         ledger.setSystemFields(nil, for: name)
         let hasUnsentChange = syncEngine.state.pendingRecordZoneChanges.contains(.saveRecord(id))
         guard SyncMerge.followsRemoteDeletion(hasUnsentChange: hasUnsentChange) else { return false }
@@ -413,6 +473,15 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         case .action:
             try? actions.deleteCustomAction(id: uuid)
             shortcut = .custom(uuid)
+        case .meeting:
+            try? meetings?.deleteMeeting(id: uuid)
+            return true
+        case .meetingFolder:
+            try? meetings?.deleteMeetingFolder(id: uuid)
+            return true
+        case .meetingChat:
+            try? chats?.deleteChat(id: uuid)
+            return true
         case .settings:
             return true
         }
@@ -465,6 +534,85 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         if changedHere { onRemoteChange?() }
     }
 
+    // MARK: Meetings from iCloud
+
+    private nonisolated static func isMeetingKind(_ kind: SyncRecords.Kind) -> Bool {
+        kind == .meeting || kind == .meetingFolder || kind == .meetingChat
+    }
+
+    private nonisolated static func order(_ record: CKRecord) -> Int {
+        switch SyncRecords.parse(record.recordID.recordName)?.kind {
+        case .meetingFolder: 1
+        case .meeting: 2
+        case .meetingChat: 3
+        default: 0
+        }
+    }
+
+    /// Writes a meeting and its transcript here. Fails while its folder hasn't come yet.
+    private func saveMeeting(from record: CKRecord) -> Bool {
+        guard let meetings, let (meeting, turns) = SyncRecords.meeting(from: record) else { return false }
+        if let folderID = meeting.folderID,
+           ((try? meetings.meetingFolders()) ?? []).contains(where: { $0.id == folderID }) == false {
+            return false
+        }
+        do {
+            try meetings.saveMeeting(meeting)
+            try meetings.setTurns(turns, ofMeeting: meeting.id)
+            try pictures?.setPictureTexts(SyncRecords.screen(from: record, meetingID: meeting.id), ofMeeting: meeting.id)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Takes a chat's messages from iCloud and keeps any written here that iCloud doesn't have, then sends those.
+    private func takeChat(_ record: CKRecord, in syncEngine: CKSyncEngine) -> Bool {
+        let name = record.recordID.recordName
+        guard let meetings, let chats, let (_, itemName) = SyncRecords.parse(name),
+              let chatID = UUID(uuidString: itemName),
+              let (meetingID, remote) = SyncRecords.meetingChat(from: record) else { return false }
+        let modified = SyncRecords.modified(record)
+        if let local = ledger.item(name), local.isDeleted, modified <= local.modified {
+            queue(name, in: syncEngine)
+            return false
+        }
+        guard (try? meetings.meeting(id: meetingID)) != nil else {
+            waiting[name] = record
+            return false
+        }
+        waiting[name] = nil
+        let local = (try? chats.chatMessages(inChat: chatID)) ?? []
+        let (merged, sendsLocal) = SyncMerge.mergedChat(local: local, remote: remote)
+        var changedHere = false
+        if merged != local {
+            for message in merged { try? chats.addChatMessage(message, toMeeting: meetingID) }
+            changedHere = true
+        }
+        if sendsLocal {
+            queue(name, in: syncEngine)
+        } else {
+            ledger.setItem(SyncMerge.Item(modified: modified), for: name)
+            syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(record.recordID), .deleteRecord(record.recordID)])
+        }
+        return changedHere
+    }
+
+    /// Tries again what waited for its folder or meeting, until nothing more can be taken.
+    private func takeWaiting(in syncEngine: CKSyncEngine) -> Bool {
+        var changedHere = false
+        var progressed = true
+        while progressed, !waiting.isEmpty {
+            progressed = false
+            for record in waiting.values.sorted(by: { Self.order($0) < Self.order($1) }) {
+                let before = waiting.count
+                changedHere = take(record, in: syncEngine) || changedHere
+                if waiting.count < before { progressed = true }
+            }
+        }
+        return changedHere
+    }
+
     // MARK: Building records
 
     private func record(for id: CKRecord.ID) -> CKRecord? {
@@ -485,6 +633,19 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         case .settings:
             let shared = SharedSettings((try? settings.preferences()) ?? AppPreferences())
             SyncRecords.write(localSettings(shared), into: record)
+        case .meeting:
+            guard let uuid = UUID(uuidString: itemName), let meeting = try? meetings?.meeting(id: uuid),
+                  meeting.state == .ready, let turns = try? meetings?.turns(ofMeeting: uuid) else { return nil }
+            let screen = (try? pictures?.pictures(ofMeeting: uuid)) ?? []
+            SyncRecords.write(meeting, turns: turns, screen: screen, modified: modified, into: record)
+        case .meetingFolder:
+            guard let uuid = UUID(uuidString: itemName),
+                  let folder = (try? meetings?.meetingFolders())?.first(where: { $0.id == uuid }) else { return nil }
+            SyncRecords.write(folder, modified: modified, into: record)
+        case .meetingChat:
+            guard let uuid = UUID(uuidString: itemName), let meetingID = try? chats?.meetingID(ofChat: uuid),
+                  let messages = try? chats?.chatMessages(inChat: uuid), !messages.isEmpty else { return nil }
+            SyncRecords.write(chatMessages: messages, meetingID: meetingID, modified: modified, into: record)
         }
         return record
     }
@@ -509,7 +670,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         case .serviceUnavailable, .requestRateLimited, .zoneBusy:
             return "iCloud is busy. OmanAI tries again shortly."
         case .limitExceeded:
-            return "A template is too long for iCloud, so it stays on this device."
+            return "Something is too large for iCloud, so it stays on this device."
         default:
             return "iCloud couldn't sync: \(error.localizedDescription)"
         }
