@@ -68,6 +68,25 @@ import Testing
         #expect(try database.pictures(ofMeeting: meeting.id).count == 1)
     }
 
+    @Test func picturesAnotherMacDeletedLoseTheirFilesHere() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = Meeting(title: "Synced", startedAt: Date())
+        try database.saveMeeting(meeting)
+        let early = MeetingPicture(meetingID: meeting.id, at: 3, text: "Waiting room")
+        let kept = MeetingPicture(meetingID: meeting.id, at: 60, text: "Prices")
+        try database.addPicture(early, jpeg: jpeg)
+        try database.addPicture(kept, jpeg: jpeg)
+        let both = try database.pictures(ofMeeting: meeting.id)
+        let earlyFile = try #require(database.pictureFile(both[0]))
+        let keptFile = try #require(database.pictureFile(both[1]))
+
+        // As when the other Mac deleted the turn the first picture was taken in.
+        try database.setPictureTexts([kept], ofMeeting: meeting.id)
+        #expect(try database.pictures(ofMeeting: meeting.id).map(\.id) == [kept.id])
+        #expect(!FileManager.default.fileExists(atPath: earlyFile.path))
+        #expect(FileManager.default.fileExists(atPath: keptFile.path))
+    }
+
     @Test func textFromAnotherMacReplacesTheMeetingsAndKeepsFilesHere() throws {
         let database = try OmanDatabase.inMemory()
         let meeting = Meeting(title: "Synced", startedAt: Date())

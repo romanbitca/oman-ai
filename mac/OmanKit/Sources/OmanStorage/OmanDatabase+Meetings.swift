@@ -316,12 +316,17 @@ extension OmanDatabase: MeetingPictureStore {
     }
 
     public func setPictureTexts(_ pictures: [MeetingPicture], ofMeeting id: UUID) throws {
-        try writer.write { db in
+        let files = try writer.write { db in
             let kept = Set(pictures.map(\.id.uuidString))
-            let here = try String.fetchAll(
-                db, sql: "SELECT id FROM meeting_pictures WHERE meeting_id = ?", arguments: [id.uuidString]
+            let here = try Row.fetchAll(
+                db, sql: "SELECT id, file_name FROM meeting_pictures WHERE meeting_id = ?", arguments: [id.uuidString]
             )
-            for gone in here where !kept.contains(gone) {
+            var files: [String] = []
+            for row in here {
+                let gone: String = row["id"]
+                guard !kept.contains(gone) else { continue }
+                let name: String? = row["file_name"]
+                if let name { files.append(name) }
                 try db.execute(sql: "DELETE FROM meeting_pictures WHERE id = ?", arguments: [gone])
             }
             for picture in pictures {
@@ -337,7 +342,10 @@ extension OmanDatabase: MeetingPictureStore {
                     ]
                 )
             }
+            return files
         }
+        // A picture another Mac deleted, as with the turn it was taken in, loses its file here too.
+        removePictureFiles(files, ofMeeting: id)
     }
 
     public func deletePictures(_ ids: Set<UUID>, ofMeeting id: UUID) throws {
@@ -354,8 +362,12 @@ extension OmanDatabase: MeetingPictureStore {
             }
             return files
         }
+        removePictureFiles(files, ofMeeting: id)
+    }
+
+    private func removePictureFiles(_ names: [String], ofMeeting id: UUID) {
         let folder = picturesFolder.appendingPathComponent(id.uuidString, isDirectory: true)
-        for name in files {
+        for name in names {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
     }
