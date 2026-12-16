@@ -820,3 +820,8 @@ The maintainer asked for meeting transcripts close to Granola's, without summari
 - **Record is in three more places:** the window's toolbar (it turns into Stop with the time), the panel (a row under Compose) and the menu bar icon's menu. While recording, the menu bar icon is a red capsule with the time.
 - **Settings › Meetings is a ninth tab,** so the Settings window is 660 points wide (600 before). These settings stay on each Mac and don't sync. On macOS older than 14.4, the tab and the Meetings page say that recording needs 14.4.
 - **Not in this step:** talk time, Resume, Coming Up, the Ask bar and chat (step 3), the calendar (4), speaker names (5), export and sync (6), screen pictures and MCP (7).
+
+## 2026-12-16 — System Audio Recording in Settings, after testing 0.4.10
+
+- **Key & Permissions lists System Audio Recording** with Open Settings… to its pane (Screen & System Audio Recording), not Allow…, and no Allowed mark: macOS gives an app no public way to read whether it may record other apps' sound, so the row can't say. macOS still asks at the first recording.
+- **Microphone's line says "when you dictate or record a meeting".**

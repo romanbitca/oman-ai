@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — 0.4.10 tested by hand, and its bugs fixed
+
+- The maintainer found 0.4.10 buggy: a recorded meeting couldn't be opened and the sidebar took no click. Tested the installed app on their screen with real clicks, a recording and a solo Zoom call; what was found is in KNOWN_ISSUES.md
+- Branch `claude/project-thread-lmnw4j`, from `main` at ab77915: the sidebar chooses its rows again, with a test that fails on 0.4.10; Stop in the toolbar is red and readable; "…" is as tall as Copy Transcript; a meeting's row opens from VoiceOver; Settings lists System Audio Recording
+- 850 tests pass and the app builds. Not merged or released
+
+---
+
 ## 2026-12-15 — 0.4.9 stopped at its tests, so the release is 0.4.10
 
 - The maintainer wanted to try meeting recording and chose a release. Wrote its notes and brought `main` to them; the tag was pushed from the maintainer's Mac, because only their account may create tags

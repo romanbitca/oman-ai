@@ -4,6 +4,25 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — 0.4.10 tested on the maintainer's Mac: what was found
+
+Tested by hand on the installed 0.4.10 (macOS 27), with real clicks, a recording from Record, and a solo Zoom call.
+
+Found and fixed on `claude/project-thread-lmnw4j`:
+- The sidebar took no click and highlighted no row, so a meeting couldn't be reached once the window showed an empty folder. Its rows were tagged with optionals while the list chose plain items. A test selects rows in the real sidebar.
+- The toolbar's Stop, while recording, was white on white: macOS draws a prominent button in the toolbar as glass and drops its red. Stop is now drawn by hand. Not yet seen on screen, since recording needs the signed build.
+- The "…" button on a meeting's page was a thin pill beside Copy Transcript.
+- A meeting's row in the list couldn't be opened by VoiceOver or Accessibility.
+- Settings › Key & Permissions had no row for System Audio Recording, and Microphone said it was only for dictation.
+
+Worked: the Dictations page, the Tabs layout and switching back, a meeting's page with Copy and the folder menu, Record from the toolbar with both sides' levels, the call's sound through the process tap (a `say` voice came out as Others), the transcript a few seconds after Stop, the call window for Zoom at the bottom right, Record from it, and the recording stopping on its own once the Zoom call ended.
+
+Seen, not changed:
+- A window behind another app takes its first click to come forward, so a click on a sidebar row then does nothing; that is how macOS treats a window in the background.
+- With the Mac's speakers, the mic hears the call too. In the Zoom test the call's sound wasn't in the tap (only Zoom's own sound is), so it came out as You.
+
+---
+
 ## 2026-12-15 — The sidebar measures 192 points on macOS 26
 
 The Release run for 0.4.9 stopped in its tests on GitHub's macOS 26 machines: in a window made and never shown, the sidebar's own view measured 192 points, not 200, while the page kept its width. On the maintainer's Mac (macOS 27) it measures 200. The test now checks the window's and the page's widths instead. Not seen on screen on macOS 26: whether the 8 points show as a gap or are the sidebar's inset.

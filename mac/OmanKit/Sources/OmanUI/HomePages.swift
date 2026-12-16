@@ -57,16 +57,16 @@ struct HomeSidebar: View {
         )) {
             ForEach([HomeViewModel.Page.home, .dictations]) { page in
                 Label(page.title, systemImage: page.symbol)
-                    .tag(Optional(HomeViewModel.SidebarItem.page(page)))
+                    .tag(HomeViewModel.SidebarItem.page(page))
             }
             Section("Meetings") {
                 Label("All Meetings", systemImage: HomeViewModel.Page.meetings.symbol)
                     .badge(model.meetingCount(in: nil))
-                    .tag(Optional(HomeViewModel.SidebarItem.meetings(folder: nil)))
+                    .tag(HomeViewModel.SidebarItem.meetings(folder: nil))
                 ForEach(model.folders) { folder in
                     Label(folder.name, systemImage: "folder")
                         .badge(model.meetingCount(in: folder.id))
-                        .tag(Optional(HomeViewModel.SidebarItem.meetings(folder: folder.id)))
+                        .tag(HomeViewModel.SidebarItem.meetings(folder: folder.id))
                         .contextMenu { MeetingFolderMenuItems(model: model, folder: folder, naming: $naming) }
                 }
             }

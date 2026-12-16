@@ -55,10 +55,21 @@ struct AccessSettingsView: View {
                     title: "Microphone",
                     detail: model.microphoneAccess == .denied
                         ? "Turn on OmanAI in System Settings, under Privacy & Security, then Microphone."
-                        : "Only needed when you dictate.",
+                        : "Only needed when you dictate or record a meeting.",
                     isGranted: model.microphoneAccess == .granted
                 ) {
                     model.allowMicrophone()
+                }
+                // macOS tells no app whether it may record other apps' sound, so this row can only point there.
+                LabeledContent {
+                    Button("Open Settings…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                } label: {
+                    Text("System Audio Recording")
+                    Text("Records the call's side of a meeting. macOS asks at the first recording; it's under Screen & System Audio Recording.")
                 }
             }
         }

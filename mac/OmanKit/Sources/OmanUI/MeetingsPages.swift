@@ -262,6 +262,8 @@ private struct MeetingRow: View {
         .help("Click to open the transcript")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        // A tap gesture isn't a press to VoiceOver, so without this the row read as a button that did nothing.
+        .accessibilityAction(.default, open)
         .accessibilityAction(named: "Copy", copy)
     }
 
@@ -778,7 +780,8 @@ private struct MeetingMoreMenu: View {
         Menu {
             MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
         } label: {
-            Image(systemName: "ellipsis")
+            // As text, so the button is as tall as Copy Transcript beside it; the symbol alone made a thin pill.
+            Text(Image(systemName: "ellipsis"))
         }
         .menuStyle(.button)
         .buttonStyle(.bordered)
@@ -1053,9 +1056,16 @@ struct MeetingRecordButton: View {
                         Text("Stop")
                         MeetingElapsed(since: recording.startedAt)
                     }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Capsule().fill(Color.red))
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                // Drawn by hand: in the toolbar, macOS draws a prominent button as white glass and drops its red,
+                // so Stop read as white on white.
+                .buttonStyle(.plain)
                 .help("Stops recording and writes the transcript")
             } else {
                 Button {

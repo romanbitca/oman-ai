@@ -611,6 +611,41 @@ import Testing
         #expect(window.contentLayoutRect.width == HomeMetrics.windowSize.width)
     }
 
+    /// In 0.4.10 the sidebar's rows were tagged with optionals while the list chose plain items, so no row could be
+    /// chosen: a click did nothing and no row was highlighted.
+    @Test func choosingASidebarRowShowsItsPage() throws {
+        let harness = Harness()
+        let home = HomeViewModel(services: harness.services)
+        // Made, and never shown.
+        let controller = HomeWindowController(model: home)
+        let window = try #require(controller.window)
+        let split = try #require(window.contentViewController as? NSSplitViewController)
+        let sidebar = split.splitViewItems[0].viewController.view
+        window.layoutIfNeeded()
+        sidebar.layoutSubtreeIfNeeded()
+        let list = try #require(Self.firstTable(in: sidebar))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        // The row on show is highlighted.
+        #expect(list.selectedRow == 0)
+        // Home, Dictations, the Meetings heading, then All Meetings.
+        list.selectRowIndexes([1], byExtendingSelection: false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(home.page == .dictations)
+        list.selectRowIndexes([3], byExtendingSelection: false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(home.page == .meetings)
+        #expect(home.meetingFolder == nil)
+    }
+
+    private static func firstTable(in view: NSView) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        for child in view.subviews {
+            if let table = firstTable(in: child) { return table }
+        }
+        return nil
+    }
+
     @Test func aProofreadNotesHowManyPlacesItChanged() async {
         let harness = Harness()
         harness.writing.script(deltas: ["Hello world"])
