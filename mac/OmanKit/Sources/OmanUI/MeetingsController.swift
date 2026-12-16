@@ -382,13 +382,20 @@ public final class MeetingsController {
             var you: [TimedWord] = []
             if let url = sound.you { you = try await parts.transcriber.words(inFile: url) }
             var others: [TimedWord] = []
-            if let url = sound.others { others = try await parts.transcriber.words(inFile: url) }
+            var voices: [VoiceStretch] = []
+            if let url = sound.others {
+                others = try await parts.transcriber.words(inFile: url)
+                // Without the speaker split, as when its model can't be downloaded, the others are one side.
+                if !others.isEmpty, let splitter = parts.voices {
+                    voices = (try? await splitter.voices(inFile: url)) ?? []
+                }
+            }
             // Deleted while its words were written: nothing is kept, sound included.
             guard try parts.store.meeting(id: id) != nil else {
                 parts.recorder.deleteSound(of: id)
                 return
             }
-            try parts.store.setTurns(MeetingTurns.build(you: you, others: others), ofMeeting: id)
+            try parts.store.setTurns(MeetingTurns.build(you: you, others: others, voices: voices), ofMeeting: id)
             change(id) { meeting in
                 meeting.state = .ready
                 meeting.problem = nil

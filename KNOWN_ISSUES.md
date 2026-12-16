@@ -4,6 +4,16 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — Speaker 1, 2, 3 (W26, second part): what has been tried
+
+Tried on the Mac with `swift test`: words given to voices by overlap and by nearness, numbering by first speech, a failed split leaving "Others", and a recording written with three turns of two speakers (7 new tests). The meeting chat's live test passes 6 of 6 on Haiku with the new prompt.
+
+Not yet tried:
+- The real speaker split on a real call: its model download, its speed on an hour of sound, and how often it gives a turn to the wrong voice (FluidAudio reports about a tenth of talk time on its meeting test set).
+- FluidAudio skips some of its own steps on macOS versions where Apple's BNNS crashes; what that does to the split there.
+
+---
+
 ## 2026-12-16 — Meetings in iCloud sync (W24, third part): what has been tried
 
 Tried on the Mac with `swift test`: a meeting, folder and chat written to a record and read back, a 2,000-turn transcript packed under 200 KB, chats merged by message, and which changes are noted to send (5 new tests).

@@ -90,8 +90,9 @@ public struct MCPServer: Sendable {
             "serverInfo": ["name": Self.name, "version": Self.version],
             "instructions": """
                 Reads the meeting transcripts OmanAI recorded on this Mac. Use list_meetings or search_meetings to \
-                find a meeting, then get_transcript to read it. "You" is the Mac's owner; "Others" is everyone else \
-                on the call. Times are from the meeting's start.
+                find a meeting, then get_transcript to read it. "You" is the Mac's owner; "Speaker 1", "Speaker 2" \
+                and so on are the other voices, told apart by sound, or "Others" when they couldn't be. Times are from \
+                the meeting's start.
                 """,
         ]
     }

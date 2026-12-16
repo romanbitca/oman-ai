@@ -241,6 +241,23 @@ final class FakeTranscriber: MeetingTranscribing, @unchecked Sendable {
     }
 }
 
+final class FakeVoiceSplitter: MeetingVoiceSplitting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stretches: [VoiceStretch] = []
+    private(set) var files: [String] = []
+    var fails = false
+
+    func setVoices(_ voices: [VoiceStretch]) { lock.withLock { stretches = voices } }
+
+    func voices(inFile url: URL) async throws -> [VoiceStretch] {
+        try lock.withLock {
+            files.append(url.lastPathComponent)
+            if fails { throw CocoaError(.fileReadUnknown) }
+            return stretches
+        }
+    }
+}
+
 @MainActor
 final class FakeMeetingPresenter: MeetingPresenting {
     private(set) var shown = 0
@@ -265,6 +282,7 @@ final class MeetingHarness {
     let presenter = FakeMeetingPresenter()
     let chats = FakeMeetingChatStore()
     let chat = FakeMeetingChat()
+    let voices = FakeVoiceSplitter()
 
     var services: AppServices {
         AppServices(
@@ -280,7 +298,8 @@ final class MeetingHarness {
             actions: base.actions,
             customActions: base.customActions,
             meetings: MeetingServices(
-                store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat
+                store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat,
+                voices: voices
             )
         )
     }

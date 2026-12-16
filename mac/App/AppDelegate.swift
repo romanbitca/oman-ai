@@ -38,7 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 meetings: MeetingServices(
                     store: meetingStores, recorder: MeetingRecorder(), watcher: CallWatcher(), transcriber: speech,
                     chats: meetingStores, chat: ClaudeClient(usage: database),
-                    exporter: MeetingExporter(store: database, ledgerURL: OmanDatabase.meetingExportLedgerURL)
+                    exporter: MeetingExporter(store: database, ledgerURL: OmanDatabase.meetingExportLedgerURL),
+                    voices: VoiceSplitter()
                 ),
                 backup: database
             )

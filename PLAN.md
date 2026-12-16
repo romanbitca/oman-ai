@@ -296,11 +296,15 @@ Acceptance (first part):
 
 ## W26: Speakers and talk time [IN PROGRESS]
 
-Step 5 of the meetings build (see DECISIONS.md, 2026-12-15). First part: talk time per side on the meeting page and in the export file. Still to come: Speaker 1, 2, 3 within the call's sound, renaming a speaker, and the Chrome extension that brings names from Google Meet.
+Step 5 of the meetings build (see DECISIONS.md, 2026-12-15). First part: talk time per side on the meeting page and in the export file. Second part: Speaker 1, 2, 3 within the call's sound. Still to come: renaming a speaker, and the Chrome extension that brings names from Google Meet.
 
 Acceptance (first part):
 - A ready meeting shows "Talk time" with each side's minutes and share, and a bar split by share, between its heading and the transcript
 - The export file's header has a "Talk time" line; shares add up to 100
+
+Acceptance (second part):
+- In a call with two other people, the transcript shows You, Speaker 1 and Speaker 2, numbered in the order they first spoke, and talk time lists each
+- Without the split's models, as offline, the meeting is still written, with the others as "Others"
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 

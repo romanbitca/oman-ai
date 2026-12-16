@@ -901,3 +901,13 @@ The spec set CloudKit records extending the iCloud sync, not a shared iCloud Dri
 - **No switch of its own:** Sync with iCloud now covers meetings. The iPhone leaves meeting records alone until it has a Meetings list.
 - **Import Data… offers everything to iCloud again,** because the backup writes to the database directly.
 - **Dictations don't sync yet.** The spec lists them; they are a later part.
+
+## 2026-12-16 — Speaker 1, 2, 3 (W26, second part)
+
+The spec set FluidAudio's offline speaker split on the call's sound, no voiceprints, and Speaker 1, 2, 3 in the order they first speak. The details below are the assistant's.
+
+- **FluidAudio's Diarizer trait is now built,** at the same pinned revision. Its models (about 30 MB) go in SpeechModels/speaker-split and download the first time a meeting is written; nothing is kept between meetings.
+- **Each of the others' words goes to the voice that spoke longest during it,** or else to the nearest voice within 2 seconds; a word farther from every voice stays "Others". Turns are then cut per speaker as before.
+- **When the split fails,** as offline before its models are downloaded, the meeting is still written, with the others as one side, "Others". A setting to turn it off isn't added.
+- **Speakers are stored as speaker1, speaker2…** in the turns, shown as "Speaker 1". Talk time, export, chat, MCP and sync read them like any side. The chat prompt and the MCP instructions now say the others are Speaker 1, 2, 3 told apart by sound.
+- **Not in this part:** renaming a speaker, and names from the Chrome extension.
