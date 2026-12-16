@@ -26,9 +26,9 @@ Date-stamped log of what each work session accomplished.
 
 - Branch `claude/project-thread-shbuje` again, from `main` at 70bf14c (0.4.14)
 - At the maintainer's request, 0.4.14 was reviewed again without them. A re-read found one bug: when turns are deleted on one Mac, iCloud drops their screen pictures from the meeting, and the Mac that took them deleted their rows but kept their files. Those files are now deleted too, with a test
-- On the maintainer's Mac (macOS 27.3): 1,013 tests pass, 1 of them new, and the Mac and iPhone apps build. The on-screen check of Record and Settings, and of clicks while selecting, couldn't run because the screen was locked; see KNOWN_ISSUES.md
+- On the maintainer's Mac (macOS 27.3): 1,013 tests pass, 1 of them new, and the Mac and iPhone apps build. On screen, with an invented meeting: Record and Settings show as two pieces of glass with a gap (sidebar layout, dark). The clicks while selecting couldn't be checked, because the test process ended early each time; see KNOWN_ISSUES.md
 - Brought in d2ef2e4, the log line for 0.4.10 that was left on `claude/project-thread-cqv13z`
-- `main` fast-forwarded to it, and 0.4.15 tagged from it
+- `main` fast-forwarded to it, and 0.4.15 tagged from it. Its build got no runner the first time and was run again; 0.4.15 was published at 22:25 UTC
 
 ---
 

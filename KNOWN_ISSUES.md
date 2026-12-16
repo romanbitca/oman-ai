@@ -27,16 +27,17 @@ Not yet tried:
 Tried on the maintainer's Mac (macOS 27) with `swift test`: selecting with Shift and with a search on, deleting turns with the screen pictures under them, a transcript changed meanwhile, the question's wording, picture rows and files deleted, and the toolbar's order with the space. The meeting page was drawn off screen with an invented call, light and dark, as it is, while selecting and after a delete: the circles, the tinted rows, the count with Delete and Done, and the turns left keeping their times show as intended. The Mac and iPhone apps build.
 
 Not yet tried:
-- Record and Settings on screen: whether the space gives them two pieces of glass on macOS 26 and 27. No glass draws off screen
+- Record and Settings on macOS 26, and on screen in the tabs layout or in light. On macOS 27.3, in the sidebar layout and dark, the space gives them two pieces of glass (seen on screen, below). No glass draws off screen
 - Clicks on screen while selecting: on a turn's words, on a picture, Shift-click, ⌘⌫ and Esc, and the question in the real app
 
 A gotcha for temporary drawing tests: with the macOS 27 SDK, `RunLoop.main.run(until:)` doesn't compile inside an async function. Call it from a plain function.
 
-Later on 16 Dec, for 0.4.15, a temporary test showed the real window on the maintainer's Mac (macOS 27.3) with an invented meeting, to take its pictures and click in it with events made in the test. The screen was locked and the display asleep, so both checks above are still not tried. What the run taught:
+Later on 16 Dec, for 0.4.15, a temporary test showed the real window on the maintainer's Mac (macOS 27.3) with an invented meeting, to take its pictures and click in it with events made in the test. At first the screen was locked and the display asleep. Once it was unlocked, a picture of the window in the sidebar layout, dark, showed Record and Settings as two pieces of glass 8 points apart. The clicks never ran: the test process ended early each time. What the runs taught:
 - `screencapture -l` writes nothing while the screen is locked ("could not create image from window"), even with Screen Recording allowed. The window can still draw itself, without glass
 - A block that stands in for a getter such as `hasKeyAppearance` must take only `self`. With a second parameter it retains whatever that register holds, and the test crashed in `swift_unknownObjectRetain`. The window was an `NSKVONotifying_NSWindow`, so swapping its class isn't safe either; replace the method on its class
 - Searching the window through Accessibility from inside the test found the turns' words, the title, Copy Transcript, More, the model menu, Settings and the sidebar button, but not Select, the search field, Record or the sidebar's rows
-- The test process ended about 35 ms after a click made in the test on a turn's words, with no crash report and no test summary. Nothing in OmanKit quits the app but Settings' Quit button. The locked screen may play a part; not looked into further
+- The test process ended with exit(0), no crash report and no test summary, soon after macOS started text input for the test's window: once about 35 ms after a click on a turn's words, and twice just after a window was shown and made key. The stack at exit shows `exit` called from `swift_task_asyncMainDrainQueue`: `swift test` runs tests from an async main whose `CFRunLoopRun` ends the process when the main run loop is stopped, and something outside OmanKit stopped it (nothing in OmanKit or its packages calls `CFRunLoopStop` or `NSApp.stop`). A test running as a main-actor job can't keep that loop out, because run loops nested in it don't run main-queue work, so it has to hand time back. The app runs in `NSApplication`'s own loop, which carries on after such a stop, so this is about the test, not the app
+- The next try runs the looks and clicks from `CFRunLoopPerformBlock` instead: run loops nested in a block do run main-queue work, and a stop only ends one of them early. It builds; it hasn't run yet
 
 ---
 
