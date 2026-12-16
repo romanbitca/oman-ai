@@ -10,6 +10,7 @@ Date-stamped log of what each work session accomplished.
 - Built on 0.4.12, for a pull request of its own, then put on top of `main` again once sync, speakers and pictures landed there; only the notes clashed. 930 tests pass and the app builds
 - Checked off screen: sizes against the board. KNOWN_ISSUES.md says why pictures drawn off screen get glass colours wrong
 - Then seen on the maintainer's screen, at their yes, over a solo Zoom call with a build signed like a release: the line offering to record, the time and Stop after Record, and Transcript ready after the call, whose words opened the meeting. Their OmanAI and its database were put back as they were. What is still untried is in KNOWN_ISSUES.md
+- At the maintainer's yes, `main` was fast-forwarded to it, which merged PR 43. Not released
 
 ---
 
