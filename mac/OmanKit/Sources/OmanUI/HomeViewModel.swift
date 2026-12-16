@@ -84,6 +84,8 @@ public final class HomeViewModel {
     }
     /// The open meeting's transcript.
     private(set) var openTurns: [MeetingTurn] = []
+    /// The open meeting's screen pictures, in the order they were taken.
+    private(set) var openPictures: [MeetingPicture] = []
     /// Words to find in the open meeting's transcript.
     var transcriptSearch = ""
     /// The meetings whose transcripts hold the search's words.
@@ -397,6 +399,23 @@ extension HomeViewModel {
         }
     }
 
+    /// The pictures shown with each turn, by the turn's index: those taken from its start until the next turn's, and
+    /// for the first turn those taken before it too.
+    var picturesByTurn: [Int: [MeetingPicture]] {
+        guard !openPictures.isEmpty, !openTurns.isEmpty else { return [:] }
+        var result: [Int: [MeetingPicture]] = [:]
+        for picture in openPictures {
+            let index = openTurns.lastIndex { $0.start <= picture.at } ?? 0
+            result[index, default: []].append(picture)
+        }
+        return result
+    }
+
+    /// Where a picture's file is, while this Mac keeps it.
+    func pictureFile(_ picture: MeetingPicture) -> URL? {
+        services.meetings?.pictures?.pictureFile(picture)
+    }
+
     /// The meeting being recorded now, when the window's open meeting is it.
     var openRecording: MeetingsController.Recording? {
         guard let recording = meetingsController?.recording, recording.id == openMeetingID else { return nil }
@@ -447,10 +466,12 @@ extension HomeViewModel {
     private func readOpenMeeting() {
         guard let id = openMeetingID, let parts = services.meetings else {
             openTurns = []
+            openPictures = []
             openSoundKept = false
             return
         }
         openTurns = (try? parts.store.turns(ofMeeting: id)) ?? []
+        openPictures = (try? parts.pictures?.pictures(ofMeeting: id)) ?? []
         openSoundKept = openMeeting?.state == .failed && parts.recorder.sound(of: id) != nil
         makeMeetingChat()
     }

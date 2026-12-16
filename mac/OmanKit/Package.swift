@@ -18,12 +18,12 @@ let package = Package(
     dependencies: [
         // GRDB 7.12.0, pinned to its commit so a release never picks up code nobody chose.
         .package(url: "https://github.com/groue/GRDB.swift.git", revision: "92a554cd0d5e8d67cb18993c6054e73fe42c066c"),
-        // FluidAudio 0.18.3, which runs Parakeet for dictation. With no traits, only its speech recognition is
-        // built: none of its voices, speaker separation or prebuilt text normaliser.
+        // FluidAudio 0.18.3, which runs Parakeet for dictation and meetings. With only the Diarizer trait, its speech
+        // recognition and speaker split are built: none of its voices or prebuilt text normaliser.
         .package(
             url: "https://github.com/FluidInference/FluidAudio.git",
             revision: "c8b41f98eae668794dd0083bbe028fe7e6585051",
-            traits: []
+            traits: ["Diarizer"]
         ),
         // WhisperKit 1.1.1, from Argmax's argmax-oss-swift, which runs Whisper for dictation.
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", revision: "1bbc57cb7fe6410248a685b1c5a3c6d56adc2ed4"),

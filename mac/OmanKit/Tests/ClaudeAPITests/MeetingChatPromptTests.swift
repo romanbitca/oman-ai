@@ -45,6 +45,20 @@ struct MeetingChatPromptTests {
         #expect(content.first?["text"] as? String == "What did I promise?")
     }
 
+    @Test func screenTextFollowsTheTranscriptWithItsTimes() throws {
+        let meetingID = UUID()
+        let request = MeetingChatRequest(
+            heading: ["Pricing review"], turns: turns,
+            screen: [MeetingPicture(meetingID: meetingID, at: 95, text: "Q3 prices\nBasic $12")],
+            question: "What was on the slide?"
+        )
+        let transcript = MeetingChatPrompt.transcript(of: request)
+        #expect(transcript.hasSuffix("</transcript>\n\n<screen>\n[01:35] Screen:\nQ3 prices\nBasic $12\n</screen>"))
+        let without = MeetingChatPrompt.transcript(of: MeetingChatRequest(heading: [], turns: turns, question: "?"))
+        #expect(!without.contains("<screen>"))
+        #expect(MeetingChatPrompt.rules.contains("screen section"))
+    }
+
     @Test func theChatSoFarTakesTurnsAndAStoppedQuestionIsLeftOut() throws {
         let chat = UUID()
         let request = MeetingChatRequest(

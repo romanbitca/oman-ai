@@ -14,6 +14,53 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — An old Xcode build of FluidAudio lacks the speaker split
+
+- A Debug build in a DerivedData folder that had built FluidAudio before its Diarizer trait was turned on failed with "cannot find 'OfflineDiarizerManager' in scope": Xcode kept its old FluidAudio build when Package.swift added the trait. `xcodebuild … clean build` fixed it. `swift test` isn't affected, nor `mac/scripts/release.sh`, which starts from an empty folder
+
+---
+
+## 2026-12-16 — The one-line call window: what has been checked
+
+- Checked off screen: the height of every state, the widths against the design board measured in a browser (363, 261 and 274 points for a call starting, recording and Transcript ready, against the board's 362.9, 259.5 and 273.3), a long name cut short, and the timings in tests
+- Checked on the maintainer's screen with a solo Zoom call, in light mode at the bottom right, with a build signed like a release and their own data put back after: the line offered to record "Zoom call" (240 points wide with that short name); Record turned it into the time with the level bars and Stop, gone after 6 seconds; Transcript ready with Copy and × came about 30 seconds after the call ended, and a click on its words opened the meeting. The window took each new width in place, 12 points from the screen's edges, and the capsule's ends are clean
+- Not tried yet: dark mode, the line under the menu bar, the line for a failed recording, and Copy, which would have put text on the maintainer's clipboard
+- Drawn off screen, what sits inside glass comes out in the wrong colours. With `cacheDisplay` and no window server, shapes and symbols inside `glassEffect` came out white and an orange symbol black, while text came out black, in light and dark mode alike. `ImageRenderer` drew nothing inside glass at all. A 0.5-point stroke around a capsule also came out with a short upright bar beyond each end, which a 2-point stroke showed as a block, though no shape has one; on screen the ends are clean. Such pictures show sizes and spacing only; check colours and edges on screen. The panel's light theme shows dark text and symbols on regular glass on screen
+
+---
+
+## 2026-12-16 — Screen pictures (W25, second part): what has been tried
+
+Tried on the Mac with `swift test`: which looks are kept, the keeping times, the call window chosen in Chrome, Safari and Zoom, pictures saved and their files deleted when old with their text kept, a recording that keeps two of four looks, pictures off and Screen Recording missing, the chat prompt's screen section, and screen text in the sync record (16 new tests). The meeting chat's live test passes 6 of 6 on Haiku with the new prompt. The Mac and iPhone apps build.
+
+Not yet tried:
+- A real call with slides: Vision's speed every 2 seconds, and whether the 20-word floor skips a gallery with live captions on (captions could be kept as slides).
+- The Settings section, the Allow… button and the marks with their popovers on screen.
+- A Meet call in a tab that isn't the window's front tab: its window title isn't the meeting's, so no pictures are taken.
+
+---
+
+## 2026-12-16 — Speaker 1, 2, 3 (W26, second part): what has been tried
+
+Tried on the Mac with `swift test`: words given to voices by overlap and by nearness, numbering by first speech, a failed split leaving "Others", and a recording written with three turns of two speakers (7 new tests). The meeting chat's live test passes 6 of 6 on Haiku with the new prompt.
+
+Not yet tried:
+- The real speaker split on a real call: its model download, its speed on an hour of sound, and how often it gives a turn to the wrong voice (FluidAudio reports about a tenth of talk time on its meeting test set).
+- FluidAudio skips some of its own steps on macOS versions where Apple's BNNS crashes; what that does to the split there.
+
+---
+
+## 2026-12-16 — Meetings in iCloud sync (W24, third part): what has been tried
+
+Tried on the Mac with `swift test`: a meeting, folder and chat written to a record and read back, a 2,000-turn transcript packed under 200 KB, chats merged by message, and which changes are noted to send (5 new tests).
+
+Not yet tried:
+- Two real devices on one iCloud account: no test reaches CloudKit. The records follow the templates' code path, which works.
+- A meeting longer than about 10 hours could pass CloudKit's 1 MB a record; it would then stay on its Mac with "Something is too large for iCloud".
+- Two Macs that both export transcripts into the same Google Drive folder each write the same file, which Drive may keep twice.
+
+---
+
 ## 2026-12-16 — PR 42 (steps 3 to 7 of the meetings build) tested on the maintainer's Mac
 
 Tested with a build signed like a release, on the maintainer's own data, copied first and put back after, through Accessibility only.

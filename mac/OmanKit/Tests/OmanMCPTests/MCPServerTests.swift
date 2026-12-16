@@ -70,7 +70,7 @@ import Testing
             let list = try object(server.handle(#"{"jsonrpc":"2.0","id":"2","method":"tools/list"}"#))
             #expect(list["id"] as? String == "2")
             let tools = try #require((list["result"] as? [String: Any])?["tools"] as? [[String: Any]])
-            #expect(tools.compactMap { $0["name"] as? String } == ["list_folders", "list_meetings", "search_meetings", "get_transcript"])
+            #expect(tools.compactMap { $0["name"] as? String } == ["list_folders", "list_meetings", "search_meetings", "get_transcript", "get_screen_text"])
 
             let unknown = try object(server.handle(#"{"jsonrpc":"2.0","id":3,"method":"resources/list"}"#))
             #expect((unknown["error"] as? [String: Any])?["code"] as? Int == -32601)

@@ -882,6 +882,58 @@ The maintainer asked for a backup file with checkboxes that never holds the API 
 - **The chat's model menu and Settings › Meetings › Chat model follow each other at once,** and a choice in either stays when something else changes in Settings
 - **The helper refuses a day not written as YYYY-MM-DD,** so a filter never quietly answers with every meeting
 
+## 2026-12-16 — How the Chrome extension reaches OmanAI, and how it is installed
+
+The maintainer chose both, in the thread Build meeting sync, speakers and screen pictures.
+
+- **Chrome's native messaging.** Chrome starts a small helper inside OmanAI.app; no network and no open port. OmanAI writes the helper's manifest file for each Chromium browser it finds (Chrome, Arc, Brave, Edge).
+- **Loaded by hand first,** in developer mode, then uploaded to the Chrome Web Store from the maintainer's own developer account.
+
+## 2026-12-16 — Meetings in iCloud sync (W24, third part)
+
+The spec set CloudKit records extending the iCloud sync, not a shared iCloud Drive folder. The details below are the assistant's.
+
+- **Three new kinds of record in the OmanAI zone:** a meeting with its transcript, a meeting folder, and a chat. Everything the person said or wrote is in encrypted fields. A meeting's turns go as one compressed JSON field, so a long meeting stays well under CloudKit's 1 MB a record.
+- **Only a meeting with its transcript syncs.** One being recorded, written or that failed stays on the Mac doing it, and is sent once its transcript is saved.
+- **Meetings and folders follow the templates' rule:** the newer change wins, and a deletion is followed on every device. Deleting a meeting deletes its chats in iCloud too; deleting a folder sends its meetings without it.
+- **Chats merge by message:** a chat continued on two devices keeps every message of both, in time order.
+- **Out of order is fine:** a meeting whose folder hasn't come yet, or a chat whose meeting hasn't, waits and is taken once it has.
+- **No switch of its own:** Sync with iCloud now covers meetings. The iPhone leaves meeting records alone until it has a Meetings list.
+- **Import Data… offers everything to iCloud again,** because the backup writes to the database directly.
+- **Dictations don't sync yet.** The spec lists them; they are a later part.
+
+## 2026-12-16 — Speaker 1, 2, 3 (W26, second part)
+
+The spec set FluidAudio's offline speaker split on the call's sound, no voiceprints, and Speaker 1, 2, 3 in the order they first speak. The details below are the assistant's.
+
+- **FluidAudio's Diarizer trait is now built,** at the same pinned revision. Its models (about 30 MB) go in SpeechModels/speaker-split and download the first time a meeting is written; nothing is kept between meetings.
+- **Each of the others' words goes to the voice that spoke longest during it,** or else to the nearest voice within 2 seconds; a word farther from every voice stays "Others". Turns are then cut per speaker as before.
+- **When the split fails,** as offline before its models are downloaded, the meeting is still written, with the others as one side, "Others". A setting to turn it off isn't added.
+- **Speakers are stored as speaker1, speaker2…** in the turns, shown as "Speaker 1". Talk time, export, chat, MCP and sync read them like any side. The chat prompt and the MCP instructions now say the others are Speaker 1, 2, 3 told apart by sound.
+- **Not in this part:** renaming a speaker, and names from the Chrome extension.
+
+## 2026-12-16 — Screen pictures (W25, second part)
+
+The spec set ScreenCaptureKit pictures of the call window, text read by Vision on the Mac, the two settings, and pictures that never leave the Mac. The details below are the assistant's.
+
+- **Without the Chrome extension, text decides when a share is on.** A look at the call's window is kept only when Vision reads at least 20 words in it, so a grid of faces with names is skipped and slides are kept. When the extension exists, its share start and stop can gate this as the spec says.
+- **"When the screen changes" looks every 2 seconds** and keeps a look whose words overlap the last kept one's by less than 70%, so a slide with a ticking clock is kept once. The timed choices keep every look whose words changed at all.
+- **The call's window:** in a browser, the window whose title shows the meeting (a Meet tab that isn't the front tab isn't seen); in a call app, its largest window. Pictures are JPEG at 70%, at most 1,920 pixels on the long edge, in MeetingPictures/<meeting> beside the database.
+- **The user's own share isn't pictured,** as the spec's open question recommends: nothing until the extension says which window or tab is shared.
+- **On the meeting page,** a small mark with the time sits under the turn the picture was taken in; clicking it shows the picture in a popover, or its text once the picture is gone or came from another Mac.
+- **Screen text goes to chat** in a screen section after the transcript, with times Claude cites like turns, **to Claude Code** as get_screen_text and in search_meetings, and **to iCloud** inside the meeting's record. The pictures don't sync and aren't in the backup file yet.
+- **Without Screen Recording, nothing is looked at.** Settings › Meetings shows an Allow… button then; OmanAI never asks during a call.
+
+## 2026-12-16 — The call window becomes one line
+
+The maintainer didn't like the corner card and picked "One line in the corner" (10c) from four small versions on the design canvas. The details below are the assistant's.
+
+- **One line in either corner.** A glass capsule 44 points tall, at the bottom right or under the menu bar at the top right, as Settings › Meetings › Where to ask says. When a call starts it shows the app's badge, the call's name, Record and ×; while recording, a red dot, the time, the levels and Stop; when the call ends, Transcript ready with Copy and ×; and No transcript with ×. A name longer than 240 points is cut short. The window is resized to the line, so the line stays in its corner when its width changes. This replaces the card and the row of capsules in "The call window is the one window OmanAI opens by itself" above
+- **Today's timings stay.** An offer stays until the call ends or ×. The recording line goes after 6 seconds, and the menu bar icon keeps the time. Transcript ready and No transcript go after 20 seconds
+- **Record shrinks the line instead of closing it.** Pressed on the line, Record turns it into the time and Stop for those 6 seconds, as Record Right Away does, so the press shows it worked. A recording started from OmanAI's window, the panel or the menu while no line shows brings none, as before
+- **Open moved onto the words.** The card's Open buttons are gone. A click on the line's icon and words opens the meeting, and their tooltip says so. For No transcript the tooltip also gives the reason
+- **The app's own glass**, as on the dictation pill: Liquid Glass on macOS 26 and later, frosted material before. It follows the light or dark mode, as the card did. The window answers that it has the key window's look, as the pill's does, because glass in a window that is never key is drawn dim and flat. Record and Copy are the accent blue and Stop is red, each lit along its top edge. × is a flat round patch, since glass isn't meant to sit on glass. Copied takes the place of Copy and its icon for a moment, in their room, so the line doesn't move. The icons are the board's own shapes drawn in code, so each line is as wide as on the board to within 1.5 points
+
 ## 2026-12-16 — Calendar names (W27, step 4 of the meetings build)
 
 The maintainer chose a Google sign-in inside OmanAI over the Mac's Calendar app, and set up the Google Cloud project with the assistant in their browser. The details below are the assistant's.
@@ -891,6 +943,6 @@ The maintainer chose a Google sign-in inside OmanAI over the Mac's Calendar app,
 - **The sign-in** opens Google's page in a sheet (ASWebAuthenticationSession), with PKCE and the client ID turned around as the return address, and no Google library. The refresh token, the account's address and the permissions granted are one Keychain item, on this Mac only, never in a backup or iCloud; the hour's access token stays in memory. Sign Out forgets it and ends it at Google. When Google refuses it, because it was ended from the Google account, OmanAI forgets it and Settings asks to sign in again.
 - **Which event belongs to a call:** OmanAI reads the chosen calendars when a recording starts and again when it stops. An event counts if it has a call link or someone else invited, starts no more than 10 minutes after the call does (people join early) and hasn't ended before it. All-day, cancelled and declined events don't count, nor Focus time, Out of office, working locations and birthdays. An event whose link opens another app than the call's doesn't count; a recording of the whole Mac can be any. First the event with the call's Meet code, once the Chrome extension reports it, then one whose link opens the call's app, then any call link, then people only; among those, the longest overlap, then the nearest start.
 - **The name changes only while it is one OmanAI gave:** the app's "Google Meet call", the call window's title, or an earlier event's. A name the person typed stays, and an event with no title leaves the name. At the stop, the event the call spent longest in replaces the one found at the start, so a call joined a few minutes early takes the next meeting's name.
-- **The people invited** are the guests who didn't decline, without the person and without rooms, in the calendar's order, by Google's name or their email address. They are kept with the meeting in a new table, deleted with it. They show in one line under the meeting's name (up to six, then "and N more", every one in its help tag), as a "People:" line in the export file, and in a backup's meetings. Not yet in the chat's prompt, the Claude Code helper or iCloud sync. Speakers stay You and Others until step 5.
+- **The people invited** are the guests who didn't decline, without the person and without rooms, in the calendar's order, by Google's name or their email address. They are kept with the meeting in a new table, deleted with it. They show in one line under the meeting's name (up to six, then "and N more", every one in its help tag), as a "People:" line in the export file, and in a backup's meetings. Not yet in the chat's prompt, the Claude Code helper or iCloud sync. They aren't matched to Speaker 1, 2, 3: a voice gets a name only from the Chrome extension, later.
 - **Coming Up** is a card over All Meetings, not over a folder or a search, as on board 3: the next three events in the coming week with a call link in Meet, Teams, Zoom or Webex, or the video link of an event's conference. Each shows its day, times, name and app, and the first says "in N min" within the hour, or "Now". A click opens the link. It is read when the page shows, at most every 5 minutes, and at once after signing in or choosing calendars, and is kept in memory only. Without a sign-in or a call coming, there is no card. Board 3's folder chips are left out: an event has no folder until it is recorded.
 - **Settings › Meetings › Names**, after Recording, as on board 8: the Google Calendar row (Sign In with Google…, or the account with Sign Out) and Calendars, a menu of the person's calendars to tick, where the last one stays ticked. None chosen reads their own calendar. The choice is a meeting setting, so it stays on this Mac, and Sign Out clears it. The Chrome extension's row comes with step 5.

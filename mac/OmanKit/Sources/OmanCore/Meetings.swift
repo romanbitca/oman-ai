@@ -104,8 +104,8 @@ public struct MeetingFolder: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Who said a turn. In this first build there are two sides: the person, from their microphone, and everyone else on
-/// the call, from the call's sound. Telling the others apart comes later.
+/// Who said a turn: the person, from their microphone, and the others on the call, from the call's sound. The others
+/// are Speaker 1, 2, 3 in the order they first spoke, or all "Others" when their voices couldn't be told apart.
 public struct MeetingSpeaker: RawRepresentable, Hashable, Codable, Sendable {
     public let rawValue: String
 
@@ -116,11 +116,22 @@ public struct MeetingSpeaker: RawRepresentable, Hashable, Codable, Sendable {
     public static let you = MeetingSpeaker(rawValue: "you")
     public static let others = MeetingSpeaker(rawValue: "others")
 
+    /// The nth voice in the call's sound, counted from 1.
+    public static func speaker(_ number: Int) -> MeetingSpeaker {
+        MeetingSpeaker(rawValue: "speaker\(number)")
+    }
+
+    /// Which voice this is, for Speaker 1, 2, 3; nil for You and Others.
+    public var number: Int? {
+        guard rawValue.hasPrefix("speaker") else { return nil }
+        return Int(rawValue.dropFirst("speaker".count)).flatMap { $0 > 0 ? $0 : nil }
+    }
+
     public var name: String {
         switch self {
         case .you: "You"
         case .others: "Others"
-        default: rawValue
+        default: number.map { "Speaker \($0)" } ?? rawValue
         }
     }
 }
@@ -165,9 +176,14 @@ public enum MeetingTurns {
     public static let longTurn: TimeInterval = 60
 
     /// Each side is cut into turns at its pauses, and the turns of both are put in the order they began. When both
-    /// begin together, the person's comes first.
-    public static func build(you: [TimedWord], others: [TimedWord]) -> [MeetingTurn] {
-        (turns(of: you, speaker: .you) + turns(of: others, speaker: .others)).enumerated().sorted { first, second in
+    /// begin together, the person's comes first. With `voices`, the stretches of the call's sound in which each
+    /// other voice spoke, the others' words are told apart as Speaker 1, 2, 3.
+    public static func build(you: [TimedWord], others: [TimedWord], voices: [VoiceStretch] = []) -> [MeetingTurn] {
+        var all = turns(of: you, speaker: .you)
+        for (speaker, words) in MeetingVoices.split(others, by: voices) {
+            all += turns(of: words, speaker: speaker)
+        }
+        return all.enumerated().sorted { first, second in
             if first.element.start != second.element.start { return first.element.start < second.element.start }
             if first.element.speaker != second.element.speaker { return first.element.speaker == .you }
             return first.offset < second.offset
@@ -380,6 +396,12 @@ public struct MeetingServices {
     public let chat: (any MeetingChatting)?
     /// Writes the meetings' Markdown files into the export folder chosen in Settings.
     public let exporter: MeetingExporter?
+    /// Tells the voices in the call's sound apart, as Speaker 1, 2, 3. Without it, they are all Others.
+    public let voices: (any MeetingVoiceSplitting)?
+    /// Keeps the pictures of the call's window, and their text.
+    public let pictures: (any MeetingPictureStore)?
+    /// Takes those pictures. Without it, or without Screen Recording, none are taken.
+    public let looker: (any CallWindowLooking)?
 
     public init(
         store: any MeetingStore,
@@ -388,7 +410,10 @@ public struct MeetingServices {
         transcriber: any MeetingTranscribing,
         chats: (any MeetingChatStore)? = nil,
         chat: (any MeetingChatting)? = nil,
-        exporter: MeetingExporter? = nil
+        exporter: MeetingExporter? = nil,
+        voices: (any MeetingVoiceSplitting)? = nil,
+        pictures: (any MeetingPictureStore)? = nil,
+        looker: (any CallWindowLooking)? = nil
     ) {
         self.store = store
         self.recorder = recorder
@@ -397,6 +422,9 @@ public struct MeetingServices {
         self.chats = chats
         self.chat = chat
         self.exporter = exporter
+        self.voices = voices
+        self.pictures = pictures
+        self.looker = looker
     }
 }
 
@@ -570,5 +598,74 @@ public struct MeetingTalkTime: Equatable, Sendable {
         zip(times, percents(of: times)).map { time, percent in
             "\(time.speaker.name) \(MeetingFormat.duration(time.seconds)) (\(percent)%)"
         }.joined(separator: ", ")
+    }
+}
+
+/// A stretch of the call's sound in which one voice spoke, as the speaker split found it. `voice` is the split's own
+/// name for it, which means nothing outside one meeting.
+public struct VoiceStretch: Equatable, Sendable {
+    public var voice: String
+    public var start: TimeInterval
+    public var end: TimeInterval
+
+    public init(voice: String, start: TimeInterval, end: TimeInterval) {
+        self.voice = voice
+        self.start = start
+        self.end = end
+    }
+}
+
+/// Tells the voices in the call's sound apart. Implemented in OmanSpeech with FluidAudio's offline speaker split, on
+/// the Mac. No voiceprint is kept: each meeting starts again from Speaker 1.
+public protocol MeetingVoiceSplitting: Sendable {
+    /// The stretches in which each voice spoke in a recorded side.
+    func voices(inFile url: URL) async throws -> [VoiceStretch]
+}
+
+public enum MeetingVoices {
+    /// A word this far from every voice's stretch goes to the nearest one all the same.
+    static let reach: TimeInterval = 2
+
+    /// The others' words, each given to the voice that spoke longest during it, or else the nearest one. The voices
+    /// are numbered in the order they first spoke. Without voices, every word is the Others'.
+    public static func split(_ words: [TimedWord], by voices: [VoiceStretch]) -> [(MeetingSpeaker, [TimedWord])] {
+        guard !voices.isEmpty else { return words.isEmpty ? [] : [(.others, words)] }
+        let stretches = voices.filter { $0.end > $0.start }.sorted { $0.start < $1.start }
+        var numbers: [String: Int] = [:]
+        var bySpeaker: [Int: [TimedWord]] = [:]
+        var unplaced: [TimedWord] = []
+        for word in words.sorted(by: { $0.start < $1.start }) {
+            guard let voice = voice(of: word, in: stretches) else {
+                unplaced.append(word)
+                continue
+            }
+            let number = numbers[voice] ?? {
+                let next = numbers.count + 1
+                numbers[voice] = next
+                return next
+            }()
+            bySpeaker[number, default: []].append(word)
+        }
+        var result = bySpeaker.keys.sorted().map { (MeetingSpeaker.speaker($0), bySpeaker[$0] ?? []) }
+        if !unplaced.isEmpty { result.append((.others, unplaced)) }
+        return result
+    }
+
+    private static func voice(of word: TimedWord, in stretches: [VoiceStretch]) -> String? {
+        var overlap: [String: TimeInterval] = [:]
+        for stretch in stretches where stretch.start < word.end && stretch.end > word.start {
+            overlap[stretch.voice, default: 0] += min(stretch.end, word.end) - max(stretch.start, word.start)
+        }
+        if let best = overlap.max(by: { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }) {
+            return best.key
+        }
+        let middle = (word.start + word.end) / 2
+        let nearest = stretches.min { distance(middle, $0) < distance(middle, $1) }
+        guard let nearest, distance(middle, nearest) <= reach else { return nil }
+        return nearest.voice
+    }
+
+    private static func distance(_ time: TimeInterval, _ stretch: VoiceStretch) -> TimeInterval {
+        time < stretch.start ? stretch.start - time : max(time - stretch.end, 0)
     }
 }

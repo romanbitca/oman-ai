@@ -89,6 +89,10 @@ final class FakeMeetingChatStore: MeetingChatStore, @unchecked Sendable {
         lock.withLock { stored.map(\.message).filter { $0.chatID == id } }
     }
 
+    func meetingID(ofChat id: UUID) throws -> UUID? {
+        lock.withLock { stored.first { $0.message.chatID == id }?.meeting }
+    }
+
     func addChatMessage(_ message: MeetingChatMessage, toMeeting meetingID: UUID) throws {
         lock.withLock {
             if let index = stored.firstIndex(where: { $0.message.id == message.id }) {
@@ -237,6 +241,23 @@ final class FakeTranscriber: MeetingTranscribing, @unchecked Sendable {
     }
 }
 
+final class FakeVoiceSplitter: MeetingVoiceSplitting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stretches: [VoiceStretch] = []
+    private(set) var files: [String] = []
+    var fails = false
+
+    func setVoices(_ voices: [VoiceStretch]) { lock.withLock { stretches = voices } }
+
+    func voices(inFile url: URL) async throws -> [VoiceStretch] {
+        try lock.withLock {
+            files.append(url.lastPathComponent)
+            if fails { throw CocoaError(.fileReadUnknown) }
+            return stretches
+        }
+    }
+}
+
 @MainActor
 final class FakeMeetingPresenter: MeetingPresenting {
     private(set) var shown = 0
@@ -261,6 +282,9 @@ final class MeetingHarness {
     let presenter = FakeMeetingPresenter()
     let chats = FakeMeetingChatStore()
     let chat = FakeMeetingChat()
+    let voices = FakeVoiceSplitter()
+    var pictures: (any MeetingPictureStore)?
+    var looker: (any CallWindowLooking)?
     /// Google Calendar, which builds without it don't have.
     var calendar: FakeCalendar?
     let people = FakeMeetingPeople()
@@ -279,7 +303,8 @@ final class MeetingHarness {
             actions: base.actions,
             customActions: base.customActions,
             meetings: MeetingServices(
-                store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat
+                store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat,
+                voices: voices, pictures: pictures, looker: looker
             ),
             calendar: calendar.map { MeetingCalendarServices(calendar: $0, people: people) }
         )

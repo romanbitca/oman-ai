@@ -55,6 +55,8 @@ public protocol MeetingChatStore: Sendable {
     func chatMessages(inChat id: UUID) throws -> [MeetingChatMessage]
     func addChatMessage(_ message: MeetingChatMessage, toMeeting meetingID: UUID) throws
     func deleteChat(id: UUID) throws
+    /// The meeting a chat is about, or nil when it has no messages.
+    func meetingID(ofChat id: UUID) throws -> UUID?
 }
 
 /// A question about one meeting, with the chat so far. Only this meeting's transcript is sent.
@@ -62,6 +64,8 @@ public struct MeetingChatRequest: Equatable, Sendable {
     /// The meeting's title and when it was, line by line.
     public var heading: [String]
     public var turns: [MeetingTurn]
+    /// What the pictures of the call's window showed, with their times.
+    public var screen: [MeetingPicture]
     /// The chat's earlier questions and answers, oldest first.
     public var history: [MeetingChatMessage]
     public var question: String
@@ -70,12 +74,14 @@ public struct MeetingChatRequest: Equatable, Sendable {
     public init(
         heading: [String],
         turns: [MeetingTurn],
+        screen: [MeetingPicture] = [],
         history: [MeetingChatMessage] = [],
         question: String,
         model: WritingModel = MeetingChat.defaultModel
     ) {
         self.heading = heading
         self.turns = turns
+        self.screen = screen
         self.history = history
         self.question = question
         self.model = model

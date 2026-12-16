@@ -7,9 +7,30 @@ Date-stamped log of what each work session accomplished.
 ## 2026-12-16 — Calendar names (step 4 of the meetings build)
 
 - Google Cloud set up with the maintainer, in their browser: the OmanAI project with the Calendar API; Google Auth Platform with the name OmanAI, External, no logo, and the website and the docs' privacy section as links; two read-only permissions; an iOS client for com.romanbitca.oman. Published, not sent for verification. The maintainer ticked the box for Google's API data policy themself
-- Branch `claude/project-thread-6ij5u5`, from `main` at 36aefba: the Google sign-in and calendar reading (SystemBridge), matching an event to a call and finding call links (OmanCore), the people invited in a new table (migration v13), Settings › Meetings › Names, Coming Up over All Meetings, the people on a meeting's page and in the export file, and the docs, with a Google Calendar entry in Privacy and data
-- 932 tests pass, 37 of them new, and the app builds. Coming Up, Settings › Names and a meeting's page were drawn off-screen in light and dark and compared with boards 3 and 8
+- Branch `claude/project-thread-6ij5u5`, from `main` at 36aefba, with `main` brought in once sync, speakers, pictures and the call line had landed: the Google sign-in and calendar reading (SystemBridge), matching an event to a call and finding call links (OmanCore), the people invited in a new table (migration v13), Settings › Meetings › Names, Coming Up over All Meetings, the people on a meeting's page and in the export file, and the docs, with a Google Calendar entry in Privacy and data
+- 967 tests pass, 37 of them new, and the Mac and iPhone apps build. Coming Up, Settings › Names and a meeting's page were drawn off-screen in light and dark and compared with boards 3 and 8
 - Not tried with a real Google account. Not merged or released
+
+---
+
+## 2026-12-16 — The call window as one line
+
+- The corner card is now the one line the maintainer picked on the design canvas (10c): the call's name with Record and ×, the time and Stop, Transcript ready with Copy and ×, at the bottom right or under the menu bar. Today's timings stay; Record now shrinks the line to the time and Stop for 6 seconds instead of closing it, and a click on the words opens the meeting, in place of the Open buttons. See DECISIONS.md
+- Built on 0.4.12, for a pull request of its own, then put on top of `main` again once sync, speakers and pictures landed there; only the notes clashed. 930 tests pass and the app builds
+- Checked off screen: sizes against the board. KNOWN_ISSUES.md says why pictures drawn off screen get glass colours wrong
+- Then seen on the maintainer's screen, at their yes, over a solo Zoom call with a build signed like a release: the line offering to record, the time and Stop after Record, and Transcript ready after the call, whose words opened the meeting. Their OmanAI and its database were put back as they were. What is still untried is in KNOWN_ISSUES.md
+- At the maintainer's yes, `main` was fast-forwarded to it, which merged PR 43. Not released
+
+---
+
+## 2026-12-16 — Meetings in iCloud sync, Speaker 1, 2, 3 and screen pictures (W24, W26, W25)
+
+- Branch `claude/project-thread-y2nsoo`, on `main` after PR 42 and its fixes
+- Sync: meetings with their transcripts, folders and chats in CloudKit, beside templates and actions. Chats merge by message
+- Speakers: FluidAudio's offline speaker split on the call's sound gives Speaker 1, 2, 3; the Diarizer trait is now built
+- Screen pictures: the call's window every 2 seconds while recording, kept when it has text that changed; text read by Vision, used by chat, Claude Code and sync. Settings › Meetings › Screen pictures and Keep pictures
+- The maintainer chose native messaging for the Chrome extension, loaded by hand first (DECISIONS.md)
+- 924 tests pass on the Mac, the meeting chat's live test 6 of 6 on Haiku, and the Mac and iPhone apps build. Nothing was shown on screen, and nothing was tried with a real call or a second device. Not merged, not released
 
 ---
 
@@ -19,7 +40,7 @@ Date-stamped log of what each work session accomplished.
 - PR 42's five commits (chat per meeting, transcript export, the Claude Code helper, talk time, the backup file) rebased onto `main` on `claude/project-thread-lmnw4j`, with one compile fix: 890 tests passed, and the live chat test on Haiku
 - Built signed like a release and tested on the maintainer's Mac with their own data, copied first and put back after, through Accessibility. What was found is in KNOWN_ISSUES.md
 - Fixed, each with a test that fails without the fix: Import Data… greyed out the .omanai files Export Data… writes; the chat model chosen in Settings didn't reach the open chat, and Settings could save the old one back over a choice made in the chat; the helper read 16-12-2026 as the year 16; the setup line added the helper to one folder only. Also the chat scrolls to the end when an answer is written, and Copy beside the setup line says Copied for two seconds
-- 895 tests pass and the app builds. Not merged or released
+- 895 tests pass and the app builds. At the maintainer's yes, `main` was fast-forwarded to it with the release notes, and v0.4.12 tagged. GitHub's PR 42 is closed with a note, as its commits went onto `main` rebased. The compile error another thread found at PR 42's head on GitHub was fixed in the rebase already
 
 ---
 

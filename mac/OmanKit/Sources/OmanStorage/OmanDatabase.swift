@@ -20,6 +20,8 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
 
     let writer: any DatabaseWriter
     private let now: @Sendable () -> Date
+    /// Where meetings' screen pictures are kept, a folder per meeting, beside the database.
+    let picturesFolder: URL
 
     public static func openDefault() throws -> OmanDatabase {
         let applicationSupport = try FileManager.default.url(
@@ -50,16 +52,28 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
         path: String,
         now: @escaping @Sendable () -> Date = { Date() }
     ) throws -> OmanDatabase {
-        try OmanDatabase(writer: DatabaseQueue(path: path), now: now)
+        try OmanDatabase(writer: DatabaseQueue(path: path), now: now, picturesFolder: picturesFolder(besidePath: path))
     }
 
     static func inMemory(now: @escaping @Sendable () -> Date = { Date() }) throws -> OmanDatabase {
-        try OmanDatabase(writer: DatabaseQueue(), now: now)
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OmanAI-pictures-\(UUID().uuidString)", isDirectory: true)
+        return try OmanDatabase(writer: DatabaseQueue(), now: now, picturesFolder: folder)
     }
 
-    private init(writer: any DatabaseWriter, now: @escaping @Sendable () -> Date, migrates: Bool = true) throws {
+    private static func picturesFolder(besidePath path: String) -> URL {
+        URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("MeetingPictures", isDirectory: true)
+    }
+
+    private init(
+        writer: any DatabaseWriter,
+        now: @escaping @Sendable () -> Date,
+        picturesFolder: URL,
+        migrates: Bool = true
+    ) throws {
         self.writer = writer
         self.now = now
+        self.picturesFolder = picturesFolder
         if migrates {
             try Self.migrator.migrate(writer)
         }
@@ -72,7 +86,8 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
         configuration.readonly = true
         configuration.busyMode = .timeout(5)
         return try OmanDatabase(
-            writer: DatabaseQueue(path: path, configuration: configuration), now: { Date() }, migrates: false
+            writer: DatabaseQueue(path: path, configuration: configuration), now: { Date() },
+            picturesFolder: picturesFolder(besidePath: path), migrates: false
         )
     }
 
@@ -255,6 +270,22 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 CREATE INDEX meeting_chat_messages_chat ON meeting_chat_messages(chat_id);
                 CREATE INDEX meeting_chat_messages_meeting ON meeting_chat_messages(meeting_id);
                 """)
+        }
+        migrator.registerMigration("v12-meeting-pictures") { db in
+            // A picture's text stays as long as its meeting; its file can be deleted earlier, leaving file_name NULL.
+            try db.execute(
+                sql: """
+                    CREATE TABLE meeting_pictures (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+                        at_seconds DOUBLE NOT NULL,
+                        body TEXT NOT NULL,
+                        file_name TEXT,
+                        taken_at DOUBLE NOT NULL
+                    );
+                    CREATE INDEX meeting_pictures_meeting ON meeting_pictures(meeting_id, at_seconds);
+                    """
+            )
         }
         migrator.registerMigration("v13-meeting-people") { db in
             // The people invited to a meeting's calendar event, in the calendar's order.
