@@ -4,6 +4,18 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — Deleting several turns, and Record apart from Settings: what has been tried
+
+Tried on the maintainer's Mac (macOS 27) with `swift test`: selecting with Shift and with a search on, deleting turns with the screen pictures under them, a transcript changed meanwhile, the question's wording, picture rows and files deleted, and the toolbar's order with the space. The meeting page was drawn off screen with an invented call, light and dark, as it is, while selecting and after a delete: the circles, the tinted rows, the count with Delete and Done, and the turns left keeping their times show as intended. The Mac and iPhone apps build.
+
+Not yet tried:
+- Record and Settings on screen: whether the space gives them two pieces of glass on macOS 26 and 27. No glass draws off screen
+- Clicks on screen while selecting: on a turn's words, on a picture, Shift-click, ⌘⌫ and Esc, and the question in the real app
+
+A gotcha for temporary drawing tests: with the macOS 27 SDK, `RunLoop.main.run(until:)` doesn't compile inside an async function. Call it from a plain function.
+
+---
+
 ## 2026-12-16 — The next meeting in the menu bar: what has been tried
 
 Tried with `swift test`: the item's words (in 25 min, at 16:00, Now, No meetings), today's calls up to midnight, a long name cut at 120 points, the symbol alone until the calendar is read, Off, a recording's time, the menu's rows, and the choice kept in Settings. The Mac and iPhone apps build.

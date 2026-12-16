@@ -8,7 +8,8 @@ Date-stamped log of what each work session accomplished.
 
 - Branch `claude/project-thread-shbuje` from `main` at 8c017da (0.4.13's notes), moved onto f4b9761 after PR 49
 - Select on a meeting's page picks turns, with Shift for a run, and Delete removes them with the screen pictures under them. Record and Settings in the window's toolbar are two pieces of glass on macOS 26 and later. See DECISIONS.md
-- Not merged, not released
+- On the maintainer's Mac (macOS 27): 1,013 tests pass, 6 of them new, and the Mac and iPhone apps build with no warnings in the files changed. The meeting page was drawn off screen with an invented call, light and dark: its screen pictures, Select with three turns, the question Delete asks, and the page afterwards. Nothing was shown on screen
+- At the maintainer's yes, `main` was fast-forwarded to it, and 0.4.14 is tagged from it with the next meeting in the menu bar
 
 ---
 
