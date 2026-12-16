@@ -942,6 +942,15 @@ The maintainer asked for the pictures on the meeting page and their text in the 
 - **The Markdown export puts each picture's text after its turn,** as a quote headed with its time and "On screen". Pictures without text add nothing. The pictures themselves aren't exported. A text that arrives later, as from iCloud, rewrites the file.
 - **Copy Transcript and Claude Code's get_transcript stay without screen text;** Claude Code has get_screen_text for it.
 
+## 2026-12-16 — The writing and dictation settings on the iPhone and in iCloud
+
+The maintainer asked for the settings that came with Tidy, the language beside the model, words that learn and the rest to show on the iPhone and sync. The details below are the assistant's.
+
+- **Six more settings sync:** Tidy what I say, Tidy with, the spellings models wrote and learned for your words, Learn from my fixes, Proofread, Rewrite and Tidy keep these spellings, and Automatic listens for your languages. Each is a field of the settings record, newer change wins, like the eight before.
+- **These stay on each device:** the tidy picked in the pill for each app, Show the tidy before it goes in, the keys for a spoken change and the extra dictation keys with their language and model, whether a change waits in the pill, and Hold to dictate saying a change. They are about keys, the pill and the Mac's apps.
+- **The iPhone's Settings shows** a Tidy section (Tidy what I say, Tidy with), Automatic listens for beside the language when the model is a Whisper one, and the spellings switch on the Your Words page. Learn from my fixes isn't shown there, since the iPhone can't read another app's field; it syncs so the Mac keeps its choice.
+- **Shortcuts on the iPhone** wait for the iPhone half of that feature (DECISIONS.md, 2026-12-15).
+
 ## 2026-12-16 — Calendar names (W27, step 4 of the meetings build)
 
 The maintainer chose a Google sign-in inside OmanAI over the Mac's Calendar app, and set up the Google Cloud project with the assistant in their browser. The details below are the assistant's.

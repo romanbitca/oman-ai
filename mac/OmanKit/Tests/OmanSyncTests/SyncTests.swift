@@ -208,6 +208,35 @@ private func json(_ text: String) -> Data {
         #expect(replaced == ["outputLanguage"])
     }
 
+    @Test func tidyLearnedWordsAndLanguagesFollowThePerson() {
+        var elsewhere = AppPreferences()
+        elsewhere.tidiesDictation = false
+        elsewhere.tidyEngine = .claude
+        elsewhere.writingKeepsYourWords = false
+        elsewhere.learnsFromFixes = .withoutAsking
+        elsewhere.automaticListensForYourLanguages = false
+        elsewhere.dictationWords = ["Toni"]
+        elsewhere.dictationWordNotes = ["Toni": DictationWordNote(heardAs: ["Tony"], learned: true)]
+        elsewhere.tidyChoices = ["com.apple.mail": .asSaid]
+        let fields = SharedSettings(elsewhere).fields()
+        for name in ["tidiesDictation", "tidyEngine", "writingKeepsYourWords", "learnsFromFixes",
+                     "automaticListensForYourLanguages", "dictationWordNotes"] {
+            #expect(fields[name] != SharedSettings(AppPreferences()).fields()[name], "\(name)")
+        }
+
+        var here = AppPreferences()
+        let (settings, _) = SharedSettings(here).replacing(fields)
+        settings.apply(to: &here)
+        #expect(!here.tidiesDictation)
+        #expect(here.tidyEngine == .claude)
+        #expect(!here.writingKeepsYourWords)
+        #expect(here.learnsFromFixes == .withoutAsking)
+        #expect(!here.automaticListensForYourLanguages)
+        #expect(here.dictationHeardAs == ["Toni": ["Tony"]])
+        // The tidy picked in the pill for an app stays on the device it was picked on.
+        #expect(here.tidyChoices.isEmpty)
+    }
+
     @Test func onlyTheSharedSettingsAreApplied() {
         var elsewhere = AppPreferences()
         elsewhere.customInstructions = "Short sentences."
