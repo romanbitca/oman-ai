@@ -289,6 +289,7 @@ final class MeetingHarness {
     var calendar: FakeCalendar?
     let people = FakeMeetingPeople()
     var names: (any MeetNameSource)?
+    var shares: (any MeetShareSource)?
 
     var services: AppServices {
         AppServices(
@@ -305,7 +306,7 @@ final class MeetingHarness {
             customActions: base.customActions,
             meetings: MeetingServices(
                 store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat,
-                voices: voices, pictures: pictures, looker: looker, names: names
+                voices: voices, pictures: pictures, looker: looker, names: names, shares: shares
             ),
             calendar: calendar.map { MeetingCalendarServices(calendar: $0, people: people) }
         )

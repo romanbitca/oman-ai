@@ -3,10 +3,12 @@ import OmanCore
 
 /// Stands in front of the database's meetings, folders and chats, as `SyncingStores` does for templates. Each change
 /// to a meeting with its transcript, a folder or a chat is noted in the ledger with its date and passed on to be sent.
-/// A meeting being recorded or written isn't noted: it is, once its transcript is saved.
-public final class SyncingMeetingStores: MeetingStore, MeetingChatStore, Sendable {
+/// A meeting being recorded or written isn't noted: it is, once its transcript is saved. The people invited to a
+/// meeting go in its record, so a change to them is a change to the meeting.
+public final class SyncingMeetingStores: MeetingStore, MeetingChatStore, MeetingPeopleStore, Sendable {
     private let meetingStore: any MeetingStore
     private let chatStore: any MeetingChatStore
+    private let peopleStore: (any MeetingPeopleStore)?
     private let ledger: SyncLedger
     private let now: @Sendable () -> Date
     private let changed: @Sendable (_ recordName: String) -> Void
@@ -14,12 +16,14 @@ public final class SyncingMeetingStores: MeetingStore, MeetingChatStore, Sendabl
     public init(
         meetings: any MeetingStore,
         chats: any MeetingChatStore,
+        people: (any MeetingPeopleStore)? = nil,
         ledger: SyncLedger,
         now: @escaping @Sendable () -> Date = { Date() },
         changed: @escaping @Sendable (_ recordName: String) -> Void
     ) {
         self.meetingStore = meetings
         self.chatStore = chats
+        self.peopleStore = people
         self.ledger = ledger
         self.now = now
         self.changed = changed
@@ -68,6 +72,17 @@ public final class SyncingMeetingStores: MeetingStore, MeetingChatStore, Sendabl
         try meetingStore.deleteMeetingFolder(id: id)
         note(.meetingFolder, id, deleted: true)
         for meeting in inFolder { note(.meeting, meeting.id, deleted: false) }
+    }
+
+    // MARK: People
+
+    public func people(ofMeeting id: UUID) throws -> [CalendarPerson] { try peopleStore?.people(ofMeeting: id) ?? [] }
+
+    public func setPeople(_ people: [CalendarPerson], ofMeeting id: UUID) throws {
+        guard let peopleStore else { return }
+        let before = try? peopleStore.people(ofMeeting: id)
+        try peopleStore.setPeople(people, ofMeeting: id)
+        if before != people, (try? meetingStore.meeting(id: id))?.state == .ready { note(.meeting, id, deleted: false) }
     }
 
     // MARK: Chats

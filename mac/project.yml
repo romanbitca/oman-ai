@@ -26,6 +26,8 @@ targets:
       - path: App/AppIcon.icon
         type: file
         buildPhase: resources
+      # The writing actions for Shortcuts, which the iPhone app has too.
+      - path: Intents
       # The Chrome extension, copied out of the app when it's set up in Settings › Meetings.
       - path: ChromeExtension
         type: folder
@@ -150,7 +152,13 @@ targets:
       - path: App/AppIcon.icon
         type: file
         buildPhase: resources
+      # The writing actions for Shortcuts, shared with the Mac app.
+      - path: Intents
+      # Opens OmanAI from Control Center and the Action button. It is in the controls extension too, as the system
+      # needs to open the app from a control.
+      - path: iOSControls/OpenOmanIntent.swift
     dependencies:
+      - target: OmanMobileControls
       - package: OmanKit
         product: OmanCore
       - package: OmanKit
@@ -199,3 +207,35 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         # Signing, and iCloud, come from Config/OmanMobile.xcconfig and the Signing.xcconfig it takes in.
+  # The iPhone's control for Control Center, the Lock Screen and the Action button: Dictate, which opens OmanAI
+  # listening. See DECISIONS.md, 2026-12-16.
+  OmanMobileControls:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: iOSControls
+        excludes:
+          - Info.plist
+    configFiles:
+      Debug: Config/OmanMobile.xcconfig
+      Release: Config/OmanMobile.xcconfig
+    info:
+      path: iOSControls/Info.plist
+      properties:
+        CFBundleDisplayName: OmanAI
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: OmanAIControls
+        PRODUCT_BUNDLE_IDENTIFIER: com.romanbitca.oman.controls
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        # The app's team, from Config/OmanMobile.xcconfig, without the app's iCloud: a control needs none.
+        CODE_SIGN_ENTITLEMENTS: ""
+        OMAN_ICLOUD_CONTAINER: ""

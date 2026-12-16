@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 import OmanCore
 import ScreenCaptureKit
 import Vision
@@ -37,6 +38,13 @@ public struct CallWindowLooker: CallWindowLooking {
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
         guard let jpeg = WindowCapture.jpegData(from: image, quality: Self.jpegQuality) else { return nil }
         return ScreenLook(jpeg: jpeg, text: try Self.text(in: image))
+    }
+
+    public func text(inJPEG jpeg: Data) async throws -> String {
+        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return "" }
+        return try Self.text(in: image)
     }
 
     /// The window to picture, front to back as `CGWindowListCopyWindowInfo` lists them: for a browser, the first

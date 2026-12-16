@@ -1,11 +1,17 @@
 # OmanAI on the iPhone
 
-The iPhone app does what the Mac app does, in four tabs:
+The iPhone app does what the Mac app does, in five tabs:
 
 - **Write.** Paste, type or dictate a text, then Proofread, Rewrite, Explain, Compose or run one of your actions, with your styles and context. **Use** puts the result back in the box; **Copy** takes it to another app.
 - **Dictate.** Tap the microphone and talk. Your words show as you say them and are copied when you finish, to paste anywhere. **Proofread** and **Rewrite** take them straight to Write.
+- **Meetings.** The meetings your Mac recorded, by day, when Sync with iCloud is on on both. Search by name, folder, who was invited or what was said; open one to read it, and copy it whole (with times, without, or the words only) or one turn. Nothing is recorded, changed or deleted on the iPhone.
 - **Home.** What you wrote and dictated, counted, and your transcripts, as in OmanAI's window on the Mac.
 - **Settings.** The model and your API key, how Proofread shows its changes, styles, actions, dictation and iCloud.
+
+From outside the app:
+
+- **Control Center, the Lock Screen and the Action button.** Add **Dictate with OmanAI** from the controls gallery, or choose it for the Action button under Controls. It opens OmanAI on Dictate, already listening.
+- **Shortcuts.** Proofread Text, Rewrite Text, Run Action, Explain Text and Get Last Transcript work as on the Mac, without opening the app, and **Open OmanAI** opens it on Dictate, Write or Meetings.
 
 It needs iOS 26 or later. Claude needs your Anthropic API key, saved in the iPhone's Keychain. Apple's on-device model needs Apple Intelligence switched on, which needs an iPhone 15 Pro or later. Every dictation model runs on the phone.
 

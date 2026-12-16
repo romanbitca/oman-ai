@@ -199,10 +199,17 @@ public protocol DictationStore: Sendable {
     /// Newest first.
     func savedDictations() throws -> [SavedDictation]
     func latestDictation() throws -> SavedDictation?
+    func dictation(id: UUID) throws -> SavedDictation?
     func deleteDictation(id: UUID) throws
     func deleteAllDictations() throws
     /// Deletes all but the newest `count`.
     func trimDictations(keepingNewest count: Int) throws
+}
+
+extension DictationStore {
+    public func dictation(id: UUID) throws -> SavedDictation? {
+        try savedDictations().first { $0.id == id }
+    }
 }
 
 /// A speech model that turns what the person says into text. Every one runs on the Mac, so the sound never

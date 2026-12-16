@@ -5,6 +5,7 @@ import OmanStorage
 import OmanSync
 import OmanUI
 import SwiftUI
+import UIKit
 
 @main
 struct OmanMobileApp: App {
@@ -15,11 +16,11 @@ struct OmanMobileApp: App {
         WindowGroup {
             if let shell = app.shell {
                 MobileRootView(
-                    router: shell.router, panel: shell.panel, dictation: shell.dictation, home: shell.home,
-                    settings: shell.settings
+                    router: shell.router, panel: shell.panel, dictation: shell.dictation, meetings: shell.meetings,
+                    home: shell.home, settings: shell.settings
                 )
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { app.cloud?.syncIfStale() }
+                    if phase == .active { app.becameActive() }
                 }
             } else {
                 ContentUnavailableView(
@@ -40,6 +41,7 @@ final class MobileApp {
         let router: MobileRouter
         let panel: PanelViewModel
         let dictation: DictationController
+        let meetings: MobileMeetingsModel
         let home: HomeViewModel
         let settings: SettingsViewModel
     }
@@ -48,11 +50,16 @@ final class MobileApp {
     private(set) var failure: String?
     /// Syncing through iCloud, in a build signed for it.
     private(set) var cloud: CloudSync?
+    /// Dictate was opened from a control or a shortcut, so the microphone starts once the app is in front.
+    private var listensWhenActive = false
 
     init() {
         do {
             let database = try OmanDatabase.openDefault()
-            let cloud = CloudSync.make(styles: database, actions: database, settings: database)
+            // Meetings come from the Mac through iCloud, to read and copy here.
+            let cloud = CloudSync.make(
+                styles: database, actions: database, settings: database, meetings: database, dictations: database
+            )
             let stores: any StyleStore & CustomActionStore & AppSettingsStore = cloud?.stores ?? database
             let services = AppServices(
                 writing: WritingRouter(usage: database),
@@ -62,7 +69,7 @@ final class MobileApp {
                 system: MobileSystemBridge(),
                 usage: database,
                 speech: SpeechService(),
-                dictations: database,
+                dictations: cloud?.dictationStore ?? database,
                 actions: database,
                 customActions: stores,
                 sync: cloud
@@ -75,16 +82,48 @@ final class MobileApp {
             router.panel = panel
             let home = HomeViewModel(services: services)
             let settings = SettingsViewModel(services: services)
-            shell = Shell(router: router, panel: panel, dictation: dictation, home: home, settings: settings)
+            let meetings = MobileMeetingsModel(store: database, people: database, system: services.system)
+            shell = Shell(
+                router: router, panel: panel, dictation: dictation, meetings: meetings, home: home, settings: settings
+            )
             cloud?.onRemoteChange = {
                 panel.reloadChoices()
                 settings.reloadSyncedData()
+                meetings.reload()
                 home.reload()
             }
             cloud?.start()
             self.cloud = cloud
+            // Shortcuts' writing actions, and the screens a control or a shortcut opens.
+            OmanShortcuts.runner = ShortcutRunner(services: services, presenter: nil, dictation: dictation)
+            OmanScreenOpener.open = { [weak self] screen in self?.open(screen) }
         } catch {
             failure = "Its database couldn't be opened: \(error.localizedDescription)"
         }
+    }
+
+    func becameActive() {
+        cloud?.syncIfStale()
+        listenIfActive()
+    }
+
+    private func open(_ screen: OmanScreen) {
+        guard let shell else { return }
+        switch screen {
+        case .write: shell.router.tab = .write
+        case .meetings: shell.router.tab = .meetings
+        case .dictate:
+            shell.router.tab = .dictate
+            listensWhenActive = true
+            listenIfActive()
+        }
+    }
+
+    /// The microphone can only start with the app in front, which an app just opened from a control may not be yet.
+    private func listenIfActive() {
+        guard listensWhenActive, UIApplication.shared.applicationState == .active, let dictation = shell?.dictation
+        else { return }
+        listensWhenActive = false
+        if !dictation.isActive { dictation.longPressed(into: nil) }
     }
 }

@@ -2,22 +2,24 @@
 import OmanCore
 import SwiftUI
 
-/// The iPhone app: the Mac's panel to write with, a microphone to dictate with, what OmanAI did for the person, and
-/// Settings, each in a tab.
+/// The iPhone app: the Mac's panel to write with, a microphone to dictate with, the Mac's meetings to read, what
+/// OmanAI did for the person, and Settings, each in a tab.
 public struct MobileRootView: View {
     @Bindable var router: MobileRouter
     let panel: PanelViewModel
     let dictation: DictationController
+    let meetings: MobileMeetingsModel
     let home: HomeViewModel
     let settings: SettingsViewModel
 
     public init(
-        router: MobileRouter, panel: PanelViewModel, dictation: DictationController, home: HomeViewModel,
-        settings: SettingsViewModel
+        router: MobileRouter, panel: PanelViewModel, dictation: DictationController, meetings: MobileMeetingsModel,
+        home: HomeViewModel, settings: SettingsViewModel
     ) {
         self.router = router
         self.panel = panel
         self.dictation = dictation
+        self.meetings = meetings
         self.home = home
         self.settings = settings
     }
@@ -30,6 +32,9 @@ public struct MobileRootView: View {
             Tab("Dictate", systemImage: "waveform", value: MobileRouter.Tab.dictate) {
                 MobileDictationScreen(controller: dictation, router: router)
             }
+            Tab("Meetings", systemImage: "person.2", value: MobileRouter.Tab.meetings) {
+                MobileMeetingsScreen(model: meetings)
+            }
             Tab("Home", systemImage: "chart.line.uptrend.xyaxis", value: MobileRouter.Tab.home) {
                 MobileHomeScreen(model: home)
             }
@@ -41,6 +46,7 @@ public struct MobileRootView: View {
         .onChange(of: router.tab) { _, tab in
             switch tab {
             case .home: home.reload()
+            case .meetings: meetings.reload()
             case .settings: settings.reload()
             case .write: panel.reloadChoices()
             case .dictate: break

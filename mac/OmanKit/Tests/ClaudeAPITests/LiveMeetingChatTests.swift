@@ -5,7 +5,7 @@ import Testing
 @testable import ClaudeAPI
 
 // Real answers about a made-up meeting, graded by simple checks, as LiveWritingTests grades writing.
-// Nothing runs unless OMAN_LIVE_KEY holds an Anthropic API key. Three questions, asked OMAN_LIVE_RUNS times
+// Nothing runs unless OMAN_LIVE_KEY holds an Anthropic API key. Four questions, asked OMAN_LIVE_RUNS times
 // (default 2) on each model in OMAN_LIVE_MODELS (default haiku): about a tenth of a cent a run on Haiku.
 //   OMAN_LIVE_KEY=... swift test --filter LiveMeetingChatTests
 
@@ -30,6 +30,10 @@ import Testing
             ("forty", { $0.contains("40") || $0.localizedCaseInsensitiveContains("forty") }),
             ("cites a time", { !MeetingChat.citations(in: $0).isEmpty }),
         ]),
+        ("Who was invited?", [
+            ("names both", { $0.contains("Dana Lee") && $0.contains("Sam Park") }),
+            ("no bold or headings", { !$0.contains("**") && !$0.contains("#") }),
+        ]),
         ("What price did we agree on?", [
             ("says it wasn't said", {
                 let text = $0.lowercased()
@@ -53,7 +57,10 @@ import Testing
             for _ in 0..<runs {
                 for liveCase in Self.cases {
                     let request = MeetingChatRequest(
-                        heading: ["Pricing review with Northwind", "15 December 2026, 14:00–14:30 · Google Meet"],
+                        heading: [
+                            "Pricing review with Northwind", "15 December 2026, 14:00–14:30 · Google Meet",
+                            "Invited: Dana Lee and Sam Park",
+                        ],
                         turns: Self.turns,
                         question: liveCase.question,
                         model: model

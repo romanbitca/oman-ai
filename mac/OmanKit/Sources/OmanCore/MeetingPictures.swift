@@ -65,6 +65,8 @@ public protocol CallWindowLooking: Sendable {
     var canLook: Bool { get }
     /// A picture of the window the call is in, or nil when there is none on screen.
     func look(at call: DetectedCall) async throws -> ScreenLook?
+    /// The text in a picture of the person's own shared window or tab, which the browser extension sent.
+    func text(inJPEG jpeg: Data) async throws -> String
 }
 
 /// How often pictures of the call's window are taken.
@@ -147,9 +149,12 @@ public enum ScreenText {
     }
 
     /// Whether a look is kept: it has enough words, and with `whenChanged` they differ from the last kept look's.
-    public static func isWorthKeeping(_ text: String, after last: String?, timing: MeetingPictureTiming) -> Bool {
+    /// While the browser extension says a screen is shared, any word is enough.
+    public static func isWorthKeeping(
+        _ text: String, after last: String?, timing: MeetingPictureTiming, fewest: Int = fewestWords
+    ) -> Bool {
         let now = words(in: text)
-        guard now.count >= fewestWords else { return false }
+        guard now.count >= max(fewest, 1) else { return false }
         guard let last else { return true }
         let before = words(in: last)
         if timing != .whenChanged { return now != before }

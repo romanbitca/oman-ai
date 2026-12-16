@@ -25,6 +25,8 @@ public final class MeetingChatModel {
     public var isExpanded = false
     /// The model that answers, from Settings › Meetings.
     public private(set) var model = MeetingChat.defaultModel
+    /// The Ask bar's microphone, which says the question into it.
+    public let dictation: FieldDictation
 
     @ObservationIgnored private let services: AppServices
     /// The meeting's heading lines and turns, read when a question is sent.
@@ -41,7 +43,10 @@ public final class MeetingChatModel {
         self.meetingID = meetingID
         self.services = services
         self.transcript = transcript
+        dictation = FieldDictation(services: services)
         model = (try? services.settings.preferences().meetingChatModel) ?? MeetingChat.defaultModel
+        dictation.read = { [weak self] in self?.question ?? "" }
+        dictation.write = { [weak self] text in self?.question = text }
         reload()
         // The newest chat opens where it was left.
         if let newest = chats.first {
@@ -58,8 +63,13 @@ public final class MeetingChatModel {
         isAvailable && !isAnswering && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Sends the question typed, with the chat so far.
+    /// Sends the question typed, with the chat so far. While the microphone listens, the question goes once its
+    /// last words are in.
     public func ask() {
+        if dictation.isActive {
+            dictation.finish { [weak self] in self?.ask() }
+            return
+        }
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canAsk, !text.isEmpty else { return }
         let asked = MeetingChatMessage(chatID: chatID, role: .person, text: text, createdAt: now())
@@ -79,6 +89,12 @@ public final class MeetingChatModel {
     /// Stops the answer being written. What was written so far is kept.
     public func stop() {
         answerTask?.cancel()
+    }
+
+    /// The meeting closed: the answer being written stops, and so does the microphone.
+    public func close() {
+        stop()
+        dictation.cancel()
     }
 
     /// Starts an empty chat. The one on show stays in the history.

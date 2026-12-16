@@ -1,5 +1,5 @@
 // Watches a Google Meet call for who is speaking, by the speaking indicator on each person's tile, and sends the
-// stretches to OmanAI through the extension's background worker. Meet's class names change often, so only the tiles'
+// stretches to OmanAI through the extension's background worker. It also tells OmanAI when a screen is shared. Meet's class names change often, so only the tiles'
 // data-participant-id is relied on; the indicator is found as the part of a tile that keeps changing while its person
 // talks. Set localStorage.omanaiDebug = "1" on the Meet page to see what it finds in the console.
 "use strict";
@@ -81,16 +81,87 @@
     for (const stretch of stretches) waiting.push({ ...stretch, meeting });
   }
 
+  // To the extension's background worker, and its answer. Nothing once the extension was reloaded or removed while
+  // the page stayed open.
+  function post(message) {
+    try {
+      return chrome.runtime.sendMessage(message).catch(() => null);
+    } catch {
+      return Promise.resolve(null);
+    }
+  }
+
   function send() {
     if (waiting.length === 0) return;
     const items = waiting;
     waiting = [];
-    try {
-      chrome.runtime.sendMessage({ type: "speech", items }).catch(() => {});
-    } catch {
-      // The extension was reloaded or removed while the page stayed open.
-    }
+    post({ type: "speech", items });
     if (debug) console.log("[OmanAI] sent", items);
+  }
+
+  // Screen shares: the person's own from share-hook.js, which runs in the page, anyone else's from Meet's tiles.
+  // OmanAI hears at each change and every 5 seconds. It asks for pictures of a shared window or tab only while it
+  // records, and never gets the whole screen.
+  const SHARE_MS = 1000;
+  const SHARE_REPEAT_MS = 5000;
+  const FRAME_MS = 2000;
+  let own = { live: false, surface: null };
+  let seen = false;
+  let framesWanted = false;
+  let lastShare = "";
+  let lastShareSent = 0;
+  let lastFrameAsked = 0;
+
+  document.addEventListener("omanai-own-share", (event) => {
+    try {
+      const value = JSON.parse(event.detail);
+      own = { live: !!value.live, surface: typeof value.surface === "string" ? value.surface : null };
+    } catch {
+      return;
+    }
+    if (!own.live) framesWanted = false;
+    checkShare();
+  });
+
+  document.addEventListener("omanai-frame", (event) => {
+    if (!framesWanted || !own.live) return;
+    let jpeg = "";
+    try {
+      jpeg = JSON.parse(event.detail).jpeg;
+    } catch {
+      return;
+    }
+    // 600,000 bytes of JPEG at most, as Base64.
+    if (typeof jpeg !== "string" || jpeg.length === 0 || jpeg.length > 800004) return;
+    post({ type: "share-frame", jpeg });
+    if (debug) console.log("[OmanAI] sent a picture of the share", jpeg.length);
+  });
+
+  function othersPresenting() {
+    for (const tile of document.querySelectorAll(TILE)) {
+      if (S.isPresentationText(tile.textContent)) return true;
+    }
+    for (const element of document.querySelectorAll("[aria-label]")) {
+      if (S.isPresentationText(element.getAttribute("aria-label"))) return true;
+    }
+    return false;
+  }
+
+  function checkShare(leaving) {
+    const meeting = S.meetingCode(location.pathname);
+    if (!meeting) return;
+    const others = !leaving && !own.live && othersPresenting();
+    if (own.live || others) seen = true;
+    const share = leaving ? S.shareMessage(null, false, true, meeting) : S.shareMessage(own, others, seen, meeting);
+    const key = JSON.stringify(share);
+    const now = Date.now();
+    if (key === lastShare && now - lastShareSent < SHARE_REPEAT_MS) return;
+    lastShare = key;
+    lastShareSent = now;
+    post(share).then((reply) => {
+      framesWanted = !!(reply && reply.frames);
+    });
+    if (debug) console.log("[OmanAI] share", share);
   }
 
   setInterval(() => {
@@ -101,12 +172,19 @@
     keep(tracker.update(now, speakers));
   }, TICK_MS);
   setInterval(send, SEND_MS);
+  setInterval(() => {
+    checkShare(false);
+    const now = Date.now();
+    if (framesWanted && own.live && now - lastFrameAsked >= FRAME_MS) {
+      lastFrameAsked = now;
+      document.dispatchEvent(new CustomEvent("omanai-frame-request"));
+    }
+  }, SHARE_MS);
   window.addEventListener("pagehide", () => {
     keep(tracker.finish());
     send();
+    checkShare(true);
   });
 
-  try {
-    chrome.runtime.sendMessage({ type: "hello" }).catch(() => {});
-  } catch {}
+  post({ type: "hello" });
 })();

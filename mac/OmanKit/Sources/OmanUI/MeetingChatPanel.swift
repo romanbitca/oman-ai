@@ -22,11 +22,21 @@ struct MeetingChatPanel: View {
             askBar
                 .padding(.horizontal, 14)
                 .padding(.top, chat.isExpanded ? 4 : 12)
-            Text("Answers use this transcript only. Claude can make mistakes.")
-                .font(.system(size: 11))
-                .foregroundStyle(HomePalette.soft)
-                .padding(.top, 6)
-                .padding(.bottom, 10)
+            if let problem = chat.dictation.problem {
+                Text(problem)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 6)
+                    .padding(.bottom, 10)
+            } else {
+                Text("Answers use this transcript only. Claude can make mistakes.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(HomePalette.soft)
+                    .padding(.top, 6)
+                    .padding(.bottom, 10)
+            }
         }
         .frame(maxWidth: .infinity)
         .background(HomePalette.card)
@@ -36,6 +46,7 @@ struct MeetingChatPanel: View {
                 .strokeBorder(HomePalette.edge, lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.12), radius: 18, x: 0, y: 6)
+        .onDisappear { chat.dictation.cancel() }
     }
 
     // MARK: Parts
@@ -207,6 +218,9 @@ struct MeetingChatPanel: View {
                 .help("Show the chat")
                 .accessibilityLabel("Show Chat")
             }
+            if chat.dictation.isAvailable {
+                microphoneButton
+            }
             modelMenu
             sendButton
         }
@@ -219,6 +233,27 @@ struct MeetingChatPanel: View {
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(HomePalette.edge, lineWidth: 1)
         }
+    }
+
+    /// Says the question into the field. A second click leaves the words there to read before sending.
+    private var microphoneButton: some View {
+        let dictation = chat.dictation
+        let isOn = dictation.isActive
+        return Button {
+            dictation.toggle()
+        } label: {
+            Image(systemName: isOn ? "mic.fill" : "mic")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(isOn ? Color.red : HomePalette.dim)
+                .symbolEffect(.pulse, isActive: dictation.phase == .listening)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .padding(.bottom, 6)
+        .disabled(!chat.isAvailable || dictation.phase == .finishing)
+        .help(isOn ? "Stop dictating. The words stay in the field to read before you ask." : "Dictate a question")
+        .accessibilityLabel(isOn ? "Stop Dictating" : "Dictate")
     }
 
     private var modelMenu: some View {

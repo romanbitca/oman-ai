@@ -82,6 +82,14 @@ import Testing
         #expect(teams.title == "Vendor call")
         let chat = try #require(CallApps.meeting(inWindowTitle: "(2) Chat | Microsoft Teams"))
         #expect(chat.title == nil)
+        let edge = try #require(CallApps.meeting(inWindowTitle: "Vendor call | Microsoft Teams - Work - Microsoft\u{200B} Edge"))
+        #expect(edge.app == .teams)
+        #expect(edge.title == "Vendor call")
+        let free = try #require(CallApps.meeting(inWindowTitle: "Calendar | Microsoft Teams (free)"))
+        #expect(free.app == .teams)
+        #expect(free.title == nil)
+        #expect(CallApps.meeting(inWindowTitle: "Microsoft Teams (free)")?.app == .teams)
+        #expect(CallApps.meeting(inWindowTitle: "Admins | Microsoft Teams admin center")?.app == nil)
         #expect(CallApps.meeting(inWindowTitle: "Inbox - Gmail - Google Chrome")?.app == nil)
     }
 
@@ -552,6 +560,57 @@ import Testing
         MeetingTurn(start: 31, end: 40, speaker: .you, text: "Forty seats."),
         MeetingTurn(start: 50, end: 55, speaker: .others, text: "Bye, can you send the deck?"),
     ]
+
+    @Test func aSpeakerIsRenamedInEveryTurnOfTheMeetingAndYouStays() throws {
+        let harness = MeetingHarness()
+        let call = meeting("Pricing review", at: 5_000)
+        let turns = [
+            MeetingTurn(start: 2, end: 5, speaker: .you, text: "Can you hear me?"),
+            MeetingTurn(start: 6, end: 9, speaker: .speaker(1), text: "Yes, one moment."),
+            MeetingTurn(start: 12, end: 20, speaker: .speaker(2), text: "Thanks for the time."),
+            MeetingTurn(start: 31, end: 40, speaker: .speaker(1), text: "Forty seats."),
+        ]
+        try harness.store.saveMeeting(call)
+        try harness.store.setTurns(turns, ofMeeting: call.id)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        home.showMeeting(call.id)
+
+        home.renameSpeaker(.speaker(1), to: "  Ana Lee ")
+        #expect(home.openTurns.map(\.speaker.name) == ["You", "Ana Lee", "Speaker 2", "Ana Lee"])
+        #expect(try harness.store.turns(ofMeeting: call.id).map(\.text) == turns.map(\.text), "Only names change")
+        #expect(MeetingTalkTime.of(home.openTurns).map(\.speaker.name) == ["Ana Lee", "Speaker 2", "You"])
+
+        // Speaker 2 was Ana too, heard as another voice: one name makes them one person.
+        home.renameSpeaker(.speaker(2), to: "ana lee")
+        #expect(home.openTurns.map(\.speaker.name) == ["You", "Ana Lee", "ana lee", "Ana Lee"])
+        home.renameSpeaker(MeetingSpeaker(rawValue: "ana lee"), to: "Ana Lee")
+        #expect(Set(home.openTurns.dropFirst().map(\.speaker)) == [MeetingSpeaker(rawValue: "Ana Lee")])
+
+        // You is the microphone's, and a name can't be You or empty.
+        home.renameSpeaker(.you, to: "Roman")
+        home.renameSpeaker(MeetingSpeaker(rawValue: "Ana Lee"), to: "You")
+        home.renameSpeaker(MeetingSpeaker(rawValue: "Ana Lee"), to: "   ")
+        #expect(home.openTurns.map(\.speaker.name) == ["You", "Ana Lee", "Ana Lee", "Ana Lee"])
+
+        // Typing a number or Others gives the voice back its number, or makes it one of the others.
+        home.renameSpeaker(MeetingSpeaker(rawValue: "Ana Lee"), to: "Speaker 3")
+        #expect(home.openTurns.dropFirst().allSatisfy { $0.speaker == .speaker(3) })
+        home.renameSpeaker(.speaker(3), to: "others")
+        #expect(home.openTurns.dropFirst().allSatisfy { $0.speaker == .others })
+    }
+
+    @Test func aNameTypedForASpeakerReadsAsOneOfOmanAIsOwnOrAsAPerson() {
+        #expect(MeetingSpeaker.typed("Olga Nistreanu") == MeetingSpeaker(rawValue: "Olga Nistreanu"))
+        #expect(MeetingSpeaker.typed("  Olga  \n") == MeetingSpeaker(rawValue: "Olga"))
+        #expect(MeetingSpeaker.typed("Speaker 2") == .speaker(2))
+        #expect(MeetingSpeaker.typed("speaker4") == .speaker(4))
+        #expect(MeetingSpeaker.typed("OTHERS") == .others)
+        #expect(MeetingSpeaker.typed("you") == nil)
+        #expect(MeetingSpeaker.typed("You") == nil)
+        #expect(MeetingSpeaker.typed("") == nil)
+        #expect(MeetingSpeaker.typed(String(repeating: "a", count: 200))?.rawValue.count == 80)
+    }
 
     @Test func selectedTurnsAreDeletedTogetherWithThePicturesUnderThem() throws {
         let harness = MeetingHarness()

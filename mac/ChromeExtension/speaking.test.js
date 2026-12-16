@@ -1,4 +1,4 @@
-// node --test mac/ChromeExtension
+// node --test mac/ChromeExtension/*.test.js
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
@@ -57,4 +57,59 @@ test("leaving the call ends every stretch", () => {
 test("the meeting's code is read from the address", () => {
   assert.equal(S.meetingCode("/abc-defg-hij"), "abc-defg-hij");
   assert.equal(S.meetingCode("/landing"), null);
+});
+
+test("a presentation is read from Meet's labels", () => {
+  assert.equal(S.isPresentationText("Ana Lee (Presentation)"), true);
+  assert.equal(S.isPresentationText("Ana Lee is presenting"), true);
+  assert.equal(S.isPresentationText("Present now"), false);
+  assert.equal(S.isPresentationText("Stop presenting"), false);
+  assert.equal(S.isPresentationText(null), false);
+});
+
+test("the share OmanAI is told of", () => {
+  const meeting = "abc-defg-hij";
+  assert.deepEqual(S.shareMessage({ live: false }, false, false, meeting),
+    { type: "share", presenting: "unknown", surface: null, meeting });
+  assert.deepEqual(S.shareMessage({ live: false }, false, true, meeting),
+    { type: "share", presenting: "none", surface: null, meeting });
+  assert.deepEqual(S.shareMessage({ live: false }, true, true, meeting),
+    { type: "share", presenting: "others", surface: null, meeting });
+  assert.deepEqual(S.shareMessage({ live: true, surface: "window" }, true, true, meeting),
+    { type: "share", presenting: "self", surface: "window", meeting });
+  assert.deepEqual(S.shareMessage({ live: true }, false, true, null),
+    { type: "share", presenting: "self", surface: null, meeting: null });
+});
+
+test("Teams names lose what Teams adds to them", () => {
+  assert.equal(S.cleanTeamsName("Ana Lee (Guest)"), "Ana Lee");
+  assert.equal(S.cleanTeamsName("Ana Lee (External) (Unverified)"), "Ana Lee");
+  assert.equal(S.cleanTeamsName(" Ana  Lee "), "Ana Lee");
+  assert.equal(S.cleanTeamsName("Muted"), "");
+  assert.equal(S.cleanTeamsName("Ana L…"), "");
+  assert.equal(S.cleanTeamsName("Unknown user"), "");
+  assert.equal(S.nameInTeamsLabel("Ana Lee, muted, video on"), "Ana Lee");
+  assert.equal(S.nameInTeamsLabel("More options"), "");
+  assert.equal(S.isTeamsSelf("Ana Lee (You)"), true);
+  assert.equal(S.isTeamsSelf("Ana Lee"), false);
+});
+
+test("someone else's share in Teams is read only from a label that says so", () => {
+  assert.equal(S.isTeamsPresentingLabel("Ana Lee is presenting"), true);
+  assert.equal(S.isTeamsPresentingLabel("Ana Lee is sharing their screen"), true);
+  assert.equal(S.isTeamsPresentingLabel("You're presenting"), false);
+  assert.equal(S.isTeamsPresentingLabel("You are sharing your screen"), false);
+  assert.equal(S.isTeamsPresentingLabel("Share content"), false);
+  assert.equal(S.isTeamsPresentingLabel(null), false);
+  // Teams never says "none", so OmanAI keeps reading the call's window when it can't tell.
+  assert.deepEqual(S.shareMessage({ live: false }, false, false, null),
+    { type: "share", presenting: "unknown", surface: null, meeting: null });
+  assert.deepEqual(S.shareMessage({ live: true, surface: "browser" }, false, false, null),
+    { type: "share", presenting: "self", surface: "browser", meeting: null });
+});
+
+test("a raised hand's number or a status is never a Teams name", () => {
+  assert.equal(S.cleanTeamsName("1"), "");
+  assert.equal(S.cleanTeamsName("Leaving..."), "");
+  assert.equal(S.cleanTeamsName("Connecting"), "");
 });

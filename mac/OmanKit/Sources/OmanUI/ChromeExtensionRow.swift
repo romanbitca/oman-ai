@@ -19,13 +19,16 @@ enum ChromeExtensionState: Equatable {
     func detail(now: Date = Date()) -> String {
         switch self {
         case .notInstalled:
-            "Not installed. It puts names on Speaker 1, 2, 3 in Google Meet."
+            "Not installed. It puts names on Speaker 1, 2, 3 in Google Meet and Teams on the web, and tells OmanAI "
+                + "when a screen is shared."
         case .waitingToLoad:
             "To finish, open the browser's Extensions page, turn on Developer mode, click Load unpacked and choose "
                 + "the Chrome Extension folder Finder shows. In Firefox, open about:debugging, This Firefox, Load "
                 + "Temporary Add-on, and choose manifest.json in the Firefox Extension folder."
         case .installed(let lastHeard):
-            "Installed, last heard from \(Self.relative(lastHeard, now: now)). It puts names on Speaker 1, 2, 3 in Google Meet. Nothing leaves this Mac."
+            "Installed, last heard from \(Self.relative(lastHeard, now: now)). It puts names on Speaker 1, 2, 3 in "
+                + "Google Meet and Teams on the web, and tells OmanAI when a screen is shared. Nothing leaves this "
+                + "Mac."
         }
     }
 

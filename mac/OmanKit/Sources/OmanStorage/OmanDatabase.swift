@@ -626,15 +626,19 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
         try fetchDictations(limit: 1).first
     }
 
-    private func fetchDictations(limit: Int?) throws -> [SavedDictation] {
+    public func dictation(id: UUID) throws -> SavedDictation? {
+        try fetchDictations(limit: 1, id: id).first
+    }
+
+    private func fetchDictations(limit: Int?, id: UUID? = nil) throws -> [SavedDictation] {
         try writer.read { db in
             try Row.fetchAll(
                 db,
                 sql: """
                     SELECT id, created_at, body, duration, model, language, app_name, heard_text
-                    FROM dictations ORDER BY created_at DESC, rowid DESC LIMIT ?
+                    FROM dictations \(id == nil ? "" : "WHERE id = ?") ORDER BY created_at DESC, rowid DESC LIMIT ?
                     """,
-                arguments: [limit ?? -1]
+                arguments: StatementArguments(id.map { [$0.uuidString] } ?? []) + [limit ?? -1]
             ).map { row in
                 SavedDictation(
                     id: try Self.uuid(from: row["id"]),

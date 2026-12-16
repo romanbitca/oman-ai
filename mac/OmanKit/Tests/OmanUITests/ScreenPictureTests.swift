@@ -66,6 +66,9 @@ final class FakeLooker: CallWindowLooking, @unchecked Sendable {
     private let lock = NSLock()
     private var looks: [ScreenLook] = []
     private(set) var calls: [DetectedCall] = []
+    /// The JPEGs whose text was read, and the text each gives.
+    private(set) var read: [Data] = []
+    var texts: [Data: String] = [:]
     var canLook = true
 
     func setLooks(_ looks: [ScreenLook]) { lock.withLock { self.looks = looks } }
@@ -76,6 +79,39 @@ final class FakeLooker: CallWindowLooking, @unchecked Sendable {
             return looks.isEmpty ? nil : looks.removeFirst()
         }
     }
+
+    func text(inJPEG jpeg: Data) async throws -> String {
+        lock.withLock {
+            read.append(jpeg)
+            return texts[jpeg] ?? ""
+        }
+    }
+}
+
+/// What the browser extension says about shares, set by the test, with the pictures of the person's own share.
+final class FakeShares: MeetShareSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: MeetShare?
+    private var frame: (jpeg: Data, at: Date)?
+    private(set) var wants: [Bool] = []
+
+    func set(_ share: MeetShare?, frame: (jpeg: Data, at: Date)? = nil) {
+        lock.withLock {
+            current = share
+            self.frame = frame
+        }
+    }
+
+    func share(now: Date) -> MeetShare? { lock.withLock { current } }
+
+    func ownShareFrame(after date: Date?, now: Date) -> (jpeg: Data, at: Date)? {
+        lock.withLock {
+            guard let frame, date.map({ frame.at > $0 }) ?? true else { return nil }
+            return frame
+        }
+    }
+
+    func setWantsFrames(_ wants: Bool, now: Date) { lock.withLock { self.wants.append(wants) } }
 }
 
 @MainActor
@@ -84,11 +120,98 @@ final class FakeLooker: CallWindowLooking, @unchecked Sendable {
     private static let slide = ScreenText.transcriptLines(of: []) + (0..<30).map { "word\($0)" }.joined(separator: " ")
     private static let nextSlide = (30..<60).map { "word\($0)" }.joined(separator: " ")
 
-    private func harness(_ looker: FakeLooker, _ pictures: FakePictureStore) -> MeetingHarness {
+    private func harness(_ looker: FakeLooker, _ pictures: FakePictureStore, shares: FakeShares? = nil) -> MeetingHarness {
         let harness = MeetingHarness()
         harness.pictures = pictures
         harness.looker = looker
+        harness.shares = shares
         return harness
+    }
+
+    /// Records the call until the looker was asked `looks` times, or the extension's pictures were read `reads` times.
+    private func record(
+        _ harness: MeetingHarness, call: DetectedCall = Self.call, until done: @escaping () -> Bool
+    ) async throws -> MeetingsController {
+        let controller = harness.makeController()
+        controller.pictureInterval = .milliseconds(10)
+        controller.start()
+        harness.watcher.report(call)
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        #expect(await eventually(done))
+        await controller.stop()
+        return controller
+    }
+
+    @Test func withTheExtensionTheWindowIsPicturedOnlyWhileSomeoneElseShares() async throws {
+        let looker = FakeLooker()
+        let pictures = FakePictureStore()
+        let shares = FakeShares()
+        shares.set(.nobody)
+        let harness = harness(looker, pictures, shares: shares)
+        looker.setLooks([ScreenLook(jpeg: Data([1]), text: "Budget 2027 draft")])
+        let controller = harness.makeController()
+        controller.pictureInterval = .milliseconds(10)
+        controller.start()
+        harness.watcher.report(Self.call)
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(looker.calls.isEmpty, "No one shares")
+
+        shares.set(.others)
+        #expect(await eventually { !pictures.added.isEmpty })
+        await controller.stop()
+        #expect(pictures.added.map(\.0.text) == ["Budget 2027 draft"], "A share's few words are kept")
+        #expect(shares.wants.first == true)
+        #expect(shares.wants.last == false, "Pictures of the own share are no longer wanted after the recording")
+    }
+
+    @Test func theOwnShareIsPicturedFromTheExtensionAndTheWholeScreenNever() async throws {
+        let looker = FakeLooker()
+        let pictures = FakePictureStore()
+        let shares = FakeShares()
+        let harness = harness(looker, pictures, shares: shares)
+        let slide = Data([0xFF, 0xD8, 0xFF, 7])
+        looker.texts = [slide: "Roadmap: calendar names"]
+        shares.set(.ownScreen)
+        let controller = harness.makeController()
+        controller.pictureInterval = .milliseconds(10)
+        controller.start()
+        harness.watcher.report(Self.call)
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(looker.calls.isEmpty && looker.read.isEmpty, "The whole screen is never pictured")
+
+        shares.set(.ownWindowOrTab, frame: (slide, Date()))
+        #expect(await eventually { !pictures.added.isEmpty })
+        try await Task.sleep(for: .milliseconds(50))
+        await controller.stop()
+        #expect(looker.calls.isEmpty, "The call's window isn't pictured while the person shares")
+        #expect(looker.read == [slide], "Each picture the extension sends is read once")
+        #expect(pictures.added.map(\.0.text) == ["Roadmap: calendar names"])
+        #expect(pictures.added.map(\.1) == [slide])
+    }
+
+    @Test func outsideMeetOrWithoutWordFromTheExtensionTextDecides() async throws {
+        let cases: [(DetectedCall, MeetShare?)] = [
+            (DetectedCall(app: .zoom, title: "Pricing review", soundSources: ["us.zoom.xos"]), .nobody),
+            (Self.call, nil),
+        ]
+        for (call, share) in cases {
+            let looker = FakeLooker()
+            let pictures = FakePictureStore()
+            let shares = FakeShares()
+            shares.set(share)
+            looker.setLooks([
+                ScreenLook(jpeg: Data([1]), text: "Dana Lee Mute"),
+                ScreenLook(jpeg: Data([2]), text: Self.slide),
+            ])
+            let harness = harness(looker, pictures, shares: shares)
+            _ = try await record(harness, call: call) { looker.calls.count >= 3 }
+            #expect(pictures.added.map(\.0.text) == [Self.slide])
+        }
     }
 
     @Test func eachNewSlideIsKeptOnceWithItsTimeAndText() async throws {

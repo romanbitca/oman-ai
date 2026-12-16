@@ -190,6 +190,16 @@ public enum MeetingTurns {
         }.map(\.element)
     }
 
+    /// The turns, with every one `speaker` said given to `name` instead, as when the person names a voice. Two voices
+    /// given one name become one person; their turns stay as they were cut.
+    public static func renaming(_ speaker: MeetingSpeaker, to name: MeetingSpeaker, in turns: [MeetingTurn]) -> [MeetingTurn] {
+        turns.map { turn in
+            var turn = turn
+            if turn.speaker == speaker { turn.speaker = name }
+            return turn
+        }
+    }
+
     static func turns(of words: [TimedWord], speaker: MeetingSpeaker) -> [MeetingTurn] {
         var turns: [MeetingTurn] = []
         var current: [TimedWord] = []
@@ -404,6 +414,9 @@ public struct MeetingServices {
     public let looker: (any CallWindowLooking)?
     /// Who Google Meet showed speaking, from OmanAI's Chrome extension, to name Speaker 1, 2, 3.
     public let names: (any MeetNameSource)?
+    /// When a screen is shared in a Meet call, and pictures of the person's own shared window or tab, from the same
+    /// extension. Without it, the text read in the call's window decides which pictures are kept.
+    public let shares: (any MeetShareSource)?
 
     public init(
         store: any MeetingStore,
@@ -416,7 +429,8 @@ public struct MeetingServices {
         voices: (any MeetingVoiceSplitting)? = nil,
         pictures: (any MeetingPictureStore)? = nil,
         looker: (any CallWindowLooking)? = nil,
-        names: (any MeetNameSource)? = nil
+        names: (any MeetNameSource)? = nil,
+        shares: (any MeetShareSource)? = nil
     ) {
         self.store = store
         self.recorder = recorder
@@ -429,6 +443,7 @@ public struct MeetingServices {
         self.pictures = pictures
         self.looker = looker
         self.names = names
+        self.shares = shares
     }
 }
 
@@ -552,11 +567,18 @@ public enum CallApps {
             return (.meet, meetName(String(title.dropLast(suffix.count))))
         }
         if title == "Google Meet" || title.contains("meet.google.com") { return (.meet, nil) }
-        for suffix in [" | Microsoft Teams", " - Microsoft Teams"] where title.hasSuffix(suffix) {
-            let name = String(title.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+        // Teams on the web: "Weekly sync | Microsoft Teams", which a browser may follow with its profile and its
+        // name, as Edge's "- Work - Microsoft Edge", and the free Teams with "(free)".
+        for marker in [" | Microsoft Teams", " - Microsoft Teams"] {
+            guard let range = title.range(of: marker) else { continue }
+            let rest = title[range.upperBound...]
+            guard rest.isEmpty || rest.hasPrefix(" - ") || rest.hasPrefix(" – ") || rest.hasPrefix(" (") else { continue }
+            let name = String(title[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
             return (.teams, teamsPages.contains(teamsPage(name)) ? nil : name)
         }
-        if title == "Microsoft Teams" { return (.teams, nil) }
+        if title == "Microsoft Teams" || title.hasPrefix("Microsoft Teams (") || title.hasPrefix("Microsoft Teams - ") {
+            return (.teams, nil)
+        }
         return nil
     }
 

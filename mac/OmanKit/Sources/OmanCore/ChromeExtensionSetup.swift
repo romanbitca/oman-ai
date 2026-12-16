@@ -112,7 +112,8 @@ public struct ChromeExtensionSetup: Sendable {
     func manifest(firefox: Bool = false) throws -> Data {
         var object: [String: Any] = [
             "name": MeetHost.name,
-            "description": "OmanAI keeps who Google Meet shows speaking, for its meeting transcripts.",
+            "description": "OmanAI keeps who Google Meet and Teams show speaking, and screen shares, for its "
+                + "meeting transcripts.",
             "path": helper.path,
             "type": "stdio",
         ]

@@ -30,7 +30,11 @@ import Testing
             MeetingTurn(start: 12, end: 20, speaker: .others, text: "Can billing start in February?"),
             MeetingTurn(start: 82, end: 95, speaker: .you, text: "I will check with finance."),
         ], ofMeeting: pricing.id)
-        try database.setTurns([MeetingTurn(start: 3, end: 5, speaker: .you, text: "Shipping today.")], ofMeeting: standUp.id)
+        try database.setTurns([
+            MeetingTurn(start: 3, end: 5, speaker: .you, text: "Shipping today."),
+            MeetingTurn(start: 6, end: 9, speaker: MeetingSpeaker(rawValue: "José Díaz"), text: "Same here."),
+        ], ofMeeting: standUp.id)
+        try database.setPeople([CalendarPerson(name: "Dana Lee", email: "dana@example.com")], ofMeeting: pricing.id)
         var preferences = try database.preferences()
         preferences.meetingClaudeAccess = access
         try database.setPreferences(preferences)
@@ -102,6 +106,25 @@ import Testing
             #expect(transcript.text.hasPrefix("# Pricing review"))
             #expect(transcript.text.contains("**[00:12] Others:** Can billing start in February?"))
             #expect(try callTool(server, "get_transcript", ["meeting_id": UUID().uuidString]).isError)
+        }
+    }
+
+    /// A person is found by the calendar's name or email for them, or by a name they spoke under, without case or
+    /// accents mattering.
+    @Test func meetingsAreListedByPerson() throws {
+        try withServer { server, pricing in
+            for text in ["dana", "DANA LEE", "example.com"] {
+                let answer = try callTool(server, "list_meetings", ["person": text])
+                #expect(answer.text.contains("Pricing review") && !answer.text.contains("Stand-up"), "\(text)")
+            }
+            let spoke = try callTool(server, "list_meetings", ["person": "jose diaz"])
+            #expect(spoke.text.contains("Stand-up") && !spoke.text.contains("Pricing review"))
+            #expect(try callTool(server, "list_meetings", ["person": "Speaker"]).text.contains(#""total":0"#))
+            #expect(try callTool(server, "list_meetings", ["person": "You"]).text.contains(#""total":0"#))
+            #expect(try callTool(server, "list_meetings", ["person": " "]).text.contains(#""total":2"#))
+
+            let transcript = try callTool(server, "get_transcript", ["meeting_id": pricing.id.uuidString])
+            #expect(transcript.text.contains("- People: Dana Lee"))
         }
     }
 

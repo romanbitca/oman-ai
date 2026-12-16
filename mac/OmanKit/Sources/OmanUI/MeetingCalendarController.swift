@@ -145,6 +145,11 @@ public final class MeetingCalendarController {
         (try? parts?.people.people(ofMeeting: id)) ?? []
     }
 
+    /// Meetings came from elsewhere, as from iCloud, and may have brought people: a page showing them reads them again.
+    public func peopleMayHaveChanged() {
+        peopleChanges += 1
+    }
+
     /// Finds the event a recording overlaps: its guests are kept with the meeting, and its name replaces the meeting's
     /// while that is still the one OmanAI gave it: the app's, the call window's, or an earlier event's. Called when a
     /// recording starts and again when it stops, when the whole call is known. Returns whether an event was found.

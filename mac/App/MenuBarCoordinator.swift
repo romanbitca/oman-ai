@@ -352,6 +352,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     func syncedDataChanged() {
         panelModel?.reloadChoices()
         settingsModel?.reloadSyncedData()
+        // A meeting from iCloud can bring the people invited to it.
+        meetings?.calendar?.peopleMayHaveChanged()
         homeModel?.reload()
     }
 

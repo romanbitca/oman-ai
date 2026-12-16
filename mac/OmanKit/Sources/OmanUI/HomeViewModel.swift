@@ -466,7 +466,7 @@ extension HomeViewModel {
         copiedTurn = nil
         litTurn = nil
         turnJump = nil
-        meetingChat?.stop()
+        meetingChat?.close()
         meetingChat = nil
         readOpenMeeting()
     }
@@ -498,14 +498,15 @@ extension HomeViewModel {
         guard let id = openMeetingID, openMeeting?.state == .ready, !openTurns.isEmpty,
               services.meetings?.chat != nil, services.meetings?.chats != nil
         else {
-            meetingChat?.stop()
+            meetingChat?.close()
             meetingChat = nil
             return
         }
         guard meetingChat?.meetingID != id else { return }
         meetingChat = MeetingChatModel(meetingID: id, services: services) { [weak self] in
             guard let self, let meeting = self.openMeeting else { return ([], []) }
-            return (MeetingText.heading(of: meeting), self.openTurns)
+            let people = (try? self.services.calendar?.people.people(ofMeeting: meeting.id)) ?? []
+            return (MeetingText.chatHeading(of: meeting, people: people), self.openTurns)
         }
     }
 
@@ -644,6 +645,22 @@ extension HomeViewModel {
             try parts.store.setTurns(kept, ofMeeting: id)
         }
         stopSelectingTurns()
+        meetingsController?.exportMeetings()
+    }
+
+    // MARK: Naming speakers
+
+    /// Gives every turn `speaker` said in the open meeting the name typed: a person's name, or Others or Speaker 2
+    /// when those are typed. You stays the microphone's. The rename is made on the transcript as saved now, so a change
+    /// from another Mac meanwhile is kept. The exported file is written again, and iCloud sends the transcript.
+    func renameSpeaker(_ speaker: MeetingSpeaker, to text: String) {
+        guard speaker != .you, let id = openMeetingID, let store = services.meetings?.store,
+              openMeeting?.state == .ready, let name = MeetingSpeaker.typed(text), name != speaker else { return }
+        change {
+            let turns = try store.turns(ofMeeting: id)
+            guard turns.contains(where: { $0.speaker == speaker }) else { return }
+            try store.setTurns(MeetingTurns.renaming(speaker, to: name, in: turns), ofMeeting: id)
+        }
         meetingsController?.exportMeetings()
     }
 

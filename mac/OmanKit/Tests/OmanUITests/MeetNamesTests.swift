@@ -161,6 +161,98 @@ import Testing
     }
 }
 
+/// Screen shares, as the extension tells them, and the pictures of the person's own shared window or tab.
+@Suite struct MeetShareTests {
+    private static let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+
+    private func handle(_ log: MeetSpeechLog, at date: Date, _ message: [String: Any]) throws -> [String: Any]? {
+        let host = MeetHost(log: log, now: { date })
+        guard let reply = host.handle(try JSONSerialization.data(withJSONObject: message)) else { return nil }
+        return try JSONSerialization.jsonObject(with: reply) as? [String: Any]
+    }
+
+    private func share(_ tab: Int, _ presenting: String, surface: String? = nil) -> [String: Any] {
+        var message: [String: Any] = ["type": "share", "tab": tab, "presenting": presenting, "meeting": "abc-defg-hij"]
+        if let surface { message["surface"] = surface }
+        return message
+    }
+
+    @Test func theShareOfEveryTabIsKeptAndTheWholeScreenWins() throws {
+        let log = MeetSpeechLogTests.temporaryLog()
+        let shares = MeetShareLog(directory: log.directory)
+        let now = MeetNamesTests.start
+        #expect(shares.share(now: now) == nil)
+
+        let reply = try handle(log, at: now, share(7, "unknown"))
+        #expect(reply?["type"] as? String == "share")
+        #expect(reply?["tab"] as? Int == 7)
+        #expect(reply?["frames"] as? Bool == false)
+        #expect(shares.share(now: now) == nil, "A page that hasn't seen a share yet can't tell")
+
+        _ = try handle(log, at: now, share(7, "others"))
+        _ = try handle(log, at: now, share(8, "none"))
+        #expect(shares.share(now: now) == .others)
+        _ = try handle(log, at: now, share(8, "self", surface: "monitor"))
+        #expect(shares.share(now: now) == .ownScreen)
+        _ = try handle(log, at: now, share(8, "self"))
+        #expect(shares.share(now: now) == .ownScreen, "A share the browser didn't name is never pictured")
+        _ = try handle(log, at: now, share(8, "self", surface: "browser"))
+        #expect(shares.share(now: now) == .ownWindowOrTab)
+        _ = try handle(log, at: now, share(8, "none"))
+        _ = try handle(log, at: now, share(7, "none"))
+        #expect(shares.share(now: now) == .nobody)
+        #expect(shares.share(now: now.addingTimeInterval(16)) == nil, "Quiet tabs left their calls")
+
+        #expect(try handle(log, at: now, ["type": "share", "tab": "7", "presenting": "none"]) == nil)
+        #expect(try handle(log, at: now, ["type": "share", "tab": 7, "presenting": "everyone"]) == nil)
+    }
+
+    @Test func picturesOfTheOwnShareAreKeptOnlyWhileOmanAIAsks() throws {
+        let log = MeetSpeechLogTests.temporaryLog()
+        let shares = MeetShareLog(directory: log.directory)
+        let now = MeetNamesTests.start
+        let frame: [String: Any] = ["type": "share-frame", "tab": 7, "jpeg": Self.jpeg.base64EncodedString()]
+
+        #expect(try handle(log, at: now, share(7, "self", surface: "window"))?["frames"] as? Bool == false)
+        #expect(try handle(log, at: now, frame) == nil)
+        #expect(shares.ownShareFrame(after: nil, now: now) == nil, "Not asked for")
+
+        shares.setWantsFrames(true, now: now)
+        #expect(try handle(log, at: now, share(7, "self", surface: "window"))?["frames"] as? Bool == true)
+        #expect(try handle(log, at: now, share(8, "others"))?["frames"] as? Bool == false)
+        _ = try handle(log, at: now, frame)
+        let kept = try #require(shares.ownShareFrame(after: nil, now: now))
+        #expect(kept.jpeg == Self.jpeg)
+        #expect(kept.at == now)
+        #expect(shares.ownShareFrame(after: now, now: now) == nil, "Each picture is read once")
+        #expect(shares.ownShareFrame(after: nil, now: now.addingTimeInterval(11)) == nil, "Old pictures are left")
+
+        let later = now.addingTimeInterval(2)
+        _ = try handle(log, at: later, share(7, "self", surface: "window"))
+        _ = try handle(log, at: later, ["type": "share-frame", "tab": 7, "jpeg": Data("not a picture".utf8).base64EncodedString()])
+        _ = try handle(log, at: later, ["type": "share-frame", "tab": 8, "jpeg": Self.jpeg.base64EncodedString()])
+        #expect(shares.ownShareFrame(after: now, now: later) == nil, "Only a JPEG, and only from the sharing tab")
+        _ = try handle(log, at: later, frame)
+        #expect(shares.ownShareFrame(after: now, now: later)?.at == later)
+        let names = try FileManager.default.contentsOfDirectory(atPath: log.directory.path)
+        #expect(names.filter { $0.hasPrefix("own-share-") }.count == 1, "Only the newest picture is kept")
+
+        _ = try handle(log, at: later, share(7, "none"))
+        #expect(shares.ownShareFrame(after: nil, now: later) == nil, "Deleted when the share stops")
+        _ = try handle(log, at: later, share(7, "self", surface: "window"))
+        _ = try handle(log, at: later, frame)
+        shares.setWantsFrames(false, now: later)
+        #expect(shares.ownShareFrame(after: nil, now: later) == nil, "Deleted when OmanAI stops asking")
+        #expect(try handle(log, at: later, share(7, "self", surface: "window"))?["frames"] as? Bool == false)
+        shares.setWantsFrames(true, now: now)
+        #expect(
+            try handle(log, at: now.addingTimeInterval(181), share(7, "self", surface: "window"))?["frames"] as? Bool
+                == false,
+            "An ask OmanAI doesn't repeat runs out"
+        )
+    }
+}
+
 @Suite struct ChromeExtensionSetupTests {
     static func folders() throws -> (support: URL, bundled: URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("chrome-\(UUID().uuidString)")
@@ -248,7 +340,11 @@ import Testing
         let heard = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(ChromeExtensionState.of(isSetUp: false, lastHeard: heard) == .installed(lastHeard: heard))
         #expect(ChromeExtensionState.notInstalled.button == "Add to Chrome…")
-        #expect(ChromeExtensionState.notInstalled.detail() == "Not installed. It puts names on Speaker 1, 2, 3 in Google Meet.")
+        #expect(
+            ChromeExtensionState.notInstalled.detail()
+                == "Not installed. It puts names on Speaker 1, 2, 3 in Google Meet and Teams on the web, and tells "
+                + "OmanAI when a screen is shared."
+        )
         let detail = ChromeExtensionState.installed(lastHeard: heard).detail(now: heard.addingTimeInterval(120))
         #expect(detail.hasPrefix("Installed, last heard from 2 minutes ago."))
     }
@@ -266,7 +362,7 @@ enum ChromeIDTesting {
 
 #if os(macOS)
 @Suite struct MeetingNamesHintTests {
-    @Test func offeredOnlyForAMeetCallWithNumberedSpeakersWhileTheExtensionIsMissing() {
+    @Test func offeredOnlyForAMeetOrTeamsCallWithNumberedSpeakersWhileTheExtensionIsMissing() {
         let meet = Meeting(title: "Review", startedAt: MeetNamesTests.start, app: .meet)
         let numbered = MeetNamesTests.turns
         let named = numbered.map { turn in
@@ -279,6 +375,8 @@ enum ChromeIDTesting {
         #expect(!MeetingNamesHint.applies(to: meet, turns: named, lastHeard: nil))
         let zoom = Meeting(title: "Review", startedAt: MeetNamesTests.start, app: .zoom)
         #expect(!MeetingNamesHint.applies(to: zoom, turns: numbered, lastHeard: nil))
+        let teams = Meeting(title: "Review", startedAt: MeetNamesTests.start, app: .teams)
+        #expect(MeetingNamesHint.applies(to: teams, turns: numbered, lastHeard: nil))
     }
 }
 #endif

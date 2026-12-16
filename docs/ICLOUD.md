@@ -1,22 +1,24 @@
 # Syncing through iCloud
 
-OmanAI can keep your styles, actions and writing settings the same on your Mac and your iPhone, through your own iCloud. It is off until you turn on **Sync with iCloud**: in Settings, General on the Mac, and in Settings on the iPhone. Each device has its own switch.
+OmanAI can keep your styles, actions, writing settings, dictations and meetings the same on your Mac and your iPhone, through your own iCloud. It is off until you turn on **Sync with iCloud**: in Settings, General on the Mac, and in Settings on the iPhone. Each device has its own switch.
 
 ## What syncs
 
 - Your styles, with their notes and the messages they are built from.
 - Your actions.
 - These settings: Quality, the language to answer in, your instructions, the default style, whether each app remembers its style, how Proofread shows its changes, your dictation words, and whether filler words are taken out.
+- Your dictation transcripts. Each device keeps as many as its own Settings say: what one keeps fewer of stays on the others, and a device that keeps none takes none.
+- Meetings with their transcripts, folders, chats, the text read from the screen and who was invited. A meeting goes once its transcript is written. The iPhone shows them in its Meetings tab, to read and copy.
 
-What stays on each device: your API key, in that device's Keychain; your transcripts and counts; the dictation models and the model chosen; the writing model; the theme, the panel's settings, shortcuts, the microphone and sounds; and the style last chosen in each app.
+What stays on each device: your API key, in that device's Keychain; the counts behind the numbers in OmanAI's window; the pictures of the screen; the Google Calendar sign-in; the dictation models and the model chosen; the writing model; the theme, the panel's settings, shortcuts, the microphone and sounds; and the style last chosen in each app.
 
 ## How it works
 
-Everything goes to a zone of OmanAI's own in the private database of your iCloud, which only your Apple Account can reach. The names, notes, messages, instructions and settings are in CloudKit's encrypted fields: your device encrypts them with keys kept in your iCloud Keychain, so Apple can't read them. Only the dates of changes are stored plainly.
+Everything goes to a zone of OmanAI's own in the private database of your iCloud, which only your Apple Account can reach. The names, notes, messages, instructions, settings, transcripts and meetings are in CloudKit's encrypted fields: your device encrypts them with keys kept in your iCloud Keychain, so Apple can't read them. Only the dates of changes are stored plainly.
 
 When the same thing changed on two devices, the newer change wins. A style or an action is taken whole. Settings are weighed one at a time, so a change to one setting on the iPhone doesn't undo a change to another on the Mac. When syncing is first turned on, a setting you changed before beats one still at its default, so a new iPhone takes on the Mac's settings rather than the other way round.
 
-A deletion on one device deletes on the others, unless the other device changed that style or action since; then the change brings it back. Changes are sent a few moments after they are saved, and fetched when OmanAI starts, when it comes to the front, and every five minutes while it runs.
+A deletion on one device deletes on the others, unless the other device changed that style, action or meeting since; then the change brings it back. A chat continued on two devices keeps every message of both. Changes are sent a few moments after they are saved, and fetched when OmanAI starts, when it comes to the front, and every five minutes while it runs.
 
 Turning the switch off leaves what is in iCloud there, and leaves everything on the device. If you delete OmanAI's data from iCloud in your Apple Account's settings, each device stops syncing when it notices, rather than sending it all back.
 
@@ -31,7 +33,7 @@ CloudKit stops an app that asks for a container it isn't entitled to. So OmanAI 
 3. Open the OmanMobile target's Signing & Capabilities in Xcode. iCloud shows with CloudKit and the container. If Xcode says the container doesn't exist, press **+** under Containers and add `iCloud.com.romanbitca.oman` once for the team.
 4. Run it on the iPhone, which has to be signed in to iCloud.
 
-Builds run from Xcode use CloudKit's development environment. Its first syncs create the record types Style, Action and Settings.
+Builds run from Xcode use CloudKit's development environment. Its first syncs create the record types Style, Action, Settings, Meeting, MeetingFolder, MeetingChat and Dictation.
 
 ### The Mac app, signed with Developer ID
 

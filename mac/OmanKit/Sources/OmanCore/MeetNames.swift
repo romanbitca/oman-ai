@@ -43,6 +43,18 @@ extension MeetingSpeaker {
 
     /// Whether this is a person the call named, not You, Others or a numbered voice.
     public var isNamed: Bool { self != .you && self != .others && number == nil }
+
+    /// The speaker a name typed on the meeting page means: Others and Speaker 2 when those words are typed, else a
+    /// person by the name as typed. Nil for an empty name, and for You, which is only ever the microphone.
+    public static func typed(_ text: String) -> MeetingSpeaker? {
+        let name = MeetNames.clean(text)
+        let lower = name.lowercased()
+        guard !name.isEmpty, lower != MeetingSpeaker.you.rawValue else { return nil }
+        if lower == MeetingSpeaker.others.rawValue { return .others }
+        let compact = lower.replacingOccurrences(of: " ", with: "")
+        if let number = MeetingSpeaker(rawValue: compact).number { return .speaker(number) }
+        return named(name)
+    }
 }
 
 public enum MeetNames {
@@ -270,7 +282,8 @@ public enum MeetMessages {
     }
 }
 
-/// The helper Chrome starts for the extension: it answers a hello and keeps the speech it is sent.
+/// The helper Chrome starts for the extension: it answers a hello, keeps the speech it is sent, and keeps what it
+/// is told about screen shares with the pictures of the person's own share.
 public struct MeetHost: Sendable {
     public static let name = "com.romanbitca.oman.meet"
     public let log: MeetSpeechLog
@@ -295,10 +308,24 @@ public struct MeetHost: Sendable {
         case "speech":
             try? log.append(MeetMessages.speech(in: object, now: date))
             return nil
+        case "share":
+            guard let (share, tab, meeting) = MeetMessages.share(in: object) else { return nil }
+            try? shares.setShare(share, tab: tab, meeting: meeting, now: date)
+            let reply: [String: Any] = [
+                "type": "share", "tab": object["tab"] ?? NSNull(), "frames": shares.wantsFrames(fromTab: tab, now: date),
+            ]
+            return try? JSONSerialization.data(withJSONObject: reply, options: .sortedKeys)
+        case "share-frame":
+            guard let (jpeg, tab) = MeetMessages.shareFrame(in: object) else { return nil }
+            try? shares.keepFrame(jpeg, fromTab: tab, now: date)
+            return nil
         default:
             return nil
         }
     }
+
+    /// Where the extension's word on screen shares is kept, beside the speech.
+    public var shares: MeetShareLog { MeetShareLog(directory: log.directory) }
 
     /// Reads messages from standard input until Chrome closes it, and writes the replies to standard output.
     public func run() {

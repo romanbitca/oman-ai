@@ -9,6 +9,8 @@ public enum BackupPart: String, CaseIterable, Codable, Sendable, Identifiable {
     case dictations
     case meetings
     case chats
+    /// The pictures' files. Their text goes with the meetings.
+    case pictures
     case spending
 
     public var id: String { rawValue }
@@ -21,9 +23,14 @@ public enum BackupPart: String, CaseIterable, Codable, Sendable, Identifiable {
         case .dictations: "Dictations"
         case .meetings: "Meetings and folders"
         case .chats: "Chats"
+        case .pictures: "Screen pictures"
         case .spending: "Spending"
         }
     }
+
+    /// Ticked when Export Data… opens. Screen pictures can make the file hundreds of times larger, so they wait to
+    /// be ticked.
+    public var isExportedByDefault: Bool { self != .pictures }
 }
 
 /// What a backup file holds of one part, and how much of it isn't on this Mac yet.
@@ -66,7 +73,8 @@ public enum BackupError: LocalizedError, Equatable {
 /// Writes and reads backup files. Importing adds what isn't here and skips what is, so nothing here is deleted;
 /// only settings, when chosen, replace this Mac's.
 public protocol DataBackingUp: Sendable {
-    /// What each part holds on this Mac, as Export Data… shows it: "6", "36 in 4 folders", "Since 1 November".
+    /// What each part holds on this Mac, as Export Data… shows it: "6", "36 in 4 folders", "120 (48 MB)",
+    /// "Since 1 November".
     func backupSummary() throws -> [BackupPart: String]
     func exportBackup(_ parts: Set<BackupPart>, device: String?) throws -> Data
     func readBackup(_ data: Data) throws -> BackupFileInfo

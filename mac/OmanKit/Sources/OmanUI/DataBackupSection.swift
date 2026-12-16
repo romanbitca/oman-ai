@@ -127,7 +127,7 @@ private struct ExportDataSheet: View {
     let model: SettingsViewModel
     let finish: (Outcome) -> Void
 
-    @State private var chosen = Set(BackupPart.allCases)
+    @State private var chosen = Set(BackupPart.allCases.filter(\.isExportedByDefault))
     @State private var summary: [BackupPart: String] = [:]
     @State private var isWorking = false
 
@@ -295,6 +295,7 @@ private struct ImportDataSheet: View {
         case .dictations: return one ? "dictation" : "dictations"
         case .meetings: return one ? "meeting" : "meetings"
         case .chats: return one ? "chat" : "chats"
+        case .pictures: return one ? "screen picture" : "screen pictures"
         case .spending: return one ? "spending entry" : "spending entries"
         }
     }

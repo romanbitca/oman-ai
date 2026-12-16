@@ -15,10 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installMainMenu()
         do {
             let database = try OmanDatabase.openDefault()
-            // In a build signed for iCloud, styles, actions, settings and meetings go through the sync, which notes each
-            // change.
-            let cloud = CloudSync.make(styles: database, actions: database, settings: database, meetings: database)
-            let meetingStores: any MeetingStore & MeetingChatStore = cloud?.meetingStores ?? database
+            // In a build signed for iCloud, styles, actions, settings, dictations and meetings go through the sync,
+            // which notes each change.
+            let cloud = CloudSync.make(
+                styles: database, actions: database, settings: database, meetings: database, dictations: database
+            )
+            let meetingStores: any MeetingStore & MeetingChatStore & MeetingPeopleStore = cloud?.meetingStores ?? database
             let stores: any StyleStore & CustomActionStore & AppSettingsStore = cloud?.stores ?? database
             // One speech service writes dictations and meetings, so a model is loaded once for both.
             let speech = SpeechService()
@@ -31,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 updates: UpdaterController.makeIfConfigured(),
                 usage: database,
                 speech: speech,
-                dictations: database,
+                dictations: cloud?.dictationStore ?? database,
                 actions: database,
                 customActions: stores,
                 sync: cloud,
@@ -45,11 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     voices: VoiceSplitter(),
                     pictures: database,
                     looker: CallWindowLooker(),
-                    names: MeetSpeechLog.standard
+                    names: MeetSpeechLog.standard,
+                    shares: MeetShareLog.standard
                 ),
                 backup: database,
+                // The people invited go through the sync too: they travel in their meeting's record.
                 calendar: MeetingCalendarServices(
-                    calendar: GoogleCalendar(secrets: KeychainSecretStore(account: "google-calendar")), people: database
+                    calendar: GoogleCalendar(secrets: KeychainSecretStore(account: "google-calendar")), people: meetingStores
                 )
             )
             let coordinator = MenuBarCoordinator(services: services)

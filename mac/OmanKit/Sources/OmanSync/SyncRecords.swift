@@ -3,8 +3,8 @@ import Foundation
 import OmanCore
 
 /// What OmanAI keeps in the person's own iCloud, in a zone of its own: a record for each template and each action,
-/// one for the settings that follow the person, and one for each meeting with its transcript, each meeting folder and
-/// each chat about a meeting. What they wrote is in encrypted fields, which iCloud encrypts on
+/// one for the settings that follow the person, one for each meeting with its transcript, each meeting folder and
+/// each chat about a meeting, and one for each dictation kept. What they wrote is in encrypted fields, which iCloud encrypts on
 /// the device with keys only the person's devices hold; only the dates of changes are readable to iCloud.
 public enum SyncRecords {
     public static let zoneName = "OmanAI"
@@ -18,6 +18,7 @@ public enum SyncRecords {
         case meeting = "Meeting"
         case meetingFolder = "MeetingFolder"
         case meetingChat = "MeetingChat"
+        case dictation = "Dictation"
     }
 
     public static var zoneID: CKRecordZone.ID {
@@ -168,14 +169,24 @@ public enum SyncRecords {
         var takenAt: Date
     }
 
+    private struct Person: Codable {
+        var name: String?
+        var email: String
+    }
+
     /// Only a meeting with its transcript is synced: one being recorded or written stays on the Mac doing it. Its
-    /// screen pictures' text goes with it; the pictures stay on the Mac that took them.
+    /// screen pictures' text goes with it; the pictures stay on the Mac that took them. The people invited, from the
+    /// calendar, go with it when the device keeps them, as an empty list when there are none.
     public static func write(
-        _ meeting: Meeting, turns: [MeetingTurn], screen: [MeetingPicture] = [], modified: Date, into record: CKRecord
+        _ meeting: Meeting, turns: [MeetingTurn], screen: [MeetingPicture] = [], people: [CalendarPerson]? = nil,
+        modified: Date, into record: CKRecord
     ) {
         record.encryptedValues["screen"] = screen.isEmpty ? nil : packed(
             screen.map { ScreenTextEntry(id: $0.id, at: $0.at, text: $0.text, takenAt: $0.takenAt) }
         )
+        if let people {
+            record.encryptedValues["people"] = packed(people.map { Person(name: $0.name, email: $0.email) })
+        }
         record.encryptedValues["title"] = meeting.title
         record.encryptedValues["startedAt"] = meeting.startedAt.timeIntervalSince1970
         record.encryptedValues["endedAt"] = meeting.endedAt?.timeIntervalSince1970
@@ -192,6 +203,14 @@ public enum SyncRecords {
     public static func screen(from record: CKRecord, meetingID: UUID) -> [MeetingPicture] {
         (unpacked([ScreenTextEntry].self, from: record.encryptedValues["screen"] as? Data) ?? []).map {
             MeetingPicture(id: $0.id, meetingID: meetingID, at: $0.at, text: $0.text, takenAt: $0.takenAt)
+        }
+    }
+
+    /// The people invited to the meeting, or nil when the record has none written, as from an OmanAI before they
+    /// synced: then the people this device keeps stay.
+    public static func people(from record: CKRecord) -> [CalendarPerson]? {
+        unpacked([Person].self, from: record.encryptedValues["people"] as? Data)?.map {
+            CalendarPerson(name: $0.name, email: $0.email)
         }
     }
 
@@ -266,5 +285,35 @@ public enum SyncRecords {
                 )
             }
         })
+    }
+
+    // MARK: Dictations
+
+    public static func write(_ dictation: SavedDictation, modified: Date, into record: CKRecord) {
+        record.encryptedValues["date"] = dictation.date.timeIntervalSince1970
+        record.encryptedValues["text"] = dictation.text
+        record.encryptedValues["duration"] = dictation.duration
+        record.encryptedValues["model"] = dictation.model
+        record.encryptedValues["language"] = dictation.language
+        record.encryptedValues["appName"] = dictation.appName
+        record.encryptedValues["heardText"] = dictation.heardText
+        record["modified"] = modified
+    }
+
+    public static func dictation(from record: CKRecord) -> SavedDictation? {
+        guard let (kind, name) = parse(record.recordID.recordName), kind == .dictation,
+              let id = UUID(uuidString: name),
+              let date = record.encryptedValues["date"] as? Double,
+              let text = record.encryptedValues["text"] as? String else { return nil }
+        return SavedDictation(
+            id: id,
+            date: Date(timeIntervalSince1970: date),
+            text: text,
+            duration: record.encryptedValues["duration"] as? Double ?? 0,
+            model: record.encryptedValues["model"] as? String ?? "",
+            language: record.encryptedValues["language"] as? String,
+            appName: record.encryptedValues["appName"] as? String,
+            heardText: record.encryptedValues["heardText"] as? String
+        )
     }
 }

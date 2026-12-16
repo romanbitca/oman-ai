@@ -494,6 +494,7 @@ private struct MeetingPage: View {
                     isSelecting: model.isSelectingTurns,
                     isSelected: model.selectedTurns.contains(shown.id),
                     toggle: { model.toggleTurn(shown.id, extending: $0) },
+                    rename: shown.turn.speaker == .you ? nil : { naming = .speaker(shown.turn.speaker) },
                     copy: { model.copyTurn(shown) }
                 )
                 .id(shown.id)
@@ -524,7 +525,10 @@ private struct MeetingTurnRow: View {
     var isSelected = false
     /// Selects the turn or lets it go; true when Shift is held, to select every turn from the one clicked last.
     var toggle: (_ extending: Bool) -> Void = { _ in }
+    /// Asks for a new name for whoever said the turn; nil for You, the microphone, whose name stays.
+    var rename: (() -> Void)?
     let copy: () -> Void
+    @State private var isNameHovered = false
 
     /// Wide enough for "59:59", or for "1:02:09" in a meeting that ran past an hour.
     static func timeWidth(upTo seconds: TimeInterval) -> CGFloat { seconds >= 3600 ? 62 : 46 }
@@ -554,9 +558,7 @@ private struct MeetingTurnRow: View {
                 .frame(width: timeWidth, alignment: .leading)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
-                Text(shown.turn.speaker.name)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(shown.turn.speaker == .you ? HomePalette.accent : HomePalette.ink)
+                speakerName
                 Text(shown.turn.text)
                     .font(.system(size: 14.5))
                     .lineSpacing(3)
@@ -622,6 +624,26 @@ private struct MeetingTurnRow: View {
         .gesture(TapGesture().onEnded { toggleWithShift() }, including: isSelecting ? .all : .subviews)
         .contextMenu {
             Button("Copy", action: copy)
+            if let rename {
+                Button("Rename \(shown.turn.speaker.name)…", action: rename)
+            }
+        }
+    }
+
+    /// Who said the turn. A click on any name but You's asks for a new one, except while turns are selected.
+    @ViewBuilder private var speakerName: some View {
+        let name = Text(shown.turn.speaker.name)
+            .font(.system(size: 13.5, weight: .semibold))
+            .foregroundStyle(shown.turn.speaker == .you ? HomePalette.accent : HomePalette.ink)
+        if let rename, !isSelecting {
+            Button(action: rename) {
+                name.underline(isNameHovered)
+            }
+            .buttonStyle(.plain)
+            .onHover { isNameHovered = $0 }
+            .help("Rename \(shown.turn.speaker.name) in this meeting")
+        } else {
+            name
         }
     }
 }
@@ -901,21 +923,25 @@ private struct MeetingTalkTimeView: View {
     }
 }
 
-/// Under the talk time of a Google Meet call with Speaker 1, 2, 3, while OmanAI's Chrome extension has never been
-/// heard from: it offers the extension, which names them in the next calls.
+/// Under the talk time of a Google Meet or Teams call with Speaker 1, 2, 3, while OmanAI's browser extension has never
+/// been heard from: it offers the extension, which names them in the next calls on the web.
 struct MeetingNamesHint: View {
     let openSettings: () -> Void
     let dismiss: () -> Void
 
     nonisolated static func applies(to meeting: Meeting, turns: [MeetingTurn], lastHeard: Date?) -> Bool {
-        meeting.app == .meet && lastHeard == nil && turns.contains { $0.speaker.number != nil }
+        (meeting.app == .meet || meeting.app == .teams) && lastHeard == nil
+            && turns.contains { $0.speaker.number != nil }
     }
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "person.2.badge.plus")
                 .foregroundStyle(HomePalette.accent)
-            Text("Names for Speaker 1, 2, 3 in your next Meet calls: add the Chrome extension in Settings › Meetings.")
+            Text(
+                "Names for Speaker 1, 2, 3 in your next Meet and Teams calls in the browser: add the browser extension "
+                    + "in Settings › Meetings."
+            )
                 .foregroundStyle(HomePalette.dim)
             Button("Open Settings", action: openSettings)
                 .buttonStyle(.link)
@@ -1348,17 +1374,20 @@ struct MeetingRecordButton: View {
 
 // MARK: - Naming
 
-/// A name asked for in a small dialog: a new folder's, or a new name for a folder or a meeting.
+/// A name asked for in a small dialog: a new folder's, or a new name for a folder, a meeting or a voice in the open
+/// meeting.
 enum MeetingNaming: Identifiable, Equatable {
     case newFolder
     case folder(UUID, String)
     case meeting(UUID, String)
+    case speaker(MeetingSpeaker)
 
     var id: String {
         switch self {
         case .newFolder: "new"
         case .folder(let id, _): "folder-\(id.uuidString)"
         case .meeting(let id, _): "meeting-\(id.uuidString)"
+        case .speaker(let speaker): "speaker-\(speaker.rawValue)"
         }
     }
 
@@ -1367,13 +1396,26 @@ enum MeetingNaming: Identifiable, Equatable {
         case .newFolder: "New Folder"
         case .folder: "Rename Folder"
         case .meeting: "Rename Meeting"
+        case .speaker(let speaker): "Rename \(speaker.name)"
         }
     }
 
+    /// What the field starts with. A voice still known by its number starts empty, to type a name over.
     var current: String {
         switch self {
         case .newFolder: ""
         case .folder(_, let name), .meeting(_, let name): name
+        case .speaker(let speaker): speaker.isNamed ? speaker.name : ""
+        }
+    }
+
+    /// What the dialog says under its title.
+    var detail: String? {
+        switch self {
+        case .speaker(let speaker):
+            "Every turn of \(speaker.name) in this meeting takes the new name, in the transcript, talk time and the "
+                + "exported file. Type the name of another voice to make them one person."
+        default: nil
         }
     }
 }
@@ -1393,6 +1435,8 @@ private struct MeetingNamingAlert: ViewModifier {
                 TextField("Name", text: $name)
                 Button(asked == .newFolder ? "Create" : "Rename") { save(asked) }
                 Button("Cancel", role: .cancel) {}
+            } message: { asked in
+                if let detail = asked.detail { Text(detail) }
             }
             .onChange(of: naming) { _, asked in
                 name = asked?.current ?? ""
@@ -1407,6 +1451,8 @@ private struct MeetingNamingAlert: ViewModifier {
             model.renameFolder(id, to: name)
         case .meeting(let id, _):
             model.renameMeeting(id, to: name)
+        case .speaker(let speaker):
+            model.renameSpeaker(speaker, to: name)
         }
     }
 }

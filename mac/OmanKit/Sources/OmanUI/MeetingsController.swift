@@ -58,6 +58,10 @@ public final class MeetingsController {
     @ObservationIgnored private var pictureTask: Task<Void, Never>?
     /// The text of the last picture kept in this recording, to tell whether the screen changed.
     @ObservationIgnored private var lastPictureText: String?
+    /// When the last picture of the person's own share was taken, so each one is read once.
+    @ObservationIgnored private var lastOwnFrameAt: Date?
+    /// When the extension was last asked for pictures of the person's own share.
+    @ObservationIgnored private var framesAskedAt: Date?
     @ObservationIgnored private var callEndTask: Task<Void, Never>?
     @ObservationIgnored private var cardTask: Task<Void, Never>?
     @ObservationIgnored private var downloadTask: Task<Void, any Error>?
@@ -263,6 +267,10 @@ public final class MeetingsController {
         levelTask?.cancel()
         liveTask?.cancel()
         pictureTask?.cancel()
+        if framesAskedAt != nil {
+            parts.shares?.setWantsFrames(false, now: now())
+            framesAskedAt = nil
+        }
         await parts.recorder.stop()
         recording = nil
         levels = MeetingLevels()
@@ -305,8 +313,14 @@ public final class MeetingsController {
     // MARK: Screen pictures
 
     /// Looks at the call's window every few seconds while recording, and keeps the looks with something to read.
+    /// In a Meet call with the browser extension, only while someone shares: the call's window while someone else
+    /// does, and the pictures the extension sends of the person's own shared window or tab. In Teams on the web the
+    /// extension tells only of the person's own share, so the others' shares are found by their text. Never the
+    /// whole screen.
     private func takePictures() {
         lastPictureText = nil
+        lastOwnFrameAt = nil
+        framesAskedAt = nil
         let timing = preferences.meetingPictures
         guard let parts, parts.pictures != nil, let looker = parts.looker, let seconds = timing.interval,
               looker.canLook else { return }
@@ -320,10 +334,39 @@ public final class MeetingsController {
         }
     }
 
+    /// The share the extension tells of for this call, asking it for pictures of the person's own share while
+    /// recording. Nil outside Meet and Teams, and without word from the extension.
+    private func currentShare(in call: DetectedCall) -> MeetShare? {
+        guard call.app == .meet || call.app == .teams, let shares = parts?.shares else { return nil }
+        let date = now()
+        // The ask lasts three minutes, so it is repeated every minute.
+        if framesAskedAt.map({ date.timeIntervalSince($0) >= 60 }) ?? true {
+            shares.setWantsFrames(true, now: date)
+            framesAskedAt = date
+        }
+        return shares.share(now: date)
+    }
+
     private func lookAtCall(with looker: any CallWindowLooking, timing: MeetingPictureTiming) async {
-        guard let active = recording, let pictures = parts?.pictures, let call = active.call ?? self.call,
-              let look = try? await looker.look(at: call),
-              ScreenText.isWorthKeeping(look.text, after: lastPictureText, timing: timing),
+        guard let active = recording, parts?.pictures != nil, let call = active.call ?? self.call else { return }
+        let look: ScreenLook?
+        var fewest = ScreenText.fewestWords
+        switch currentShare(in: call) {
+        case nil:
+            look = try? await looker.look(at: call)
+        case .nobody?, .ownScreen?:
+            return
+        case .others?:
+            look = try? await looker.look(at: call)
+            fewest = 1
+        case .ownWindowOrTab?:
+            guard let frame = parts?.shares?.ownShareFrame(after: lastOwnFrameAt, now: now()) else { return }
+            lastOwnFrameAt = frame.at
+            look = ScreenLook(jpeg: frame.jpeg, text: (try? await looker.text(inJPEG: frame.jpeg)) ?? "")
+            fewest = 1
+        }
+        guard let look, let pictures = parts?.pictures,
+              ScreenText.isWorthKeeping(look.text, after: lastPictureText, timing: timing, fewest: fewest),
               recording?.id == active.id else { return }
         let taken = now()
         let picture = MeetingPicture(
@@ -640,5 +683,10 @@ public enum MeetingText {
             when += " · " + app.name
         }
         return [meeting.title, when]
+    }
+
+    /// What a chat about the meeting starts from: its heading, then who was invited, from the calendar.
+    public static func chatHeading(of meeting: Meeting, people: [CalendarPerson]) -> [String] {
+        heading(of: meeting) + (people.isEmpty ? [] : ["Invited: " + CalendarPerson.list(people)])
     }
 }

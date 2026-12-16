@@ -89,11 +89,12 @@ public struct MCPServer: Sendable {
             "capabilities": ["tools": ["listChanged": false]],
             "serverInfo": ["name": Self.name, "version": Self.version],
             "instructions": """
-                Reads the meeting transcripts OmanAI recorded on this Mac. Use list_meetings or search_meetings to \
-                find a meeting, then get_transcript to read it and get_screen_text for what was on screen. "You" is the Mac's owner; "Speaker 1", "Speaker 2" \
-                and so on are the other voices, told apart by sound, or "Others" when they couldn't be. A person's name \
-                in their place is the one Google Meet showed for whoever spoke then. Times are from \
-                the meeting's start.
+                Reads the meeting transcripts OmanAI recorded on this Mac. Use list_meetings (by folder, day or \
+                person) or search_meetings to find a meeting, then get_transcript to read it and get_screen_text for \
+                what was on screen. "You" is the Mac's owner; "Speaker 1", "Speaker 2" and so on are the other voices, \
+                told apart by sound, or "Others" when they couldn't be. A person's name in their place is the one \
+                Google Meet showed for whoever spoke then, or one the owner gave that voice. "People" are those the \
+                calendar invited, who may not have joined or spoken. Times are from the meeting's start.
                 """,
         ]
     }
@@ -114,6 +115,11 @@ public struct MCPServer: Sendable {
                 "type": "object",
                 "properties": [
                     "folder": ["type": "string", "description": "A folder's name or id. Leave out for all meetings."],
+                    "person": [
+                        "type": "string",
+                        "description": "Part of a name or email: meetings the calendar invited them to, or they "
+                            + "spoke in under that name.",
+                    ],
                     "from": ["type": "string", "description": "The first day, as YYYY-MM-DD."],
                     "to": ["type": "string", "description": "The last day, as YYYY-MM-DD."],
                     "limit": ["type": "integer", "description": "At most this many. Default 50."],
@@ -135,7 +141,8 @@ public struct MCPServer: Sendable {
         ],
         [
             "name": "get_transcript",
-            "description": "One meeting's transcript as Markdown: its title, when it was, and each turn with its time.",
+            "description": "One meeting's transcript as Markdown: its title, when it was, who was invited, and each "
+                + "turn with its time.",
             "inputSchema": [
                 "type": "object",
                 "properties": ["meeting_id": ["type": "string", "description": "The meeting's id."]],
@@ -215,6 +222,11 @@ public struct MCPServer: Sendable {
             }) else { throw ToolFailure.notFound(folder) }
             meetings = meetings.filter { $0.folderID == found.id }
         }
+        if let person = (arguments["person"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !person.isEmpty {
+            let theirs = try database.meetingIDs(withPerson: person)
+            meetings = meetings.filter { theirs.contains($0.id) }
+        }
         if let from = arguments["from"] as? String, !from.isEmpty {
             let day = try startOfDay(from)
             meetings = meetings.filter { $0.startedAt >= day }
@@ -258,7 +270,9 @@ public struct MCPServer: Sendable {
             throw ToolFailure.notFound(text)
         }
         let turns = try database.turns(ofMeeting: id)
-        return MeetingExport.markdown(of: meeting, turns: turns, timeZone: timeZone, locale: locale)
+        // A database from before the calendar has no table for the people invited.
+        let people = (try? database.people(ofMeeting: id)) ?? []
+        return MeetingExport.markdown(of: meeting, turns: turns, people: people, timeZone: timeZone, locale: locale)
     }
 
     private func screenText(_ database: OmanDatabase, _ arguments: [String: Any]) throws -> String {

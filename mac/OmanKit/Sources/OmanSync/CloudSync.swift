@@ -3,8 +3,9 @@ import Foundation
 import Observation
 import OmanCore
 
-/// Keeps the person's templates, actions, shared settings and, on the Mac, meetings the same on each of their devices, through a zone of
-/// its own in the private database of the person's iCloud. Off until the person turns it on.
+/// Keeps the person's templates, actions, shared settings, dictations and, on the Mac, meetings the same on each of
+/// their devices, through a zone of its own in the private database of the person's iCloud. Off until the person turns
+/// it on.
 ///
 /// CloudKit stops an app that asks for a container it isn't entitled to, so nothing here reaches CloudKit in a build
 /// without one: `make` returns nil there.
@@ -22,6 +23,8 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
     /// The meetings, folders and chats for the app to use in place of the database's own, in a build that keeps
     /// meetings. Nil on the iPhone, which leaves meetings in iCloud as they are.
     @ObservationIgnored public let meetingStores: SyncingMeetingStores?
+    /// The dictations for the app to use in place of the database's own, so that each one kept or deleted is sent.
+    @ObservationIgnored public let dictationStore: SyncingDictationStore?
 
     @ObservationIgnored private let containerIdentifier: String
     @ObservationIgnored private let styles: any StyleStore
@@ -30,6 +33,9 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
     @ObservationIgnored private let meetings: (any MeetingStore)?
     @ObservationIgnored private let chats: (any MeetingChatStore)?
     @ObservationIgnored private let pictures: (any MeetingPictureStore)?
+    /// Who was invited to each meeting, which goes in the meeting's record.
+    @ObservationIgnored private let people: (any MeetingPeopleStore)?
+    @ObservationIgnored private let dictations: (any DictationStore)?
     @ObservationIgnored private let ledger: SyncLedger
     /// Meetings whose folder, and chats whose meeting, hasn't come from iCloud yet: taken once it has.
     @ObservationIgnored private var waiting: [String: CKRecord] = [:]
@@ -56,7 +62,8 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         styles: any StyleStore,
         actions: any CustomActionStore,
         settings: any AppSettingsStore,
-        meetings: (any MeetingStore & MeetingChatStore & MeetingPictureStore)? = nil,
+        meetings: (any MeetingStore & MeetingChatStore & MeetingPictureStore & MeetingPeopleStore)? = nil,
+        dictations: (any DictationStore)? = nil,
         bundle: Bundle = .main
     ) -> CloudSync? {
         guard let identifier = containerIdentifier(in: bundle), let ledger = try? SyncLedger.openDefault() else {
@@ -64,7 +71,8 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         }
         return CloudSync(
             containerIdentifier: identifier, styles: styles, actions: actions, settings: settings,
-            meetings: meetings, chats: meetings, pictures: meetings, ledger: ledger
+            meetings: meetings, chats: meetings, pictures: meetings, people: meetings, dictations: dictations,
+            ledger: ledger
         )
     }
 
@@ -76,9 +84,13 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         meetings: (any MeetingStore)? = nil,
         chats: (any MeetingChatStore)? = nil,
         pictures: (any MeetingPictureStore)? = nil,
+        people: (any MeetingPeopleStore)? = nil,
+        dictations: (any DictationStore)? = nil,
         ledger: SyncLedger
     ) {
         self.pictures = pictures
+        self.people = people
+        self.dictations = dictations
         let relay = ChangeRelay()
         self.meetings = meetings
         self.chats = chats
@@ -96,13 +108,18 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         )
         if let meetings, let chats {
             meetingStores = SyncingMeetingStores(
-                meetings: meetings, chats: chats, ledger: ledger,
+                meetings: meetings, chats: chats, people: people, ledger: ledger,
                 changed: { recordName in
                     Task { @MainActor in relay.owner?.queueLocalChange(recordName) }
                 }
             )
         } else {
             meetingStores = nil
+        }
+        dictationStore = dictations.map { dictations in
+            SyncingDictationStore(store: dictations, ledger: ledger, changed: { recordName in
+                Task { @MainActor in relay.owner?.queueLocalChange(recordName) }
+            })
         }
         relay.owner = self
     }
@@ -264,6 +281,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
                 }
             }
         }
+        names += ((try? dictations?.savedDictations()) ?? []).map { SyncRecords.recordName(.dictation, $0.id.uuidString) }
         names += ledger.deletedItemNames
         for name in names { queue(name, in: engine) }
     }
@@ -394,8 +412,10 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
     private func take(_ record: CKRecord, in syncEngine: CKSyncEngine) -> Bool {
         let name = record.recordID.recordName
         guard let (kind, _) = SyncRecords.parse(name) else { return false }
-        // Without meetings here, as on the iPhone, they are left in iCloud as they are.
+        // Without meetings here, as on the iPhone, they are left in iCloud as they are. So are dictations without
+        // a place for them.
         if Self.isMeetingKind(kind), meetings == nil { return false }
+        if kind == .dictation, dictations == nil { return false }
         ledger.setSystemFields(SyncRecords.systemFields(of: record), for: name)
         if kind == .settings { return takeSettings(from: record, in: syncEngine) }
         if kind == .meetingChat { return takeChat(record, in: syncEngine) }
@@ -410,6 +430,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             case .meeting: saved = saveMeeting(from: record)
             case .meetingFolder:
                 saved = SyncRecords.meetingFolder(from: record).map { (try? meetings?.saveMeetingFolder($0)) != nil } ?? false
+            case .dictation: saved = saveDictation(from: record)
             case .settings, .meetingChat: saved = false
             }
             guard saved else {
@@ -459,6 +480,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         guard let (kind, itemName) = SyncRecords.parse(name), kind != .settings,
               let uuid = UUID(uuidString: itemName) else { return false }
         if Self.isMeetingKind(kind), meetings == nil { return false }
+        if kind == .dictation, dictations == nil { return false }
         waiting[name] = nil
         ledger.setSystemFields(nil, for: name)
         let hasUnsentChange = syncEngine.state.pendingRecordZoneChanges.contains(.saveRecord(id))
@@ -481,6 +503,9 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             return true
         case .meetingChat:
             try? chats?.deleteChat(id: uuid)
+            return true
+        case .dictation:
+            try? dictations?.deleteDictation(id: uuid)
             return true
         case .settings:
             return true
@@ -560,10 +585,19 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             try meetings.saveMeeting(meeting)
             try meetings.setTurns(turns, ofMeeting: meeting.id)
             try pictures?.setPictureTexts(SyncRecords.screen(from: record, meetingID: meeting.id), ofMeeting: meeting.id)
+            if let invited = SyncRecords.people(from: record) { try people?.setPeople(invited, ofMeeting: meeting.id) }
             return true
         } catch {
             return false
         }
+    }
+
+    /// Keeps a dictation from another device as this device keeps its own: none when it keeps none, and no more than
+    /// it keeps. What the limit drops stays on the other devices.
+    private func saveDictation(from record: CKRecord) -> Bool {
+        guard let dictations, let dictation = SyncRecords.dictation(from: record) else { return false }
+        let history = ((try? settings.preferences()) ?? AppPreferences()).dictationHistory
+        return SyncingDictationStore.keep(dictation, in: dictations, history: history)
     }
 
     /// Takes a chat's messages from iCloud and keeps any written here that iCloud doesn't have, then sends those.
@@ -637,7 +671,8 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             guard let uuid = UUID(uuidString: itemName), let meeting = try? meetings?.meeting(id: uuid),
                   meeting.state == .ready, let turns = try? meetings?.turns(ofMeeting: uuid) else { return nil }
             let screen = (try? pictures?.pictures(ofMeeting: uuid)) ?? []
-            SyncRecords.write(meeting, turns: turns, screen: screen, modified: modified, into: record)
+            let invited = people.map { (try? $0.people(ofMeeting: uuid)) ?? [] }
+            SyncRecords.write(meeting, turns: turns, screen: screen, people: invited, modified: modified, into: record)
         case .meetingFolder:
             guard let uuid = UUID(uuidString: itemName),
                   let folder = (try? meetings?.meetingFolders())?.first(where: { $0.id == uuid }) else { return nil }
@@ -646,6 +681,11 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             guard let uuid = UUID(uuidString: itemName), let meetingID = try? chats?.meetingID(ofChat: uuid),
                   let messages = try? chats?.chatMessages(inChat: uuid), !messages.isEmpty else { return nil }
             SyncRecords.write(chatMessages: messages, meetingID: meetingID, modified: modified, into: record)
+        case .dictation:
+            guard let uuid = UUID(uuidString: itemName), let dictation = try? dictations?.dictation(id: uuid) else {
+                return nil
+            }
+            SyncRecords.write(dictation, modified: modified, into: record)
         }
         return record
     }

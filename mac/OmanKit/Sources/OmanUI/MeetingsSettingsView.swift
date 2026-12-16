@@ -79,8 +79,10 @@ struct MeetingsSettingsView: View {
                 } label: {
                     Text("Screen pictures")
                     Text(
-                        "Pictures of the call's window while something with text is on it, such as slides. Their text "
-                            + "is read on this Mac, and chat and Claude Code can use it."
+                        "Pictures of the call's window while something with text is on it, such as slides. With the "
+                            + "browser extension, in Google Meet only while a screen is shared; when you share a window "
+                            + "or tab in Meet or Teams, that window or tab, never your whole screen. Their text is read "
+                            + "on this Mac, and chat and Claude Code can use it."
                     )
                 }
                 Picker(selection: model.preference(\.meetingPictureKeeping)) {

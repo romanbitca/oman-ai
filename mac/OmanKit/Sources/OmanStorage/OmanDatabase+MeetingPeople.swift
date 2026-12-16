@@ -29,3 +29,29 @@ extension OmanDatabase: MeetingPeopleStore {
         }
     }
 }
+
+extension OmanDatabase {
+    /// The meetings a person was in: invited by a name or email that holds the text, or speaking under a name that
+    /// holds it. Case and accents don't count. A database from before the calendar has no people, only names.
+    public func meetingIDs(withPerson text: String) throws -> Set<UUID> {
+        let wanted = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !wanted.isEmpty else { return [] }
+        func holds(_ value: String?) -> Bool {
+            value?.range(of: wanted, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+        return try writer.read { db in
+            var found = Set<UUID>()
+            if try db.tableExists("meeting_people") {
+                for row in try Row.fetchAll(db, sql: "SELECT meeting_id, name, email FROM meeting_people")
+                where holds(row["name"]) || holds(row["email"]) {
+                    found.insert(try Self.uuid(from: row["meeting_id"]))
+                }
+            }
+            for row in try Row.fetchAll(db, sql: "SELECT DISTINCT meeting_id, speaker FROM meeting_turns") {
+                let speaker = MeetingSpeaker(rawValue: row["speaker"])
+                if speaker.isNamed, holds(speaker.name) { found.insert(try Self.uuid(from: row["meeting_id"])) }
+            }
+            return found
+        }
+    }
+}

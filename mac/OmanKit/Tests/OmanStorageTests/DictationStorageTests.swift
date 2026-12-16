@@ -52,6 +52,8 @@ struct DictationStorageTests {
         try database.saveDictation(second)
 
         #expect(try database.savedDictations() == [second, first])
+        #expect(try database.dictation(id: first.id) == first)
+        #expect(try database.dictation(id: UUID()) == nil)
     }
 
     @Test func oneOrAllCanBeDeleted() throws {

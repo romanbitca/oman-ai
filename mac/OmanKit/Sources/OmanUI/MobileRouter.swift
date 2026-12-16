@@ -8,7 +8,7 @@ import SwiftUI
 @Observable
 public final class MobileRouter: PanelPresenting, DictationPresenting {
     public enum Tab: Hashable, Sendable {
-        case write, dictate, home, settings
+        case write, dictate, meetings, home, settings
     }
 
     public var tab: Tab = .write

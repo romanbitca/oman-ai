@@ -675,9 +675,11 @@
           <h3>Stays on your Mac</h3>
           <ul>
             <li>Your styles and settings, in a local database</li>
-            <li>Your API key, in the macOS Keychain</li>
+            <li>Your API key and Google sign-in, in the macOS Keychain</li>
             <li>Everything, when you use Apple's on-device model</li>
             <li>The sound of your voice: every dictation model runs here</li>
+            <li>A meeting's sound, deleted once its transcript is written here</li>
+            <li>Meeting transcripts and pictures of the screen</li>
           </ul>
         </div>
         <div data-rise style="--d: 80ms">
@@ -687,6 +689,7 @@
             <li>The messages in the style you chose</li>
             <li>Context you switched on, and nothing else</li>
             <li>Dictated words Claude tidies, never the sound</li>
+            <li>A meeting's transcript, when you ask about it in its chat</li>
           </ul>
         </div>
         <div data-rise style="--d: 160ms">
@@ -698,7 +701,7 @@
           </ul>
         </div>
       </div>
-      <p class="after" data-rise>macOS asks for up to three permissions. Accessibility lets OmanAI read your selection and paste the result. Screen Recording is only needed if you include the screen, and the panel shows the picture before it is sent. The Microphone is only needed if you dictate. Apart from your requests, OmanAI only contacts GitHub to check for updates, and Hugging Face when you download a dictation model. The code is open, so <a href="https://github.com/romanbitca/oman-ai">you can read exactly what it does</a>.</p>
+      <p class="after" data-rise>macOS asks for up to four permissions. Accessibility lets OmanAI read your selection and paste the result. Screen Recording is only needed if you include the screen, and the panel shows the picture before it is sent, or for pictures of a call's shared screen. The Microphone is only needed if you dictate or record a meeting, and recording the Mac's sound only for meetings. If you sign in to Google Calendar, OmanAI reads your events straight from Google to name meetings and know who was invited, and never changes them. The browser extension tells OmanAI, on this Mac, who Google Meet and Teams show speaking and when a screen is shared; nothing goes over the network. With Sync with iCloud on, your styles, settings, dictations and meetings go to your own iCloud, in encrypted fields. Apart from that and your requests, OmanAI only contacts GitHub to check for updates, Hugging Face when you download a speech model, and Google when you use Google Calendar. The code is open, so <a href="https://github.com/romanbitca/oman-ai">you can read exactly what it does</a>.</p>
     </div>
   </section>
 

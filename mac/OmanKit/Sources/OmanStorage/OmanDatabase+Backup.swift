@@ -88,10 +88,15 @@ extension OmanDatabase: DataBackingUp {
         .styles: ["styles", "style_samples"],
         .actions: ["custom_actions"],
         .dictations: ["dictations", "dictation_counts"],
-        .meetings: ["meeting_folders", "meetings", "meeting_turns", "meeting_people"],
+        .meetings: ["meeting_folders", "meetings", "meeting_turns", "meeting_people", "meeting_pictures"],
         .chats: ["meeting_chat_messages"],
+        .pictures: [pictureFilesTable],
         .spending: ["api_usage", "writing_actions"],
     ]
+
+    /// Not a table: the screen pictures' files, one row each with the picture's id, its meeting, its file's name and
+    /// the JPEG in Base64. Their rows, with the text, go with the meetings.
+    static let pictureFilesTable = "meeting_picture_files"
 
     public func backupSummary() throws -> [BackupPart: String] {
         try writer.read { db in
@@ -115,6 +120,14 @@ extension OmanDatabase: DataBackingUp {
             } else {
                 spending = "Nothing yet"
             }
+            let files = try Row.fetchAll(
+                db, sql: "SELECT meeting_id, file_name FROM meeting_pictures WHERE file_name IS NOT NULL"
+            ).compactMap { row -> Int? in
+                pictureFileSize(meeting: row["meeting_id"], name: row["file_name"])
+            }
+            let pictures = files.isEmpty
+                ? "0"
+                : "\(number(files.count)) (\(ByteCountFormatter.string(fromByteCount: Int64(files.reduce(0, +)), countStyle: .file)))"
             return [
                 .settings: "All of them",
                 .styles: number(try count("SELECT COUNT(*) FROM styles")),
@@ -124,6 +137,7 @@ extension OmanDatabase: DataBackingUp {
                     ? number(meetings)
                     : "\(number(meetings)) in \(number(folders)) folder\(folders == 1 ? "" : "s")",
                 .chats: number(try count("SELECT COUNT(DISTINCT chat_id) FROM meeting_chat_messages")),
+                .pictures: pictures,
                 .spending: spending,
             ]
         }
@@ -134,8 +148,17 @@ extension OmanDatabase: DataBackingUp {
             var tables: [String: [[String: BackupValue]]] = [:]
             for part in BackupPart.allCases where parts.contains(part) {
                 for table in Self.backupTables[part] ?? [] {
-                    // A row number of this Mac's means nothing on another.
-                    let skipped: Set<String> = table == "api_usage" ? ["id"] : []
+                    if table == Self.pictureFilesTable {
+                        tables[table] = try pictureFileRows(db: db)
+                        continue
+                    }
+                    // A row number of this Mac's means nothing on another. A picture's file comes with Screen
+                    // pictures or not at all.
+                    let skipped: Set<String> = switch table {
+                    case "api_usage": ["id"]
+                    case "meeting_pictures": ["file_name"]
+                    default: []
+                    }
                     tables[table] = try Row.fetchAll(db, sql: "SELECT * FROM \(table)").map { row in
                         var values: [String: BackupValue] = [:]
                         for (column, value) in row where !skipped.contains(column) {
@@ -228,6 +251,12 @@ extension OmanDatabase: DataBackingUp {
         try writer.writeWithoutTransaction { db in
             try db.inTransaction {
                 for part in plain {
+                    if part == .pictures {
+                        counts[part] = try attachPictureFiles(
+                            file.tables[Self.pictureFilesTable] ?? [], db: db, writing: stores != nil
+                        )
+                        continue
+                    }
                     var total = 0
                     var new = 0
                     for table in Self.backupTables[part] ?? [] {
@@ -261,7 +290,7 @@ extension OmanDatabase: DataBackingUp {
         var added: [[String: BackupValue]] = []
         for var row in rows {
             row = row.filter { columns.contains($0.key) }
-            if ["meeting_turns", "meeting_chat_messages", "meeting_people"].contains(table) {
+            if ["meeting_turns", "meeting_chat_messages", "meeting_people", "meeting_pictures"].contains(table) {
                 guard let meeting = row["meeting_id"],
                       try Bool.fetchOne(
                           db, sql: "SELECT EXISTS(SELECT 1 FROM meetings WHERE id = ?)",
@@ -299,5 +328,67 @@ extension OmanDatabase: DataBackingUp {
             if db.changesCount > 0 { added.append(row) }
         }
         return added
+    }
+
+    private func pictureFileURL(meeting: String, name: String) -> URL {
+        picturesFolder.appendingPathComponent(meeting, isDirectory: true).appendingPathComponent(name)
+    }
+
+    /// The size of a picture's file, or nil when it is gone.
+    private func pictureFileSize(meeting: String, name: String) -> Int? {
+        let url = pictureFileURL(meeting: meeting, name: name)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+    }
+
+    /// Each picture's file that is still here, read into a row.
+    private func pictureFileRows(db: Database) throws -> [[String: BackupValue]] {
+        try Row.fetchAll(
+            db, sql: "SELECT id, meeting_id, file_name FROM meeting_pictures WHERE file_name IS NOT NULL ORDER BY rowid"
+        ).compactMap { row -> [String: BackupValue]? in
+            let id: String = row["id"]
+            let meeting: String = row["meeting_id"]
+            let name: String = row["file_name"]
+            guard let jpeg = try? Data(contentsOf: pictureFileURL(meeting: meeting, name: name)) else { return nil }
+            return [
+                "id": .text(id),
+                "meeting_id": .text(meeting),
+                "file_name": .text(name),
+                "jpeg": .text(jpeg.base64EncodedString()),
+            ]
+        }
+    }
+
+    /// Puts each picture's file beside its row when the row is here and has no file yet, writing only when
+    /// `writing`. A file whose picture isn't here is skipped, as a chat whose meeting isn't.
+    private func attachPictureFiles(
+        _ rows: [[String: BackupValue]], db: Database, writing: Bool
+    ) throws -> BackupCount {
+        var new = 0
+        for row in rows {
+            guard case .text(let id) = row["id"], case .text(let meeting) = row["meeting_id"],
+                  case .text(let name) = row["file_name"], case .text(let base64) = row["jpeg"],
+                  // A name from the file goes into a path, so only a plain file name is taken.
+                  !name.isEmpty, !name.contains("/"), !name.hasPrefix("."),
+                  UUID(uuidString: meeting) != nil,
+                  let here = try Row.fetchOne(
+                      db, sql: "SELECT file_name FROM meeting_pictures WHERE id = ? AND meeting_id = ?",
+                      arguments: [id, meeting]
+                  )
+            else { continue }
+            let current: String? = here["file_name"]
+            if let current, pictureFileSize(meeting: meeting, name: current) != nil { continue }
+            new += 1
+            guard writing, let jpeg = Data(base64Encoded: base64) else { continue }
+            let url = pictureFileURL(meeting: meeting, name: name)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try jpeg.write(to: url, options: .atomic)
+            try db.execute(
+                sql: "UPDATE meeting_pictures SET file_name = ? WHERE id = ?", arguments: [name, id]
+            )
+        }
+        return BackupCount(total: rows.count, new: new)
     }
 }

@@ -96,12 +96,68 @@ var OmanSpeaking = (function () {
     }
   }
 
+  // What Teams on the web adds to a name, and words on its tiles that aren't names.
+  const TEAMS_QUALIFIERS = /\s*\((guest|external|unverified|you|organizer|organiser|presenter|attendee)\)$/i;
+  const TEAMS_NOT_NAMES = new Set([
+    "muted", "unmuted", "mute", "unmute", "camera off", "video off", "pinned", "spotlighted", "organizer",
+    "organiser", "presenter", "attendee", "raised hand", "hand raised", "speaking", "more options", "unknown user",
+    "you", "me", "guest", "external", "unverified", "connecting", "reconnecting", "on hold", "is presenting",
+  ]);
+
+  // A name as Teams shows it on a tile, without "(Guest)" and the like. Nothing for a name Teams cut short.
+  function cleanTeamsName(text) {
+    if (typeof text !== "string") return "";
+    let name = text.replace(/\s+/g, " ").trim();
+    for (let i = 0; i < 3 && TEAMS_QUALIFIERS.test(name); i++) name = name.replace(TEAMS_QUALIFIERS, "").trim();
+    if (/[…]|\.\.\.$/.test(name) || TEAMS_NOT_NAMES.has(name.toLowerCase())) return "";
+    return cleanName(name);
+  }
+
+  // Whether Teams marks a tile's name as the person at this Mac.
+  function isTeamsSelf(text) {
+    return typeof text === "string" && /\(you\)\s*$/i.test(text.trim());
+  }
+
+  // The name at the start of a tile's label, such as "Ana Lee, muted, video on".
+  function nameInTeamsLabel(label) {
+    if (typeof label !== "string") return "";
+    return cleanTeamsName(label.split(",")[0]);
+  }
+
+  // A label Teams on the web puts on someone else's share, such as "Ana Lee is presenting" or "Ana Lee is sharing".
+  // The person's own share is known from the page itself, so a label about "you" doesn't count.
+  function isTeamsPresentingLabel(label) {
+    if (typeof label !== "string") return false;
+    const text = label.replace(/\s+/g, " ").trim();
+    if (/^(you|you're|you are)\b/i.test(text)) return false;
+    return /\bis (presenting|sharing)\b/i.test(text);
+  }
+
+  // Meet names a presentation's tile after its presenter, as "Ana Lee (Presentation)", and some layouts say
+  // "Ana Lee is presenting".
+  function isPresentationText(text) {
+    if (typeof text !== "string") return false;
+    return /\(presentation\)/i.test(text) || /\bis presenting\b/i.test(text);
+  }
+
+  // What the page tells OmanAI about screen shares. `own` is the person's own share, from share-hook.js. Before the
+  // page has seen any share, "unknown": then OmanAI can't tell a call without shares from a Meet page it can't read,
+  // and goes by the text in the call's window.
+  function shareMessage(own, othersPresenting, seen, meeting) {
+    const live = !!(own && own.live);
+    const presenting = live ? "self" : othersPresenting ? "others" : seen ? "none" : "unknown";
+    return { type: "share", presenting, surface: live ? own.surface || null : null, meeting: meeting || null };
+  }
+
   function meetingCode(path) {
     const match = /([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(path || "");
     return match ? match[1] : null;
   }
 
-  return { cleanName, nameInLabel, ChangeCounter, StretchTracker, meetingCode, GAP_MS, SHORTEST_MS, WINDOW_MS };
+  return {
+    cleanName, nameInLabel, ChangeCounter, StretchTracker, meetingCode, isPresentationText, shareMessage,
+    cleanTeamsName, isTeamsSelf, nameInTeamsLabel, isTeamsPresentingLabel, GAP_MS, SHORTEST_MS, WINDOW_MS,
+  };
 })();
 
 if (typeof module !== "undefined") module.exports = OmanSpeaking;

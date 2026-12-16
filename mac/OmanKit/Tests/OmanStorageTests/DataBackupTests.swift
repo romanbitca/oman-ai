@@ -106,6 +106,62 @@ import Testing
         #expect(try target.chats(ofMeeting: meeting.id).isEmpty)
     }
 
+    @Test func screenTextGoesWithTheMeetingsAndThePicturesOnlyWhenTicked() throws {
+        let (source, meeting) = try filledDatabase()
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+        let kept = MeetingPicture(meetingID: meeting.id, at: 2, text: "Q3 plan", takenAt: Date(timeIntervalSince1970: 5_002))
+        let textOnly = MeetingPicture(meetingID: meeting.id, at: 3, text: "Agenda", takenAt: Date(timeIntervalSince1970: 5_003))
+        try source.addPicture(kept, jpeg: jpeg)
+        try source.addPicture(textOnly, jpeg: nil)
+        #expect(try source.backupSummary()[.pictures]?.hasPrefix("1 (") == true)
+        #expect(BackupPart.allCases.filter { !$0.isExportedByDefault } == [.pictures])
+
+        // Without the pictures, the text comes and no file is promised.
+        let withoutPictures = try source.exportBackup([.meetings], device: nil)
+        let first = try OmanDatabase.inMemory()
+        _ = try first.importBackup(withoutPictures, parts: [.meetings], styles: first, actions: first, settings: first)
+        let texts = try first.pictures(ofMeeting: meeting.id)
+        #expect(texts.map(\.text) == ["Q3 plan", "Agenda"])
+        #expect(texts.allSatisfy { $0.fileName == nil })
+
+        // With them, the file comes beside its row, and again adds nothing.
+        let withPictures = try source.exportBackup([.meetings, .pictures], device: nil)
+        #expect(try first.readBackup(withPictures).counts[.pictures] == BackupCount(total: 1, new: 1))
+        let added = try first.importBackup(
+            withPictures, parts: [.meetings, .pictures], styles: first, actions: first, settings: first
+        )
+        #expect(added[.pictures] == BackupCount(total: 1, new: 1))
+        let picture = try #require(try first.pictures(ofMeeting: meeting.id).first { $0.id == kept.id })
+        let file = try #require(first.pictureFile(picture))
+        #expect(try Data(contentsOf: file) == jpeg)
+        let again = try first.importBackup(
+            withPictures, parts: [.meetings, .pictures], styles: first, actions: first, settings: first
+        )
+        #expect(again[.pictures] == BackupCount(total: 1, new: 0))
+
+        // A picture whose meeting isn't here is skipped.
+        let second = try OmanDatabase.inMemory()
+        let skipped = try second.importBackup(withPictures, parts: [.pictures], styles: second, actions: second, settings: second)
+        #expect(skipped[.pictures] == BackupCount(total: 1, new: 0))
+        #expect(try second.pictures(ofMeeting: meeting.id).isEmpty)
+    }
+
+    @Test func aPictureFileNameThatIsAPathIsRefused() throws {
+        let (source, meeting) = try filledDatabase()
+        let picture = MeetingPicture(meetingID: meeting.id, at: 2, text: "x", takenAt: Date(timeIntervalSince1970: 5_002))
+        try source.addPicture(picture, jpeg: Data([0xFF, 0xD8, 0xFF]))
+        let data = try source.exportBackup([.meetings, .pictures], device: nil)
+        let tampered = String(decoding: data, as: UTF8.self)
+            .replacingOccurrences(of: "\"\(picture.id.uuidString).jpg\"", with: "\"..\\/..\\/escape.jpg\"")
+        #expect(tampered != String(decoding: data, as: UTF8.self))
+        let target = try OmanDatabase.inMemory()
+        let counts = try target.importBackup(
+            Data(tampered.utf8), parts: [.meetings, .pictures], styles: target, actions: target, settings: target
+        )
+        #expect(counts[.pictures] == BackupCount(total: 1, new: 0))
+        #expect(try target.pictures(ofMeeting: meeting.id).first?.fileName == nil)
+    }
+
     @Test func otherFilesAreRefused() throws {
         let database = try OmanDatabase.inMemory()
         #expect(throws: BackupError.notABackup) { try database.readBackup(Data("{}".utf8)) }
