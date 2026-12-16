@@ -42,6 +42,32 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test func picturesDeletedWithTheirTurnsLoseTheirFilesAndTheirText() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = Meeting(title: "Slides", startedAt: Date())
+        let other = Meeting(title: "Another call", startedAt: Date())
+        try database.saveMeeting(meeting)
+        try database.saveMeeting(other)
+        let early = MeetingPicture(meetingID: meeting.id, at: 3, text: "Waiting room")
+        let synced = MeetingPicture(meetingID: meeting.id, at: 8, text: "From another Mac")
+        let kept = MeetingPicture(meetingID: meeting.id, at: 60, text: "Prices")
+        let elsewhere = MeetingPicture(meetingID: other.id, at: 3, text: "Agenda")
+        try database.addPicture(early, jpeg: jpeg)
+        try database.addPicture(synced, jpeg: nil)
+        try database.addPicture(kept, jpeg: jpeg)
+        try database.addPicture(elsewhere, jpeg: jpeg)
+        let earlyFile = try #require(database.pictureFile(try database.pictures(ofMeeting: meeting.id)[0]))
+
+        try database.deletePictures([early.id, synced.id, elsewhere.id], ofMeeting: meeting.id)
+        let left = try database.pictures(ofMeeting: meeting.id)
+        #expect(left.map(\.id) == [kept.id])
+        #expect(database.pictureFile(left[0]) != nil)
+        #expect(!FileManager.default.fileExists(atPath: earlyFile.path))
+        #expect(try database.pictures(ofMeeting: other.id).map(\.id) == [elsewhere.id], "Only that meeting's")
+        try database.deletePictures([], ofMeeting: meeting.id)
+        #expect(try database.pictures(ofMeeting: meeting.id).count == 1)
+    }
+
     @Test func textFromAnotherMacReplacesTheMeetingsAndKeepsFilesHere() throws {
         let database = try OmanDatabase.inMemory()
         let meeting = Meeting(title: "Synced", startedAt: Date())

@@ -42,6 +42,9 @@ public protocol MeetingPictureStore: Sendable {
     func deletePictureFiles(takenBefore date: Date) throws -> Int
     /// Puts these pictures' text in place of the meeting's, as when it comes from another Mac. Files here are kept.
     func setPictureTexts(_ pictures: [MeetingPicture], ofMeeting id: UUID) throws
+    /// Deletes these pictures of the meeting, their files and their text, as when the turns they were taken in are
+    /// deleted.
+    func deletePictures(_ ids: Set<UUID>, ofMeeting id: UUID) throws
 }
 
 /// What a look at the call's window found.

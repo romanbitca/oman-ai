@@ -545,6 +545,132 @@ import Testing
         #expect(harness.recorder.deleted == [failed.id])
     }
 
+    private static let callTurns = [
+        MeetingTurn(start: 2, end: 5, speaker: .you, text: "Can you hear me?"),
+        MeetingTurn(start: 6, end: 9, speaker: .others, text: "Yes, one moment."),
+        MeetingTurn(start: 12, end: 20, speaker: .others, text: "Thanks for the time."),
+        MeetingTurn(start: 31, end: 40, speaker: .you, text: "Forty seats."),
+        MeetingTurn(start: 50, end: 55, speaker: .others, text: "Bye, can you send the deck?"),
+    ]
+
+    @Test func selectedTurnsAreDeletedTogetherWithThePicturesUnderThem() throws {
+        let harness = MeetingHarness()
+        let pictures = FakePictureStore()
+        harness.pictures = pictures
+        let call = meeting("Pricing review", at: 5_000)
+        try harness.store.saveMeeting(call)
+        try harness.store.setTurns(Self.callTurns, ofMeeting: call.id)
+        let waiting = MeetingPicture(meetingID: call.id, at: 7, text: "Waiting for others to join")
+        let prices = MeetingPicture(meetingID: call.id, at: 33, text: "Prices")
+        try pictures.addPicture(waiting, jpeg: nil)
+        try pictures.addPicture(prices, jpeg: nil)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        home.showMeeting(call.id)
+
+        home.toggleTurn(0)
+        #expect(home.selectedTurns.isEmpty, "Nothing is selected before Select")
+        home.selectTurns()
+        #expect(home.isSelectingTurns)
+        home.toggleTurn(0)
+        home.toggleTurn(1)
+        home.toggleTurn(4)
+        home.toggleTurn(4)
+        #expect(home.selectedTurns == [0, 1])
+        #expect(home.picturesOfSelectedTurns.map(\.id) == [waiting.id])
+
+        home.deleteSelectedTurns()
+        #expect(!home.isSelectingTurns)
+        #expect(home.selectedTurns.isEmpty)
+        #expect(try harness.store.turns(ofMeeting: call.id) == Array(Self.callTurns[2...]))
+        #expect(home.openTurns.first?.start == 12, "The other turns keep their times")
+        #expect(try pictures.pictures(ofMeeting: call.id).map(\.id) == [prices.id])
+        #expect(home.picturesByTurn[1]?.map(\.id) == [prices.id])
+
+        home.selectTurns()
+        home.toggleTurn(0)
+        home.openMeetingID = nil
+        #expect(!home.isSelectingTurns, "Leaving the meeting stops selecting")
+        #expect(home.selectedTurns.isEmpty)
+    }
+
+    @Test func shiftSelectsTheTurnsInBetweenAndASearchLetsGoOfWhatItHides() throws {
+        let harness = MeetingHarness()
+        let call = meeting("Pricing review", at: 5_000)
+        try harness.store.saveMeeting(call)
+        try harness.store.setTurns(Self.callTurns, ofMeeting: call.id)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        home.showMeeting(call.id)
+        home.selectTurns()
+
+        home.toggleTurn(1)
+        home.toggleTurn(4, extending: true)
+        #expect(home.selectedTurns == [1, 2, 3, 4])
+        home.toggleTurn(2)
+        #expect(home.selectedTurns == [1, 3, 4])
+        home.toggleTurn(0, extending: true)
+        #expect(home.selectedTurns == [0, 1, 2, 3, 4], "From the turn clicked last")
+
+        home.transcriptSearch = "can you"
+        #expect(home.shownTurns.map(\.id) == [0, 4])
+        #expect(home.selectedTurns == [0, 4], "Only turns on show stay selected, so only they are deleted")
+        home.toggleTurn(0)
+        home.toggleTurn(4)
+        home.toggleTurn(0)
+        home.toggleTurn(4, extending: true)
+        #expect(home.selectedTurns == [0, 4], "Shift skips the turns the search hides")
+
+        home.stopSelectingTurns()
+        #expect(!home.isSelectingTurns)
+        #expect(home.selectedTurns.isEmpty)
+        #expect(try harness.store.turns(ofMeeting: call.id) == Self.callTurns, "Done deletes nothing")
+    }
+
+    @Test func aTranscriptChangedMeanwhileIsNotOverwritten() throws {
+        let harness = MeetingHarness()
+        let call = meeting("Pricing review", at: 5_000)
+        try harness.store.saveMeeting(call)
+        try harness.store.setTurns(Self.callTurns, ofMeeting: call.id)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        home.showMeeting(call.id)
+        home.selectTurns()
+        home.toggleTurn(0)
+
+        // As when iCloud brings the meeting from another Mac.
+        let elsewhere = Array(Self.callTurns.prefix(3))
+        try harness.store.setTurns(elsewhere, ofMeeting: call.id)
+        home.deleteSelectedTurns()
+        #expect(try harness.store.turns(ofMeeting: call.id) == elsewhere)
+        #expect(home.openTurns == elsewhere)
+        #expect(home.selectedTurns.isEmpty)
+    }
+
+    @Test func deleteAsksWithHowManyTurnsAndPicturesGo() {
+        let one = MeetingsUI.deleteQuestion(turns: 1, pictures: 0)
+        #expect(one.title == "Delete 1 turn?")
+        #expect(one.detail == "What was said in it is deleted from this meeting. This can't be undone.")
+        let three = MeetingsUI.deleteQuestion(turns: 3, pictures: 1)
+        #expect(three.title == "Delete 3 turns?")
+        #expect(three.detail.hasPrefix("What was said in them and the screen picture under them are deleted"))
+        #expect(MeetingsUI.deleteQuestion(turns: 2, pictures: 4).detail.hasPrefix(
+            "What was said in them and the 4 screen pictures under them are deleted"
+        ))
+    }
+
+    @Test func onlyATranscriptWithTurnsCanBeSelected() throws {
+        let harness = MeetingHarness()
+        var writing = meeting("Stand-up", at: 1_000, app: .meet)
+        writing.state = .transcribing
+        try harness.store.saveMeeting(writing)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        home.showMeeting(writing.id)
+        home.selectTurns()
+        #expect(!home.isSelectingTurns)
+    }
+
     @Test func recordingFromTheWindowOpensTheRecordingThenItsTranscript() async throws {
         let harness = MeetingHarness()
         let controller = harness.makeController()
@@ -572,8 +698,15 @@ import Testing
         // Made, and never shown.
         let window = HomeWindowController(model: home)
         let toolbar = try #require(window.window?.toolbar)
-        #expect(Array(toolbar.items.map(\.itemIdentifier).suffix(2)) == [
-            HomeWindowController.recordItem, HomeWindowController.settingsItem,
-        ])
+        if #available(macOS 26.0, *) {
+            // Apart, as two pieces of glass.
+            #expect(Array(toolbar.items.map(\.itemIdentifier).suffix(3)) == [
+                HomeWindowController.recordItem, .space, HomeWindowController.settingsItem,
+            ])
+        } else {
+            #expect(Array(toolbar.items.map(\.itemIdentifier).suffix(2)) == [
+                HomeWindowController.recordItem, HomeWindowController.settingsItem,
+            ])
+        }
     }
 }

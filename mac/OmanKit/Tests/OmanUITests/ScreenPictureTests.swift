@@ -56,6 +56,10 @@ final class FakePictureStore: MeetingPictureStore, @unchecked Sendable {
     }
 
     func setPictureTexts(_ pictures: [MeetingPicture], ofMeeting id: UUID) throws {}
+
+    func deletePictures(_ ids: Set<UUID>, ofMeeting id: UUID) throws {
+        lock.withLock { added.removeAll { ids.contains($0.0.id) && $0.0.meetingID == id } }
+    }
 }
 
 final class FakeLooker: CallWindowLooking, @unchecked Sendable {

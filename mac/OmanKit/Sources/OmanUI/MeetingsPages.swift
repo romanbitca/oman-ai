@@ -344,16 +344,27 @@ private struct MeetingPage: View {
         }
     }
 
+    private var hasTurns: Bool { meeting.state == .ready && !model.openTurns.isEmpty }
+
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MeetingPageBar(model: model, layout: layout) {
-                    if meeting.state == .ready, !model.openTurns.isEmpty {
+                    if hasTurns {
                         HomeSearchField(text: $model.transcriptSearch, width: 180)
                             .help("Find words in this transcript")
                     }
-                    MeetingMoreMenu(model: model, meeting: meeting, naming: $naming)
-                    copyMenu
+                    if model.isSelectingTurns {
+                        selectingButtons
+                    } else {
+                        if hasTurns {
+                            Button("Select") { model.selectTurns() }
+                                .buttonStyle(.bordered)
+                                .help("Select turns to delete them together, such as the start or the end of a call")
+                        }
+                        MeetingMoreMenu(model: model, meeting: meeting, naming: $naming)
+                        copyMenu
+                    }
                 }
                 .padding(.bottom, 14)
                 MeetingHeading(model: model, meeting: meeting, detail: MeetingsUI.when(meeting, model: model))
@@ -397,6 +408,32 @@ private struct MeetingPage: View {
         .fixedSize()
         .disabled(meeting.state != .ready || model.openTurns.isEmpty)
         .help("Copies the transcript with its name, date and times. The arrow copies it without times, or only the words.")
+    }
+
+    /// In place of the page's buttons while turns are selected: how many, Delete and Done.
+    @ViewBuilder private var selectingButtons: some View {
+        let count = model.selectedTurns.count
+        Text(count == 0 ? "No turns selected" : count == 1 ? "1 turn selected" : "\(count.formatted()) turns selected")
+            .font(.system(size: 13))
+            .monospacedDigit()
+            .foregroundStyle(HomePalette.soft)
+            .lineLimit(1)
+            .fixedSize()
+        Button {
+            MeetingsUI.confirmDeleteSelectedTurns(model: model)
+        } label: {
+            Label("Delete", systemImage: "trash")
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(count == 0 ? Color.secondary : Color.red)
+        }
+        .buttonStyle(.bordered)
+        .disabled(count == 0)
+        .keyboardShortcut(.delete, modifiers: .command)
+        .help("Deletes the selected turns and the screen pictures under them")
+        Button("Done") { model.stopSelectingTurns() }
+            .buttonStyle(.borderedProminent)
+            .keyboardShortcut(.cancelAction)
+            .help("Stops selecting, and deletes nothing")
     }
 
     @ViewBuilder private var content: some View {
@@ -454,6 +491,9 @@ private struct MeetingPage: View {
                     isCopied: model.copiedTurn == shown.id,
                     pictures: pictures[shown.id] ?? [],
                     pictureFile: { model.pictureFile($0) },
+                    isSelecting: model.isSelectingTurns,
+                    isSelected: model.selectedTurns.contains(shown.id),
+                    toggle: { model.toggleTurn(shown.id, extending: $0) },
                     copy: { model.copyTurn(shown) }
                 )
                 .id(shown.id)
@@ -468,7 +508,8 @@ private struct MeetingPage: View {
     }
 }
 
-/// One turn of a transcript: when it was said, who said it, and what, with a Copy button under the pointer.
+/// One turn of a transcript: when it was said, who said it, and what, with a Copy button under the pointer. While
+/// turns are selected, a circle before it shows whether it is, and a click anywhere on it selects it or lets it go.
 private struct MeetingTurnRow: View {
     let shown: HomeViewModel.ShownTurn
     let timeWidth: CGFloat
@@ -479,13 +520,33 @@ private struct MeetingTurnRow: View {
     /// Pictures of the call's window taken during this turn, each a small mark under its words.
     var pictures: [MeetingPicture] = []
     var pictureFile: (MeetingPicture) -> URL? = { _ in nil }
+    var isSelecting = false
+    var isSelected = false
+    /// Selects the turn or lets it go; true when Shift is held, to select every turn from the one clicked last.
+    var toggle: (_ extending: Bool) -> Void = { _ in }
     let copy: () -> Void
 
     /// Wide enough for "59:59", or for "1:02:09" in a meeting that ran past an hour.
     static func timeWidth(upTo seconds: TimeInterval) -> CGFloat { seconds >= 3600 ? 62 : 46 }
 
+    private func toggleWithShift() {
+        toggle(NSEvent.modifierFlags.contains(.shift))
+    }
+
+    private var fill: Color {
+        if isSelected { return HomePalette.accentPale.opacity(0.55) }
+        if isLit { return HomePalette.accentPale.opacity(0.6) }
+        return isHovered ? HomePalette.hover : .clear
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
+            if isSelecting {
+                MeetingTurnCheck(isSelected: isSelected, time: MeetingFormat.clock(shown.turn.start)) {
+                    toggleWithShift()
+                }
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            }
             Text(MeetingFormat.clock(shown.turn.start))
                 .font(.system(size: 13))
                 .monospacedDigit()
@@ -501,7 +562,8 @@ private struct MeetingTurnRow: View {
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+                    // While selecting, a click selects the turn instead of starting a text selection.
+                    .selectableText(!isSelecting)
                 if !pictures.isEmpty {
                     LazyVGrid(
                         columns: [GridItem(
@@ -517,6 +579,8 @@ private struct MeetingTurnRow: View {
                         }
                     }
                     .padding(.top, 6)
+                    // While selecting, a click on a picture selects its turn, which deletes the picture with it.
+                    .allowsHitTesting(!isSelecting)
                 }
             }
             // Room for the Copy button, so the words don't move when it shows.
@@ -526,11 +590,12 @@ private struct MeetingTurnRow: View {
         .padding(.vertical, 10)
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isLit ? HomePalette.accentPale.opacity(0.6) : isHovered ? HomePalette.hover : .clear)
+                .fill(fill)
                 .animation(.easeOut(duration: 0.4), value: isLit)
         }
+        .animation(.easeOut(duration: 0.18), value: isSelecting)
         .overlay(alignment: .topTrailing) {
-            if isHovered || isCopied {
+            if !isSelecting, isHovered || isCopied {
                 Button(action: copy) {
                     Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                         .font(.system(size: 11, weight: .semibold))
@@ -553,8 +618,51 @@ private struct MeetingTurnRow: View {
             }
         }
         .contentShape(Rectangle())
+        // Only while selecting: otherwise the words are selected as text, and the pictures open.
+        .gesture(TapGesture().onEnded { toggleWithShift() }, including: isSelecting ? .all : .subviews)
         .contextMenu {
             Button("Copy", action: copy)
+        }
+    }
+}
+
+/// The circle before a turn while turns are selected: empty, or filled with a check mark once it is selected.
+private struct MeetingTurnCheck: View {
+    let isSelected: Bool
+    /// When the turn was said, for VoiceOver.
+    let time: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .strokeBorder(isSelected ? Color.clear : HomePalette.soft, lineWidth: 1.5)
+                    .background(Circle().fill(isSelected ? HomePalette.accent : HomePalette.card))
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(width: 20, height: 20)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, -1)
+        .help("Shift-click selects every turn from the one clicked last")
+        .accessibilityLabel("Select the turn at \(time)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+extension View {
+    /// Lets the words be selected as text, or not.
+    @ViewBuilder func selectableText(_ isOn: Bool) -> some View {
+        if isOn {
+            textSelection(.enabled)
+        } else {
+            textSelection(.disabled)
         }
     }
 }
@@ -1340,6 +1448,27 @@ enum MeetingsUI {
             "Delete “\(meeting.title)”?",
             detail: "Its transcript is deleted from this Mac. This can't be undone."
         ) { model.deleteMeeting(meeting.id) }
+    }
+
+    static func confirmDeleteSelectedTurns(model: HomeViewModel) {
+        let count = model.selectedTurns.count
+        guard count > 0 else { return }
+        let question = deleteQuestion(turns: count, pictures: model.picturesOfSelectedTurns.count)
+        Platform.confirm(question.title, detail: question.detail) { model.deleteSelectedTurns() }
+    }
+
+    /// What Delete asks before deleting selected turns, with the screen pictures under them.
+    nonisolated static func deleteQuestion(turns: Int, pictures: Int) -> (title: String, detail: String) {
+        let them = turns == 1 ? "it" : "them"
+        let what = switch pictures {
+        case 0: "What was said in \(them) is"
+        case 1: "What was said in \(them) and the screen picture under \(them) are"
+        default: "What was said in \(them) and the \(pictures.formatted()) screen pictures under \(them) are"
+        }
+        return (
+            turns == 1 ? "Delete 1 turn?" : "Delete \(turns.formatted()) turns?",
+            "\(what) deleted from this meeting. This can't be undone."
+        )
     }
 
     static func confirmDelete(_ folder: MeetingFolder, model: HomeViewModel) {

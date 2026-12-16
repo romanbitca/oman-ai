@@ -140,8 +140,15 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         // Record is there in builds that record meetings.
-        let end: [NSToolbarItem.Identifier] = model.meetingsController == nil
-            ? [Self.settingsItem] : [Self.recordItem, Self.settingsItem]
+        let end: [NSToolbarItem.Identifier]
+        if model.meetingsController == nil {
+            end = [Self.settingsItem]
+        } else if #available(macOS 26.0, *) {
+            // A space makes Record and Settings two pieces of glass: without it, AppKit puts buttons side by side on one.
+            end = [Self.recordItem, .space, Self.settingsItem]
+        } else {
+            end = [Self.recordItem, Self.settingsItem]
+        }
         switch layout {
         case .sidebar:
             return [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.periodItem, .flexibleSpace] + end

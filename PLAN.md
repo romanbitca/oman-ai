@@ -255,6 +255,7 @@ Acceptance:
 - A transcript that can't be written keeps its sound and has Try Again; a recording cut short by a quit is written at the next launch
 - Meetings are listed by day, searched by name, app or words, and kept in folders made in the sidebar or the tabs' chips; deleting a folder keeps its meetings
 - Copy Transcript copies the title, the date and each turn with its time; Without Times and Text Only too; each turn copies alone
+- Select on a meeting's page picks several turns, with Shift for every turn between, and Delete removes them, with the screen pictures under them, after asking
 - On macOS older than 14.4 nothing records, and the page and Settings say why
 
 ## W23: Chat per meeting [IN PROGRESS]

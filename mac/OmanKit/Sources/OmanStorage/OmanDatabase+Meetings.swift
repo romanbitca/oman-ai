@@ -339,4 +339,24 @@ extension OmanDatabase: MeetingPictureStore {
             }
         }
     }
+
+    public func deletePictures(_ ids: Set<UUID>, ofMeeting id: UUID) throws {
+        guard !ids.isEmpty else { return }
+        let files = try writer.write { db in
+            var files: [String] = []
+            for picture in ids {
+                let arguments: StatementArguments = [picture.uuidString, id.uuidString]
+                let match = "FROM meeting_pictures WHERE id = ? AND meeting_id = ?"
+                if let name = try String.fetchOne(db, sql: "SELECT file_name \(match)", arguments: arguments) {
+                    files.append(name)
+                }
+                try db.execute(sql: "DELETE \(match)", arguments: arguments)
+            }
+            return files
+        }
+        let folder = picturesFolder.appendingPathComponent(id.uuidString, isDirectory: true)
+        for name in files {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+    }
 }

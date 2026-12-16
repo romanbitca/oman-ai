@@ -86,8 +86,17 @@ public final class HomeViewModel {
     private(set) var openTurns: [MeetingTurn] = []
     /// The open meeting's screen pictures, in the order they were taken.
     private(set) var openPictures: [MeetingPicture] = []
-    /// Words to find in the open meeting's transcript.
-    var transcriptSearch = ""
+    /// Words to find in the open meeting's transcript. Turns selected that it hides are let go, so that Delete only
+    /// deletes turns on show.
+    var transcriptSearch = "" {
+        didSet { if transcriptSearch != oldValue { keepShownSelection() } }
+    }
+    /// Whether the open meeting's page is selecting turns, to delete them together.
+    private(set) var isSelectingTurns = false
+    /// The turns selected, by their place in the transcript.
+    private(set) var selectedTurns: Set<Int> = []
+    /// The turn clicked last while selecting, from which a Shift-click selects every turn in between.
+    @ObservationIgnored private var selectionAnchor: Int?
     /// The meetings whose transcripts hold the search's words.
     private(set) var meetingsSaying: Set<UUID> = []
     /// A turn just copied, by its place in the transcript.
@@ -452,6 +461,7 @@ extension HomeViewModel {
     }
 
     func openMeetingChanged() {
+        stopSelectingTurns()
         transcriptSearch = ""
         copiedTurn = nil
         litTurn = nil
@@ -463,14 +473,22 @@ extension HomeViewModel {
 
     private func readOpenMeeting() {
         guard let id = openMeetingID, let parts = services.meetings else {
+            stopSelectingTurns()
             openTurns = []
             openPictures = []
             openSoundKept = false
             return
         }
-        openTurns = (try? parts.store.turns(ofMeeting: id)) ?? []
+        let turns = (try? parts.store.turns(ofMeeting: id)) ?? []
+        // Turns are selected by their place, which means another turn once the transcript changed, as by iCloud.
+        if turns != openTurns {
+            selectedTurns = []
+            selectionAnchor = nil
+        }
+        openTurns = turns
         openPictures = (try? parts.pictures?.pictures(ofMeeting: id)) ?? []
         openSoundKept = openMeeting?.state == .failed && parts.recorder.sound(of: id) != nil
+        if openMeeting?.state != .ready || openTurns.isEmpty { stopSelectingTurns() }
         makeMeetingChat()
     }
 
@@ -568,6 +586,71 @@ extension HomeViewModel {
         }
         // A renamed or moved meeting's exported file follows it.
         meetingsController?.exportMeetings()
+    }
+
+    // MARK: Deleting turns
+
+    /// Starts selecting turns of the open meeting, with none selected, to delete several together.
+    func selectTurns() {
+        guard openMeeting?.state == .ready, !openTurns.isEmpty else { return }
+        isSelectingTurns = true
+        selectedTurns = []
+        selectionAnchor = nil
+    }
+
+    /// Stops selecting turns, deleting nothing.
+    func stopSelectingTurns() {
+        isSelectingTurns = false
+        selectedTurns = []
+        selectionAnchor = nil
+    }
+
+    /// Selects a turn, or lets it go when it was selected. With `extending`, as with Shift held, every turn on show
+    /// from the one clicked last to this one is selected.
+    func toggleTurn(_ index: Int, extending: Bool = false) {
+        guard isSelectingTurns, openTurns.indices.contains(index) else { return }
+        if extending, let anchor = selectionAnchor, anchor != index {
+            let between = min(anchor, index)...max(anchor, index)
+            selectedTurns.formUnion(shownTurns.map(\.id).filter { between.contains($0) })
+        } else if selectedTurns.contains(index) {
+            selectedTurns.remove(index)
+        } else {
+            selectedTurns.insert(index)
+        }
+        selectionAnchor = index
+    }
+
+    /// The screen pictures shown under the selected turns, which are deleted with them.
+    var picturesOfSelectedTurns: [MeetingPicture] {
+        let byTurn = picturesByTurn
+        return selectedTurns.sorted().flatMap { byTurn[$0] ?? [] }
+    }
+
+    /// Deletes the selected turns from the open meeting's transcript, with the screen pictures shown under them, and
+    /// stops selecting. The other turns keep their times. The exported file is written again, and iCloud sends the
+    /// shorter transcript.
+    func deleteSelectedTurns() {
+        guard let id = openMeetingID, let parts = services.meetings, openMeeting?.state == .ready else { return }
+        let turns = openTurns
+        let doomed = selectedTurns.filter { turns.indices.contains($0) }
+        guard !doomed.isEmpty else { return }
+        let pictures = Set(picturesOfSelectedTurns.map(\.id))
+        let kept = turns.indices.filter { !doomed.contains($0) }.map { turns[$0] }
+        change {
+            // A transcript that changed meanwhile, as from another Mac, isn't overwritten: the page shows it instead.
+            guard try parts.store.turns(ofMeeting: id) == turns else { return }
+            // The pictures go first, so iCloud never sends the shorter transcript with them.
+            try parts.pictures?.deletePictures(pictures, ofMeeting: id)
+            try parts.store.setTurns(kept, ofMeeting: id)
+        }
+        stopSelectingTurns()
+        meetingsController?.exportMeetings()
+    }
+
+    /// Lets go of selected turns the search hides.
+    private func keepShownSelection() {
+        guard !selectedTurns.isEmpty else { return }
+        selectedTurns.formIntersection(shownTurns.map(\.id))
     }
 
     // MARK: Folders

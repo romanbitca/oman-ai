@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — Deleting several turns, and Record apart from Settings
+
+- Branch `claude/project-thread-shbuje` from `main` at 8c017da (0.4.13's notes), moved onto f4b9761 after PR 49
+- Select on a meeting's page picks turns, with Shift for a run, and Delete removes them with the screen pictures under them. Record and Settings in the window's toolbar are two pieces of glass on macOS 26 and later. See DECISIONS.md
+- Not merged, not released
+
+---
+
 ## 2026-12-16 — The next meeting in the menu bar
 
 - Branch `claude/project-thread-aunwr2` from `main` at 8c017da, after 0.4.13's notes
