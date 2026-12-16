@@ -240,9 +240,7 @@ private struct MeetingRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isLit ? HomePalette.accentPale.opacity(0.6) : isHovered ? HomePalette.hover : .clear)
-                .animation(.easeOut(duration: 0.4), value: isLit)
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isHovered ? HomePalette.hover : .clear)
         }
         .overlay(alignment: .trailing) {
             Group {
