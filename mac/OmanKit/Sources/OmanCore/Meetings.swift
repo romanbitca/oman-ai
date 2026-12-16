@@ -499,6 +499,7 @@ public enum CallApps {
     public static let browsers: [String] = [
         "com.google.Chrome", "com.microsoft.edgemac", "company.thebrowser.Browser", "com.brave.Browser",
         "com.apple.Safari", "org.mozilla.firefox", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
+        "company.thebrowser.dia", "com.ardia.browser", "org.chromium.Chromium",
     ]
 
     /// Safari plays and hears through WebKit's own processes.

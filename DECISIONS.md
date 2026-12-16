@@ -979,3 +979,4 @@ The maintainer chose native messaging and loading by hand (above). The details b
 - **The offer when it's missing is on the meeting's page, not the call line:** under the talk time of a Meet call that has Speaker 1, 2, 3, while the extension was never heard from, one line with Open Settings and Don't Ask Again, as the spec asks; Don't Ask Again is kept on this Mac. The one-line call window the maintainer picked has no room for it.
 - **The chat prompt and Claude Code's instructions** say a name in place of a number is the one Meet showed for whoever spoke then.
 - **Teams on the web** comes later, in the same extension.
+- **Ardia, Dia and Chromium count as call browsers** (from the test with the maintainer, whose browser is Ardia), so a Meet call there is noticed and its window pictured.

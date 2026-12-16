@@ -8,7 +8,12 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 Tried with `swift test` and `node --test mac/ChromeExtension/speaking.test.js`: matching names to voices, the helper's messages and files, the manifests for each browser and the extension's id from its key. The built helper answered a hello and kept a stretch, run with a scratch home folder. The app builds.
 
-Not yet tried: loading the extension in a browser (Google Chrome no longer loads an extension from the command line, so even a headless check needs Chromium or Chrome for Testing), and a real Meet call. Whether a tile's speaking indicator changes often enough to be seen, and whether the names are read from the right text, are guesses about Meet's page until then; `localStorage.omanaiDebug = "1"` on the Meet page shows what it finds. Arc, Dia and Ardia reading their manifest folder hasn't been checked either.
+Tried on the maintainer's screen the same day, with a build signed like a release and their data put back after: loaded by hand in Ardia (Settings › Extensions › Load Unpacked), the extension reached the helper at once, and during a real Meet call it reported both people by name with who spoke when. The recording's Speaker 1 became "Olga Nistreanu" in the transcript and talk time. Found:
+- Ardia, Dia and Chromium weren't call browsers, so no call was noticed, the line didn't offer to record and no screen pictures were taken (they need the noticed call's window). Fixed on the branch by adding them; not yet tried in a call
+- The maintainer's own tile wasn't marked as theirs (no `data-self-name` on it), so their stretches went in as someone else's. Matching was still right, since their voice isn't in the call's sound
+- The other person's words were also under You: the Mac's microphone heard the call from the speakers. Known: the spec leaves out echo removal and expects headphones
+
+Before that, not yet tried: loading the extension in a browser (Google Chrome no longer loads an extension from the command line, so even a headless check needs Chromium or Chrome for Testing), and a real Meet call. Whether a tile's speaking indicator changes often enough to be seen, and whether the names are read from the right text, are guesses about Meet's page until then; `localStorage.omanaiDebug = "1"` on the Meet page shows what it finds. Arc, Dia and Ardia reading their manifest folder hasn't been checked either.
 
 ---
 
