@@ -6,6 +6,7 @@ import OmanCore
 @Observable
 public final class SettingsViewModel {
     @ObservationIgnored private let services: AppServices
+    @ObservationIgnored private var chatModelObserver: (any NSObjectProtocol)?
     @ObservationIgnored private(set) var tryTask: Task<Void, Never>?
 
     private(set) var hasAPIKey = false
@@ -101,6 +102,11 @@ public final class SettingsViewModel {
 
     public init(services: AppServices) {
         self.services = services
+        chatModelObserver = NotificationCenter.default.addObserver(
+            forName: MeetingChatModel.modelDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.meetingChatModelChanged() }
+        }
     }
 
     public func reload() {
@@ -898,6 +904,19 @@ extension SettingsViewModel {
     /// The meeting folders, for choosing which are exported.
     func meetingFolders() -> [MeetingFolder] {
         (try? services.meetings?.store.meetingFolders()) ?? []
+    }
+
+    /// Chooses the model that answers questions about a meeting. An open meeting's chat shows it at once.
+    func setMeetingChatModel(_ chosen: WritingModel) {
+        updatePreferences { $0.meetingChatModel = chosen }
+        NotificationCenter.default.post(name: MeetingChatModel.modelDidChange, object: nil)
+    }
+
+    /// A model chosen in a meeting's chat: this window's copy of the settings takes it, so that a later change here
+    /// doesn't save the old model back.
+    private func meetingChatModelChanged() {
+        guard let stored = try? services.settings.preferences() else { return }
+        preferences.meetingChatModel = stored.meetingChatModel
     }
 
     /// Changes what is exported or where, and has the files written at once.

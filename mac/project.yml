@@ -93,7 +93,7 @@ targets:
         PROVISIONING_PROFILE_SPECIFIER: ""
         # A build signed for iCloud sets this and CODE_SIGN_ENTITLEMENTS=App/OmanCloud.entitlements. See docs/ICLOUD.md.
         OMAN_ICLOUD_CONTAINER: ""
-  # The helper Claude Code starts to read the meetings: `claude mcp add omanai -- .../OmanAI.app/Contents/MacOS/omanai-mcp`.
+  # The helper Claude Code starts to read the meetings: `claude mcp add --scope user omanai -- .../OmanAI.app/Contents/MacOS/omanai-mcp`.
   omanai-mcp:
     type: tool
     platform: macOS

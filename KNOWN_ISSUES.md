@@ -4,6 +4,38 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — PR 42 (steps 3 to 7 of the meetings build) tested on the maintainer's Mac
+
+Tested with a build signed like a release, on the maintainer's own data, copied first and put back after, through Accessibility only.
+
+Worked:
+- The chat: an answer streams with Stop, a time in brackets links to its turn, New Chat, the history newest first, opening an earlier chat, Delete This Chat, Hide Chat and Show Chat, Stop keeping what was written, the model menu on Haiku and Sonnet, and the cost on the Spending page as Meeting chat. Talk time shows on the meeting page
+- Export Data… with its counts, the save panel and the file, without the API key. Import Data… of the same file renamed .json, with what is new ticked, and the meeting and chat it added
+- Transcript export: All Meetings wrote one file per meeting and the ledger; a meeting moved into a folder and then renamed took its file along, and the old ones were removed
+- The Claude Code helper, driven with JSON-RPC lines: initialize, the tool list, each of the four tools with folder and date filters, on a copy and on the real database, and the error while the switch is off
+
+Found and fixed on `claude/project-thread-lmnw4j`:
+- Import Data… greyed out the .omanai files Export Data… writes. The panel allowed a type for the extension said to conform to JSON, while the Mac gives a file whose extension no app declares a type that is only data
+- With a chat longer than its box, the end of an answer was out of sight once it was written: its Copy button came after the last scroll
+- The chat model chosen in Settings › Meetings didn't show in the open meeting's chat until the meeting was opened again. While Settings was open, a model chosen in the chat was put back by the next change in Settings
+- The helper read a day such as 16-12-2026 as the year 16 and 2026-02-30 as 2 March, so a wrong filter answered with every meeting
+- The setup line used Claude Code's default scope, which keeps the helper for the folder the line is run in
+- Copy beside the setup line kept saying Copied
+
+Not tried:
+- Clicking a time in an answer to jump to its turn: Accessibility gives the link no action, and a real click would take the maintainer's mouse
+- The Copy buttons, which would have put text on the maintainer's clipboard, and adding the helper with `claude mcp add`
+- The scrolling and Copied fixes on screen
+
+Seen, not changed:
+- Times an answer writes without brackets aren't links; the prompt asks for brackets
+- Delete This Chat asks nothing first
+- Export Data… shows meetings as "3 in 1 folder" when only one of the three is in that folder
+- Choosing Chosen Folders leaves the files already written for the other meetings, as deleting a meeting does
+- Found by reading the code, from before PR 42: Settings keeps its own copy of the settings and saves it whole, so a choice made elsewhere while Settings is open, such as the model or language in the dictation pill or how many dictations are kept on the Dictations page, is put back by the next change in Settings. Only the meeting chat's model is handled
+
+---
+
 ## 2026-12-16 — 0.4.10 tested on the maintainer's Mac: what was found
 
 Tested by hand on the installed 0.4.10 (macOS 27), with real clicks, a recording from Record, and a solo Zoom call.

@@ -138,6 +138,14 @@ struct MeetingChatPanel: View {
             .onChange(of: chat.chatID) { _, _ in
                 proxy.scrollTo(Self.bottom, anchor: .bottom)
             }
+            // An answer gets its Copy button once it is written, and a failed question a line saying why: both come
+            // after the last words.
+            .onChange(of: chat.isAnswering) { _, _ in
+                proxy.scrollTo(Self.bottom, anchor: .bottom)
+            }
+            .onChange(of: chat.error) { _, _ in
+                proxy.scrollTo(Self.bottom, anchor: .bottom)
+            }
             .onAppear { proxy.scrollTo(Self.bottom, anchor: .bottom) }
         }
     }

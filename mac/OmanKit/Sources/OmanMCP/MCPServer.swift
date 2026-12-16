@@ -257,13 +257,19 @@ public struct MCPServer: Sendable {
         return item
     }
 
+    /// The start of a day written as YYYY-MM-DD. Anything else is refused, where 16-12-2026 read as the year 16
+    /// and 2026-02-30 as 2 March.
     private func startOfDay(_ text: String) throws -> Date {
-        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard let match = text.wholeMatch(of: #/([0-9]{4})-([0-9]{2})-([0-9]{2})/#),
+              let year = Int(match.1), let month = Int(match.2), let day = Int(match.3)
+        else { throw ToolFailure.badDate(text) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        guard parts.count == 3,
-              let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-        else { throw ToolFailure.badDate(text) }
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else {
+            throw ToolFailure.badDate(text)
+        }
+        let found = calendar.dateComponents([.year, .month, .day], from: date)
+        guard found.year == year, found.month == month, found.day == day else { throw ToolFailure.badDate(text) }
         return date
     }
 

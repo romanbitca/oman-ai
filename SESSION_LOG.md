@@ -4,15 +4,21 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — PR 42 tested on the Mac, and what broke fixed
+
+- 0.4.11 is the fix below: `main` fast-forwarded to it and the tag pushed, at the maintainer's word. The Release run's build waited 15 minutes for one of GitHub's Mac runners and was cancelled; started again, it waits for one
+- PR 42's five commits (chat per meeting, transcript export, the Claude Code helper, talk time, the backup file) rebased onto `main` on `claude/project-thread-lmnw4j`, with one compile fix: 890 tests passed, and the live chat test on Haiku
+- Built signed like a release and tested on the maintainer's Mac with their own data, copied first and put back after, through Accessibility. What was found is in KNOWN_ISSUES.md
+- Fixed, each with a test that fails without the fix: Import Data… greyed out the .omanai files Export Data… writes; the chat model chosen in Settings didn't reach the open chat, and Settings could save the old one back over a choice made in the chat; the helper read 16-12-2026 as the year 16; the setup line added the helper to one folder only. Also the chat scrolls to the end when an answer is written, and Copy beside the setup line says Copied for two seconds
+- 895 tests pass and the app builds. Not merged or released
+
+---
+
 ## 2026-12-16 — 0.4.10 tested by hand, and its bugs fixed
 
 - The maintainer found 0.4.10 buggy: a recorded meeting couldn't be opened and the sidebar took no click. Tested the installed app on their screen with real clicks, a recording and a solo Zoom call; what was found is in KNOWN_ISSUES.md
 - Branch `claude/project-thread-lmnw4j`, from `main` at ab77915: the sidebar chooses its rows again, with a test that fails on 0.4.10; Stop in the toolbar is red and readable; "…" is as tall as Copy Transcript; a meeting's row opens from VoiceOver; Settings lists System Audio Recording
-- 850 tests pass and the app builds. Not merged or released
-
----
-
----
+- 850 tests pass and the app builds. Merged into `main` as a fast-forward at the maintainer's word, and tagged v0.4.11
 
 ---
 

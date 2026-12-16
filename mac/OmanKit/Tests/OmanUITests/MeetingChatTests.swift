@@ -207,4 +207,34 @@ import Testing
         )
         #expect(local.meetingChatModel == .haiku)
     }
+
+    /// Settings › Meetings › Chat model and the chat's menu are one setting: a choice in Settings shows in the
+    /// meeting already open.
+    @Test func aModelChosenInSettingsShowsInTheOpenChat() async throws {
+        let harness = MeetingHarness()
+        let (home, _) = try openMeeting(harness)
+        let chat = try #require(home.meetingChat)
+        let settings = SettingsViewModel(services: harness.services)
+        settings.reload()
+
+        settings.setMeetingChatModel(.sonnet)
+        #expect(await eventually { chat.model == .sonnet })
+        #expect(try harness.base.settings.preferences().meetingChatModel == .sonnet)
+    }
+
+    /// With Settings open, a model chosen in the chat stays chosen when something else is changed in Settings, which
+    /// saved its older copy of the settings over it.
+    @Test func aModelChosenInTheChatStaysWhenSettingsChangeSomethingElse() async throws {
+        let harness = MeetingHarness()
+        let settings = SettingsViewModel(services: harness.services)
+        settings.reload()
+        let (home, _) = try openMeeting(harness)
+        let chat = try #require(home.meetingChat)
+
+        chat.setModel(.opus)
+        #expect(await eventually { settings.preferences.meetingChatModel == .opus })
+        settings.setProofreadQuickFix(true)
+        #expect(try harness.base.settings.preferences().meetingChatModel == .opus)
+        #expect(try harness.base.settings.preferences().proofreadQuickFix)
+    }
 }

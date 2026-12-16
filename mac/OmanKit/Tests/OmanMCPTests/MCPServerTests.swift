@@ -105,6 +105,18 @@ import Testing
         }
     }
 
+    /// A day written another way is refused, so Claude Code learns its filter didn't apply.
+    @Test func aDayNotWrittenAsYearMonthDayIsRefused() throws {
+        try withServer { server, _ in
+            for text in ["16-12-2026", "2026-02-30", "2026-1-5", "2026-12-15T10:00"] {
+                let answer = try callTool(server, "list_meetings", ["from": text])
+                #expect(answer.isError, "\(text)")
+                #expect(answer.text.contains("YYYY-MM-DD"), "\(text)")
+            }
+            #expect(try callTool(server, "list_meetings", ["to": "2026-12-15"]).text.contains(#""total":2"#))
+        }
+    }
+
     @Test func withAccessOffEveryToolSaysWhereToTurnItOn() throws {
         try withServer(access: false) { server, _ in
             let answer = try callTool(server, "list_meetings")

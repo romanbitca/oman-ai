@@ -62,8 +62,11 @@ struct DataBackupSection: View {
         }
     }
 
+    /// What Export Data… writes and Import Data… opens. OmanAI declares no type for its extension, so the Mac gives a
+    /// backup file a type that is only data, and the open panel greyed the file out while this was a type said to be
+    /// JSON.
     static var fileType: UTType {
-        UTType(filenameExtension: DataBackup.fileExtension, conformingTo: .json) ?? .json
+        UTType(filenameExtension: DataBackup.fileExtension) ?? .data
     }
 
     private func chooseFile() {

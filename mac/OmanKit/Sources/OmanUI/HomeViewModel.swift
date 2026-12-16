@@ -99,6 +99,8 @@ public final class HomeViewModel {
     /// Asks the transcript to scroll to a turn; changes with each jump, so the same turn can be jumped to again.
     private(set) var turnJump: TurnJump?
     @ObservationIgnored var litTask: Task<Void, Never>?
+    /// A model chosen in Settings › Meetings shows in the open meeting's chat at once.
+    @ObservationIgnored private var chatModelObserver: (any NSObjectProtocol)?
     /// The keys that proofread a selection and that dictate, as Settings shows them, for the tiles that invite.
     private(set) var proofreadKeys: String?
     private(set) var dictationKeys: String?
@@ -121,6 +123,11 @@ public final class HomeViewModel {
 
     public init(services: AppServices) {
         self.services = services
+        chatModelObserver = NotificationCenter.default.addObserver(
+            forName: MeetingChatModel.modelDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.meetingChat?.preferencesChanged() }
+        }
     }
 
     /// The transcripts that match the search, in their words or their app's name.

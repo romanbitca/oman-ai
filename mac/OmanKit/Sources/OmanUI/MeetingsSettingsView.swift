@@ -50,7 +50,10 @@ struct MeetingsSettingsView: View {
             }
 
             Section("Chat") {
-                Picker(selection: model.preference(\.meetingChatModel)) {
+                Picker(selection: Binding(
+                    get: { model.preferences.meetingChatModel },
+                    set: { model.setMeetingChatModel($0) }
+                )) {
                     ForEach(MeetingChat.models) { choice in
                         Text(choice.displayName).tag(choice)
                     }
@@ -132,6 +135,13 @@ struct MeetingsSettingsView: View {
                                 NSPasteboard.general.setString(Self.setupLine, forType: .string)
                                 copiedSetup = true
                             }
+                            .task(id: copiedSetup) {
+                                // Copied shows for two seconds, as elsewhere in OmanAI.
+                                guard copiedSetup else { return }
+                                try? await Task.sleep(for: .seconds(2))
+                                guard !Task.isCancelled else { return }
+                                copiedSetup = false
+                            }
                         }
                     }
                 }
@@ -156,11 +166,12 @@ struct MeetingsSettingsView: View {
 
     @State private var copiedSetup = false
 
-    /// The command that adds OmanAI's helper to Claude Code, for wherever this copy of OmanAI is.
+    /// The command that adds OmanAI's helper to Claude Code, for wherever this copy of OmanAI is. User scope makes it
+    /// part of every project: without it, Claude Code keeps it for the folder the command was run in.
     static var setupLine: String {
         let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/omanai-mcp").path
         let quoted = helper.contains(" ") ? "\"\(helper)\"" : helper
-        return "claude mcp add omanai -- \(quoted)"
+        return "claude mcp add --scope user omanai -- \(quoted)"
     }
 
     private var exportFolderName: String {

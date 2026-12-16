@@ -874,3 +874,10 @@ The maintainer asked for a backup file with checkboxes that never holds the API 
 
 - **Key & Permissions lists System Audio Recording** with Open Settings… to its pane (Screen & System Audio Recording), not Allow…, and no Allowed mark: macOS gives an app no public way to read whether it may record other apps' sound, so the row can't say. macOS still asks at the first recording.
 - **Microphone's line says "when you dictate or record a meeting".**
+
+## 2026-12-16 — PR 42 fixed after testing it on the Mac
+
+- **A backup file's type is the one the Mac gives its extension,** which is only data, since OmanAI declares none. Import Data… also opens .json. A type of OmanAI's own, with a kind name in Finder, could come later
+- **The setup line adds the helper for every project:** `claude mcp add --scope user omanai -- <path>`. This supersedes the line in "Claude Code reads the meetings through MCP" above; with Claude Code's default scope the helper was there only in the folder the line was run in
+- **The chat's model menu and Settings › Meetings › Chat model follow each other at once,** and a choice in either stays when something else changes in Settings
+- **The helper refuses a day not written as YYYY-MM-DD,** so a filter never quietly answers with every meeting

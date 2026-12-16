@@ -706,7 +706,6 @@ private struct MeetingRecordingPage: View {
 
 // MARK: - Parts
 
-/// Over a meeting's page: back to the list on the left, the page's buttons on the right.
 /// Who talked how long, board 4: a name with its minutes and share per side, then one bar split by share.
 private struct MeetingTalkTimeView: View {
     let times: [MeetingTalkTime]
@@ -753,6 +752,7 @@ private struct MeetingTalkTimeView: View {
     }
 }
 
+/// Over a meeting's page: back to the list on the left, the page's buttons on the right.
 private struct MeetingPageBar<Trailing: View>: View {
     let model: HomeViewModel
     let layout: HomeLayout
