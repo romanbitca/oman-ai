@@ -466,6 +466,26 @@ public enum MeetingCardCorner: String, Codable, CaseIterable, Sendable, Identifi
     }
 }
 
+/// What the meeting item in the menu bar, beside OmanAI's icon, says about the next call today.
+public enum MeetingMenuBarDisplay: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// "Design sync in 25 min".
+    case titleAndTime
+    /// "in 25 min".
+    case timeOnly
+    /// No second item in the menu bar.
+    case off
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .titleAndTime: "Title and Time"
+        case .timeOnly: "Time Only"
+        case .off: "Off"
+        }
+    }
+}
+
 /// When a meeting's words are written.
 public enum MeetingTextTiming: String, Codable, CaseIterable, Sendable, Identifiable {
     /// Once the call ends: nothing reads the sound while the call runs.

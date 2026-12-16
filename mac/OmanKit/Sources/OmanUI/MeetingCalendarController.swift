@@ -29,6 +29,8 @@ public final class MeetingCalendarController {
     public private(set) var calendars: [CalendarInfo] = []
     /// The events with a call link from now to a week ahead, soonest first.
     public private(set) var upcoming: [CalendarEvent] = []
+    /// Whether `upcoming` was read since signing in, so that an empty list means no calls rather than not known yet.
+    public private(set) var hasReadUpcoming = false
     /// What went wrong last, as a sentence for Settings.
     public private(set) var problem: String?
     /// Goes up whenever a meeting's people are saved, so that a page showing them reads them again.
@@ -72,6 +74,7 @@ public final class MeetingCalendarController {
         account = nil
         calendars = []
         upcoming = []
+        hasReadUpcoming = false
         problem = nil
         comingUpReadAt = nil
         await parts.calendar.signOut()
@@ -103,6 +106,7 @@ public final class MeetingCalendarController {
     public func readComingUp(force: Bool = false) async {
         guard let parts, account != nil else {
             upcoming = []
+            hasReadUpcoming = false
             return
         }
         let now = now()
@@ -113,6 +117,7 @@ public final class MeetingCalendarController {
                 in: chosenCalendars, from: now, to: now.addingTimeInterval(comingUpSpan)
             )
             upcoming = events.filter { $0.callLink != nil }
+            hasReadUpcoming = true
             problem = nil
         } catch {
             comingUpReadAt = nil
@@ -185,6 +190,7 @@ public final class MeetingCalendarController {
             account = nil
             calendars = []
             upcoming = []
+            hasReadUpcoming = false
         }
         problem = error.localizedDescription
     }

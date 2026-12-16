@@ -908,6 +908,14 @@ extension SettingsViewModel {
         (try? services.meetings?.store.meetingFolders()) ?? []
     }
 
+    #if os(macOS)
+    /// What the meeting item in the menu bar shows, or Off for none. The item changes at once.
+    func setMeetingMenuBar(_ display: MeetingMenuBarDisplay) {
+        updatePreferences { $0.meetingMenuBar = display }
+        NotificationCenter.default.post(name: MeetingMenuBar.displayDidChange, object: nil)
+    }
+    #endif
+
     /// Chooses the model that answers questions about a meeting. An open meeting's chat shows it at once.
     func setMeetingChatModel(_ chosen: WritingModel) {
         updatePreferences { $0.meetingChatModel = chosen }

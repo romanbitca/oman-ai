@@ -335,6 +335,11 @@ extension HomeViewModel {
         page = .meetings
     }
 
+    /// The Meetings page on All Meetings, as the meeting item in the menu bar opens it.
+    public func showAllMeetings() {
+        showMeetings(in: nil)
+    }
+
     /// Opens a meeting on the Meetings page.
     public func showMeeting(_ id: UUID) {
         page = .meetings

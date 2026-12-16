@@ -48,6 +48,21 @@ struct MeetingsSettingsView: View {
                     SettingsError(text: error)
                 }
             }
+
+            Section("Menu Bar") {
+                Picker(selection: Binding(
+                    get: { model.preferences.meetingMenuBar },
+                    set: { model.setMeetingMenuBar($0) }
+                )) {
+                    ForEach(MeetingMenuBarDisplay.allCases) { display in
+                        Text(display.displayName).tag(display)
+                    }
+                } label: {
+                    Text("Next meeting")
+                    Text(menuBarDetail)
+                }
+            }
+
             if let calendar = model.meetingCalendar {
                 MeetingNamesSection(model: model, calendar: calendar)
             } else {
@@ -230,6 +245,16 @@ struct MeetingsSettingsView: View {
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         model.setMeetingExport { $0.meetingExportFolder = url.path }
+    }
+
+    private var menuBarDetail: String {
+        switch model.preferences.meetingMenuBar {
+        case .titleAndTime, .timeOnly:
+            "An item beside OmanAI's icon says when your next call today starts, from Google Calendar, and how long a "
+                + "recording has run. Click it for today's calls and Record."
+        case .off:
+            "No item beside OmanAI's icon. While a meeting is recorded, OmanAI's icon shows for how long."
+        }
     }
 
     private var callStartDetail: String {

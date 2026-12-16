@@ -1,0 +1,184 @@
+#if os(macOS)
+import Foundation
+import Testing
+@testable import OmanCore
+@testable import OmanUI
+
+private let meetLink = URL(string: "https://meet.google.com/abc-defg-hij")
+private let zoomLink = URL(string: "https://us02web.zoom.us/j/81234567890?pwd=abc")
+
+/// 16 December 2026, 10:00 UTC.
+private let ten = Date(timeIntervalSince1970: 1_797_415_200)
+
+/// Days begin at midnight UTC, wherever the tests run.
+private let utc: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+    return calendar
+}()
+
+private func call(_ id: String, _ title: String, from minutes: Double, to end: Double, link: URL? = meetLink) -> CalendarEvent {
+    CalendarEvent(
+        id: id, calendarID: "primary", title: title, start: ten.addingTimeInterval(minutes * 60),
+        end: ten.addingTimeInterval(end * 60), callLink: link
+    )
+}
+
+/// Characters 7 points wide, so that the 120 points a name may take hold 17 of them.
+private func measure(_ text: String) -> CGFloat {
+    CGFloat(text.count) * 7
+}
+
+/// The meeting item in the menu bar: what it says, and the calls its menu lists.
+@Suite struct MeetingMenuBarTests {
+    private func label(
+        _ display: MeetingMenuBarDisplay = .titleAndTime,
+        canRecord: Bool = true,
+        signedIn: Bool? = true,
+        upcoming: [CalendarEvent]? = [],
+        recordingSince: Date? = nil
+    ) -> MeetingMenuBar.Label {
+        MeetingMenuBar.label(
+            display: display, canRecord: canRecord, calendarSignedIn: signedIn, upcoming: upcoming,
+            recordingSince: recordingSince, now: ten, calendar: utc
+        )
+    }
+
+    @Test func theNextCallTodaySaysHowSoonItStarts() {
+        let sync = call("sync", "Design sync", from: 24.5, to: 55)
+        let later = call("later", "Planning", from: 120, to: 150, link: zoomLink)
+        let shown = label(upcoming: [later, sync])
+        #expect(shown == .next(sync, when: .inMinutes(25), showsTitle: true))
+        #expect(MeetingMenuBar.text(of: shown, measure: measure) == "Design sync in 25 min")
+        #expect(MeetingMenuBar.text(of: label(.timeOnly, upcoming: [later, sync]), measure: measure) == "in 25 min")
+        #expect(MeetingMenuBar.spoken(shown) == "Next meeting: Design sync, in 25 minutes")
+    }
+
+    @Test func aCallMoreThanAnHourAwaySaysItsTime() {
+        let planning = call("planning", "Planning", from: 90, to: 120)
+        let shown = label(upcoming: [planning])
+        #expect(shown == .next(planning, when: .at(planning.start), showsTitle: true))
+        #expect(label(upcoming: [call("hour", "Review", from: 60, to: 90)]) != .noMeetings)
+        let style = Date.FormatStyle(
+            date: .omitted, time: .shortened, locale: Locale(identifier: "en_GB"), timeZone: utc.timeZone
+        )
+        #expect(MeetingMenuBar.words(.at(planning.start), afterName: true, timeStyle: style) == "at 11:30")
+        #expect(MeetingMenuBar.start(of: call("hour", "Review", from: 60, to: 90), now: ten) == .inMinutes(60))
+    }
+
+    @Test func aCallGoingOnIsNow() {
+        let standup = call("standup", "Stand-up", from: -5, to: 10)
+        let sync = call("sync", "Design sync", from: 20, to: 50)
+        let shown = label(upcoming: [sync, standup])
+        #expect(shown == .next(standup, when: .now, showsTitle: true))
+        #expect(MeetingMenuBar.text(of: shown, measure: measure) == "Stand-up now")
+        #expect(MeetingMenuBar.text(of: label(.timeOnly, upcoming: [standup]), measure: measure) == "Now")
+    }
+
+    @Test func noCallLeftTodayIsNoMeetings() {
+        let ended = call("ended", "Stand-up", from: -40, to: -10)
+        let tomorrow = call("tomorrow", "Review", from: 14 * 60, to: 14 * 60 + 30)
+        let lunch = call("lunch", "Lunch", from: 60, to: 120, link: nil)
+        let shown = label(upcoming: [ended, tomorrow, lunch])
+        #expect(shown == .noMeetings)
+        #expect(MeetingMenuBar.text(of: shown, measure: measure) == "No meetings")
+        #expect(label(.timeOnly) == .noMeetings)
+        // A call that started yesterday and goes on is today's.
+        let overnight = call("overnight", "Launch watch", from: -11 * 60, to: 60)
+        #expect(label(upcoming: [overnight]) == .next(overnight, when: .now, showsTitle: true))
+    }
+
+    @Test func untilTheCalendarIsReadOnlyTheSymbolShows() {
+        #expect(label(signedIn: false) == .symbolOnly)
+        #expect(label(upcoming: nil) == .symbolOnly)
+        // A build without the calendar still has Record in the item's menu, on a Mac that can record.
+        #expect(label(signedIn: nil) == .symbolOnly)
+        #expect(label(canRecord: false, signedIn: nil) == .hidden)
+        #expect(MeetingMenuBar.text(of: .symbolOnly, measure: measure) == nil)
+    }
+
+    @Test func offShowsNothingAndARecordingShowsHowLong() {
+        let sync = call("sync", "Design sync", from: 25, to: 55)
+        #expect(label(.off, upcoming: [sync]) == .hidden)
+        let since = ten.addingTimeInterval(-(12 * 60 + 48))
+        #expect(label(.off, upcoming: [sync], recordingSince: since) == .hidden)
+        #expect(label(upcoming: [sync], recordingSince: since) == .recording(clock: "12:48"))
+        #expect(label(.timeOnly, signedIn: false, recordingSince: since) == .recording(clock: "12:48"))
+        #expect(MeetingMenuBar.text(of: .recording(clock: "12:48"), measure: measure) == nil)
+        #expect(MeetingMenuBar.spoken(.recording(clock: "12:48")) == "Recording a meeting, 12:48")
+    }
+
+    @Test func aLongNameIsCutShortAndKeptWholeInTheHelpTag() {
+        let long = call("long", "Weekly sync with the design team", from: 10, to: 40)
+        #expect(MeetingMenuBar.text(of: label(upcoming: [long]), measure: measure) == "Weekly sync with… in 10 min")
+        let help = MeetingMenuBar.help(of: label(upcoming: [long]))
+        #expect(help == "Weekly sync with the design team, " + MeetingsComingUp.times(long) + " · Google Meet")
+        #expect(MeetingMenuBar.spoken(label(.timeOnly, upcoming: [long]))
+            == "Next meeting: Weekly sync with the design team, in 10 minutes")
+        #expect(MeetingMenuBar.shortened("Sync", to: 120, measure: measure) == "Sync")
+        #expect(MeetingMenuBar.shortened("Sync", to: 5, measure: measure) == "…")
+        #expect(MeetingMenuBar.text(of: label(upcoming: [call("x", "", from: 10, to: 40)]), measure: measure)
+            == "No title in 10 min")
+    }
+
+    @Test func theMenuListsTodaysCallsWithTheirTimesAndApps() {
+        let standup = call("standup", "Stand-up", from: -5, to: 10)
+        let sync = call("sync", "Design sync", from: 25, to: 55)
+        let vendor = call("vendor", "", from: 45, to: 75, link: zoomLink)
+        let planning = call("planning", "Planning", from: 120, to: 150)
+        let tomorrow = call("tomorrow", "Review", from: 24 * 60, to: 24 * 60 + 30)
+        let ended = call("ended", "Check-in", from: -60, to: -30)
+        let rows = MeetingMenuBar.rows([tomorrow, planning, vendor, sync, standup, ended], now: ten, calendar: utc)
+        #expect(rows.map(\.title) == ["Stand-up", "Design sync", "No title", "Planning"])
+        #expect(rows[0].detail == MeetingsComingUp.times(standup) + " · Google Meet · Now")
+        #expect(rows[1].detail == MeetingsComingUp.times(sync) + " · Google Meet · in 25 min")
+        // Only the first call still to come says how soon.
+        #expect(rows[2].detail == MeetingsComingUp.times(vendor) + " · Zoom")
+        #expect(rows[3].detail == MeetingsComingUp.times(planning) + " · Google Meet")
+        #expect(rows[1].link == meetLink)
+        #expect(rows[2].help == "Join in Zoom")
+        // A call more than an hour away says nothing of how soon, and the ones after it don't either.
+        let later = MeetingMenuBar.rows([planning, tomorrow], now: ten, calendar: utc)
+        #expect(later.map(\.detail) == [MeetingsComingUp.times(planning) + " · Google Meet"])
+    }
+
+    @Test func settingsFromBeforeShowTheTitleAndTheTime() throws {
+        let older = try JSONDecoder().decode(AppPreferences.self, from: Data("{}".utf8))
+        #expect(older.meetingMenuBar == .titleAndTime)
+        var chosen = AppPreferences()
+        chosen.meetingMenuBar = .timeOnly
+        let read = try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(chosen))
+        #expect(read.meetingMenuBar == .timeOnly)
+        #expect(MeetingMenuBarDisplay.allCases.map(\.displayName) == ["Title and Time", "Time Only", "Off"])
+    }
+
+    @Test @MainActor func settingsKeepsTheChoice() throws {
+        let harness = MeetingHarness()
+        let settings = SettingsViewModel(services: harness.services)
+        settings.reload()
+        #expect(settings.preferences.meetingMenuBar == .titleAndTime)
+        settings.setMeetingMenuBar(.off)
+        #expect(try harness.base.settings.preferences().meetingMenuBar == .off)
+        #expect(settings.preferences.meetingMenuBar == .off)
+    }
+
+    @Test @MainActor func theCallsAreKnownOnceTheCalendarIsRead() async throws {
+        let harness = MeetingHarness()
+        let calendar = FakeCalendar(account: CalendarAccount(email: "sam@example.com"))
+        calendar.update { $0.eventsError = .failed("The Mac is offline.") }
+        harness.calendar = calendar
+        let meetings = harness.makeController()
+        let controller = try #require(meetings.calendar)
+        #expect(!controller.hasReadUpcoming)
+        // A reading that failed leaves them unknown, so the item doesn't say "No meetings".
+        await controller.readComingUp()
+        #expect(!controller.hasReadUpcoming)
+
+        calendar.update { $0.eventsError = nil }
+        await controller.readComingUp(force: true)
+        #expect(controller.hasReadUpcoming)
+        await controller.signOut()
+        #expect(!controller.hasReadUpcoming)
+    }
+}
+#endif

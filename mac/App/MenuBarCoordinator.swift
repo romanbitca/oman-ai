@@ -33,6 +33,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     /// Called after Import Data… added data, so that the sync offers it to iCloud.
     var onDataImported: (() -> Void)?
     private var meetingCard: MeetingCardWindow?
+    /// The next call today, or how long a recording has run, beside the icon. Settings can turn it off.
+    private var meetingItem: MeetingMenuBarItem?
     /// When the meeting being recorded started, for the menu bar icon's clock.
     private var meetingStartedAt: Date?
     private var outsideClickMonitor: Any?
@@ -82,9 +84,18 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             model.meetings = meetings
             self.meetings = meetings
             meetings.start()
+            // Made after the icon, so that it sits to the icon's left.
+            let item = MeetingMenuBarItem(services: services, meetings: meetings)
+            item.openMeetings = { [weak self] in self?.openAllMeetings() }
+            item.openMeeting = { [weak self] id in self?.openMeeting(id) }
+            item.openSettings = { [weak self] in self?.openMeetingSettings() }
+            meetingItem = item
         }
         NotificationCenter.default.addObserver(
             self, selector: #selector(dataWasImported), name: HomeViewModel.dataDidImport, object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(meetingItemChanged), name: MeetingMenuBar.displayDidChange, object: nil
         )
 
         modifierDictation = ModifierKeyDictation(controller: dictation) { [services] in
@@ -344,6 +355,25 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         homeModel?.reload()
     }
 
+    /// Settings turned the meeting item on or off, or changed what it says: while a meeting is recorded, the time
+    /// moves between it and the icon.
+    @objc private func meetingItemChanged() {
+        meetingItem?.refresh()
+        guard dictation?.isActive != true else { return }
+        showRestingIcon()
+    }
+
+    /// OmanAI's window on All Meetings.
+    private func openAllMeetings() {
+        openHome()
+        homeModel?.showAllMeetings()
+    }
+
+    /// Settings on its Meetings page.
+    private func openMeetingSettings() {
+        openSettings(onMeetings: true)
+    }
+
     func openHome() {
         dismissPanel()
         let model = homeModel ?? HomeViewModel(services: services)
@@ -476,6 +506,10 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     }
 
     func openSettings() {
+        openSettings(onMeetings: false)
+    }
+
+    private func openSettings(onMeetings: Bool) {
         dismissPanel()
         let model = settingsModel ?? SettingsViewModel(services: services)
         model.meetingCalendar = meetings?.calendar
@@ -486,6 +520,10 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             let window = SettingsWindow.make(model: model)
             window.center()
             settingsWindow = window
+        }
+        // Before it shows, so that it doesn't open on another page first.
+        if onMeetings, let settingsWindow {
+            SettingsWindow.showMeetings(in: settingsWindow)
         }
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
@@ -628,8 +666,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         let isChange = changeStatus != .idle
         switch status {
         case .idle:
-            // While a meeting is recorded, the icon is a red clock.
-            if let started = meetingStartedAt {
+            // While a meeting is recorded, the icon is a red clock, unless the meeting item beside it shows the time.
+            if let started = meetingStartedAt, meetingItem?.showsRecording != true {
                 showMeetingIcon(since: started)
                 return
             }
@@ -725,6 +763,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
 
     func setMeetingRecording(_ recording: Bool) {
         meetingStartedAt = recording ? (meetings?.recording?.startedAt ?? Date()) : nil
+        meetingItem?.refresh()
         // A dictation's moving icon stays; the clock comes back when it ends.
         guard dictation?.isActive != true else { return }
         showRestingIcon()

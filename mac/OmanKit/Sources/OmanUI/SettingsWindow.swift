@@ -57,6 +57,11 @@ public enum SettingsWindow {
         tabs.fitWindowBeforeItShows()
         return window
     }
+
+    /// Turns a Settings window `make` made to its Meetings page.
+    public static func showMeetings(in window: NSWindow) {
+        (window.contentViewController as? SettingsTabsController)?.select(.meetings)
+    }
 }
 
 @MainActor
@@ -94,6 +99,11 @@ final class SettingsTabsController: NSTabViewController, NSWindowDelegate {
     private var selectedPage: SettingsPage? {
         let pages = SettingsPage.allCases
         return pages.indices.contains(selectedTabViewItemIndex) ? pages[selectedTabViewItemIndex] : nil
+    }
+
+    func select(_ page: SettingsPage) {
+        guard let index = SettingsPage.allCases.firstIndex(of: page), index != selectedTabViewItemIndex else { return }
+        selectedTabViewItemIndex = index
     }
 
     override func tabView(_ tabView: NSTabView, willSelect tabViewItem: NSTabViewItem?) {

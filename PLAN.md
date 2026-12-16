@@ -326,6 +326,17 @@ Acceptance:
 - The sign-in stays in the Keychain, never in a backup or iCloud
 - Signing in with a real Google account works (tried 2026-12-16)
 
+## W28: The next meeting in the menu bar [IN PROGRESS]
+
+A second item in the menu bar, beside OmanAI's icon, for meetings: when the next call today starts, how long a recording has run, and a menu with today's calls and Record. See DECISIONS.md, 2026-12-16.
+
+Acceptance:
+- With Google Calendar signed in, the item says the next call today and when it starts, such as "Design sync in 25 min" or "Design sync at 16:00", or "No meetings" when no call is left today, and changes as the minute turns
+- Settings › Meetings › Menu Bar chooses Title and Time, Time Only or Off, and the item changes at once
+- While a meeting is recorded, the item shows the time in red, ticking each second, and the wave stays the wave
+- A click lists today's calls with their times and apps, and clicking one joins it; Record Meeting, Stop Recording, Open Meetings and Meeting Settings… work from the same menu
+- Without a sign-in, the item is the calendar symbol alone, and its menu offers Sign In to Google Calendar…
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).
