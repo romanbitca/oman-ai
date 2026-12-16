@@ -76,9 +76,13 @@ public enum MeetingExport {
     }
 
     /// The file's text: the title, when it was, how long, in which app and who talked how long, then each turn with its
-    /// time.
+    /// time. The text read on screen goes after the turn it was taken in, as a quote with its own time.
     public static func markdown(
-        of meeting: Meeting, turns: [MeetingTurn], timeZone: TimeZone = .current, locale: Locale = .current
+        of meeting: Meeting,
+        turns: [MeetingTurn],
+        pictures: [MeetingPicture] = [],
+        timeZone: TimeZone = .current,
+        locale: Locale = .current
     ) -> String {
         var lines = ["# \(meeting.title)", ""]
         let date = Date.FormatStyle(date: .long, time: .omitted, locale: locale, timeZone: timeZone)
@@ -99,9 +103,18 @@ public enum MeetingExport {
             lines.append("- Talk time: \(MeetingTalkTime.summary(of: talk))")
         }
         lines += ["", "## Transcript", ""]
-        for turn in turns {
+        let screens = ScreenText.byTurn(pictures.filter { !$0.text.isEmpty }, turns: turns)
+        for (index, turn) in turns.enumerated() {
             lines.append("**[\(MeetingFormat.clock(turn.start))] \(turn.speaker.name):** \(turn.text)")
             lines.append("")
+            for picture in screens[index] ?? [] {
+                lines.append("> **[\(MeetingFormat.clock(picture.at))] On screen:**")
+                for line in picture.text.components(separatedBy: .newlines) {
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    lines.append(trimmed.isEmpty ? ">" : "> \(trimmed)")
+                }
+                lines.append("")
+            }
         }
         return lines.joined(separator: "\n")
     }
@@ -135,13 +148,21 @@ public actor MeetingExporter {
     }
 
     private let store: any MeetingStore
+    private let pictures: (any MeetingPictureStore)?
     private let ledgerURL: URL
     private let timeZone: TimeZone
     private let locale: Locale
     private var files: FileManager { .default }
 
-    public init(store: any MeetingStore, ledgerURL: URL, timeZone: TimeZone = .current, locale: Locale = .current) {
+    public init(
+        store: any MeetingStore,
+        pictures: (any MeetingPictureStore)? = nil,
+        ledgerURL: URL,
+        timeZone: TimeZone = .current,
+        locale: Locale = .current
+    ) {
         self.store = store
+        self.pictures = pictures
         self.ledgerURL = ledgerURL
         self.timeZone = timeZone
         self.locale = locale
@@ -172,7 +193,10 @@ public actor MeetingExporter {
                 let turns = try store.turns(ofMeeting: meeting.id)
                 guard !turns.isEmpty else { continue }
                 let path = freePath(for: meeting, in: folders, taken: &taken)
-                let text = MeetingExport.markdown(of: meeting, turns: turns, timeZone: timeZone, locale: locale)
+                let screen = (try? pictures?.pictures(ofMeeting: meeting.id)) ?? []
+                let text = MeetingExport.markdown(
+                    of: meeting, turns: turns, pictures: screen, timeZone: timeZone, locale: locale
+                )
                 let fingerprint = MeetingExport.fingerprint(text)
                 let url = root.appendingPathComponent(path)
                 let old = ledger.entries[meeting.id]

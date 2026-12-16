@@ -4,6 +4,14 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — Screen pictures on the meeting page and in the export: what has been tried
+
+Tried with `swift test`: which turn each picture goes with, the export's quotes, and a file rewritten when a picture's text arrives later. The Mac and iPhone apps build.
+
+Not yet tried: the small pictures and their popover on screen, and how a turn with many pictures looks.
+
+---
+
 ## 2026-12-16 — An old Xcode build of FluidAudio lacks the speaker split
 
 - A Debug build in a DerivedData folder that had built FluidAudio before its Diarizer trait was turned on failed with "cannot find 'OfflineDiarizerManager' in scope": Xcode kept its old FluidAudio build when Package.swift added the trait. `xcodebuild … clean build` fixed it. `swift test` isn't affected, nor `mac/scripts/release.sh`, which starts from an empty folder

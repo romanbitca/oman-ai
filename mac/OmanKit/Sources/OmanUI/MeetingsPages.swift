@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import ImageIO
 import OmanCore
 import SwiftUI
 
@@ -485,12 +486,20 @@ private struct MeetingTurnRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
                 if !pictures.isEmpty {
-                    HStack(spacing: 6) {
+                    LazyVGrid(
+                        columns: [GridItem(
+                            .adaptive(minimum: MeetingPictureMark.width, maximum: MeetingPictureMark.width),
+                            spacing: 8,
+                            alignment: .leading
+                        )],
+                        alignment: .leading,
+                        spacing: 8
+                    ) {
                         ForEach(pictures) { picture in
                             MeetingPictureMark(picture: picture, file: pictureFile(picture))
                         }
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 6)
                 }
             }
             // Room for the Copy button, so the words don't move when it shows.
@@ -1298,31 +1307,38 @@ enum MeetingsUI {
     }
 }
 
-/// A picture of the call's window, as a small mark with its time under a turn. Clicking it shows the picture, or its
-/// text once the picture was deleted or was taken on another Mac.
+/// A picture of the call's window under the turn it was taken in: a small picture with its time, which grows when
+/// clicked. Once the picture was deleted, or when it was taken on another Mac, a mark with its time shows the text read
+/// in it instead.
 private struct MeetingPictureMark: View {
+    static let width: CGFloat = 132
+    static let height: CGFloat = 76
+
     let picture: MeetingPicture
     let file: URL?
     @State private var isShown = false
+    @State private var thumbnail: NSImage?
 
     var body: some View {
         Button { isShown.toggle() } label: {
-            Label(MeetingFormat.clock(picture.at), systemImage: file == nil ? "text.viewfinder" : "photo")
-                .font(.system(size: 11.5, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(HomePalette.accent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(HomePalette.accentPale))
+            if file != nil {
+                pictureLabel
+            } else {
+                textLabel
+            }
         }
         .buttonStyle(.plain)
         .help(file == nil ? "What was on screen" : "The screen at this moment")
+        .accessibilityLabel(
+            (file == nil ? "What was on screen at " : "Picture of the screen at ") + MeetingFormat.clock(picture.at)
+        )
+        .task(id: file) { thumbnail = file.flatMap { Self.thumbnail(of: $0) } }
         .popover(isPresented: $isShown, arrowEdge: .bottom) {
             if let file, let image = NSImage(contentsOf: file) {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: 640, maxHeight: 420)
+                    .frame(maxWidth: 900, maxHeight: 600)
                     .padding(10)
             } else {
                 ScrollView {
@@ -1335,6 +1351,53 @@ private struct MeetingPictureMark: View {
                 .frame(width: 380, height: 260)
             }
         }
+    }
+
+    private var pictureLabel: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return ZStack(alignment: .bottomLeading) {
+            shape.fill(HomePalette.hover)
+            if let thumbnail {
+                Image(nsImage: thumbnail)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: Self.width, height: Self.height)
+            }
+            Text(MeetingFormat.clock(picture.at))
+                .font(.system(size: 10.5, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(.black.opacity(0.55)))
+                .padding(5)
+        }
+        .frame(width: Self.width, height: Self.height)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(HomePalette.edge, lineWidth: 1) }
+        .contentShape(shape)
+    }
+
+    private var textLabel: some View {
+        Label(MeetingFormat.clock(picture.at), systemImage: "text.viewfinder")
+            .font(.system(size: 11.5, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(HomePalette.accent)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(HomePalette.accentPale))
+    }
+
+    /// A small copy of the picture, decoded at the size it is shown rather than whole.
+    private static func thumbnail(of file: URL) -> NSImage? {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(width * 2),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return NSImage(cgImage: image, size: NSSize(width: image.width / 2, height: image.height / 2))
     }
 }
 #endif

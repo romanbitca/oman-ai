@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — Screen pictures on the meeting page and in the export
+
+- Branch `claude/project-thread-y2nsoo` from `main` after PR 44, put on top of `main` again after PR 43; only the notes clashed
+- The meeting page shows each picture small, with its time, under its turn, and larger when clicked. The Markdown export has each picture's text after its turn
+- 932 tests pass, and the Mac and iPhone apps build. Nothing was shown on screen
+- At the maintainer's yes, `main` was fast-forwarded to it, which merged PR 45. Not released
+
+---
+
 ## 2026-12-16 — The call window as one line
 
 - The corner card is now the one line the maintainer picked on the design canvas (10c): the call's name with Record and ×, the time and Stop, Transcript ready with Copy and ×, at the bottom right or under the menu bar. Today's timings stay; Record now shrinks the line to the time and Stop for 6 seconds instead of closing it, and a click on the words opens the meeting, in place of the Open buttons. See DECISIONS.md
