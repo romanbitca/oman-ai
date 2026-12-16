@@ -2,8 +2,8 @@ import Foundation
 import OmanCore
 
 /// The settings that follow the person from one device to another. What belongs to a device stays on it: the writing
-/// model, the theme, the panel, the dictation model and its language, keys, pill, microphone and sounds, and the
-/// shortcuts.
+/// model, the theme, the panel, the dictation model and its language, keys, pill, microphone and sounds, the
+/// shortcuts, and the tidy chosen in the pill for each app.
 public struct SharedSettings: Codable, Equatable, Sendable {
     public var quality: WritingQuality
     public var outputLanguage: String
@@ -13,10 +13,18 @@ public struct SharedSettings: Codable, Equatable, Sendable {
     public var proofreadChanges: ProofreadChanges
     public var dictationWords: [String]
     public var removesFillerWords: Bool
+    /// What models wrote for the person's words, and which were learned from fixes: they go with the words.
+    public var dictationWordNotes: [String: DictationWordNote]
+    public var learnsFromFixes: FixLearning
+    public var writingKeepsYourWords: Bool
+    public var tidiesDictation: Bool
+    public var tidyEngine: TidyEngine
+    public var automaticListensForYourLanguages: Bool
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case quality, outputLanguage, customInstructions, defaultStyleID, remembersStylePerApp, proofreadChanges,
-            dictationWords, removesFillerWords
+            dictationWords, removesFillerWords, dictationWordNotes, learnsFromFixes, writingKeepsYourWords,
+            tidiesDictation, tidyEngine, automaticListensForYourLanguages
     }
 
     public init(_ preferences: AppPreferences) {
@@ -28,6 +36,12 @@ public struct SharedSettings: Codable, Equatable, Sendable {
         proofreadChanges = preferences.proofreadChanges
         dictationWords = preferences.dictationWords
         removesFillerWords = preferences.removesFillerWords
+        dictationWordNotes = preferences.dictationWordNotes
+        learnsFromFixes = preferences.learnsFromFixes
+        writingKeepsYourWords = preferences.writingKeepsYourWords
+        tidiesDictation = preferences.tidiesDictation
+        tidyEngine = preferences.tidyEngine
+        automaticListensForYourLanguages = preferences.automaticListensForYourLanguages
     }
 
     /// Takes these settings into a device's own, and leaves the rest of them as they are.
@@ -40,6 +54,12 @@ public struct SharedSettings: Codable, Equatable, Sendable {
         preferences.proofreadChanges = proofreadChanges
         preferences.dictationWords = dictationWords
         preferences.removesFillerWords = removesFillerWords
+        preferences.dictationWordNotes = dictationWordNotes
+        preferences.learnsFromFixes = learnsFromFixes
+        preferences.writingKeepsYourWords = writingKeepsYourWords
+        preferences.tidiesDictation = tidiesDictation
+        preferences.tidyEngine = tidyEngine
+        preferences.automaticListensForYourLanguages = automaticListensForYourLanguages
     }
 
     /// The names of the fields, as they are kept in iCloud.

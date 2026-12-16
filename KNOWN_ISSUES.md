@@ -4,6 +4,17 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — The writing and dictation settings on the iPhone and in iCloud: what has been tried
+
+Tried with `swift test`: the six new settings written as fields, read back on another device and applied, and the tidy picked per app left out. The Mac and iPhone apps build.
+
+Not yet tried:
+- The iPhone's Settings on screen: the Tidy section, Automatic listens for, and the switch on the Your Words page.
+- Two devices on one iCloud account. A Mac on an older version keeps its own value for these six, and never sends them.
+- Words and their notes sync as two fields, so a word deleted on one device while another learns a spelling for it can leave a spelling without its word, which still corrects what a model writes.
+
+---
+
 ## 2026-12-16 — Screen pictures on the meeting page and in the export: what has been tried
 
 Tried with `swift test`: which turn each picture goes with, the export's quotes, and a file rewritten when a picture's text arrives later. The Mac and iPhone apps build.
@@ -349,7 +360,7 @@ Known limits:
 - Changes from another device arrive when OmanAI starts, comes to the front or every five minutes. A push from iCloud can bring them sooner on the iPhone, which hasn't been tried.
 - Two edits to the same style on two devices before either syncs keep only the newer one.
 - A setting whose value an older version can't read, such as a choice added later, keeps that version's own value on its device.
-- Added 2026-12-15, after rebasing onto `main`: the settings that came with Say a change, Tidy, the language beside the model, words that learn and Shortcuts are neither shown in the iPhone's Settings nor synced through iCloud; only the eight in `SharedSettings` sync. On the iPhone, words that learn never watch a field, since no other app's field can be read, and a spoken change has no pill to show in.
+- Added 2026-12-15, after rebasing onto `main`: the settings that came with Say a change, Tidy, the language beside the model, words that learn and Shortcuts were neither shown in the iPhone's Settings nor synced through iCloud. Fixed 2026-12-16 for those that apply on both devices; see DECISIONS.md. On the iPhone, words that learn never watch a field, since no other app's field can be read, and a spoken change has no pill to show in.
 
 ---
 

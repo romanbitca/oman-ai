@@ -4,6 +4,16 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — The writing and dictation settings on the iPhone and in iCloud
+
+- The Donate buttons already lead to the maintainer's PayPal page (`site/index.html`, live on the site); nothing to change
+- Branch `claude/project-thread-y2nsoo` from `main` after PR 45
+- Six more settings sync through iCloud, and the iPhone's Settings shows Tidy, Automatic listens for and the spellings switch. See DECISIONS.md
+- 933 tests pass, and the Mac and iPhone apps build. Nothing was shown on screen
+- At the maintainer's yes, `main` was fast-forwarded to it, which merged PR 47. Not released
+
+---
+
 ## 2026-12-16 — Screen pictures on the meeting page and in the export
 
 - Branch `claude/project-thread-y2nsoo` from `main` after PR 44, put on top of `main` again after PR 43; only the notes clashed

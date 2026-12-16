@@ -22,7 +22,10 @@ struct MobileSettingsScreen: View {
                 }
                 styles
                 actions
-                if model.offersDictation { dictation }
+                if model.offersDictation {
+                    dictation
+                    tidy
+                }
                 Section {
                     NavigationLink("Spending", value: MobileSettingsPage.spending)
                 } footer: {
@@ -192,6 +195,13 @@ struct MobileSettingsScreen: View {
                     ForEach(model.dictationLanguages, id: \.id) { Text($0.displayName).tag($0) }
                 }
             }
+            if model.preferences.dictationModel.canLimitAutomatic, model.dictationLanguage?.isAutomatic ?? true,
+               !model.personLanguages.isEmpty {
+                Picker("Automatic listens for", selection: model.preference(\.automaticListensForYourLanguages)) {
+                    Text("Your languages (\(model.personLanguageNames))").tag(true)
+                    Text("Every language").tag(false)
+                }
+            }
             NavigationLink(value: MobileSettingsPage.dictationWords) {
                 LabeledContent("Your words", value: model.preferences.dictationWords.isEmpty
                     ? "None" : "\(model.preferences.dictationWords.count)")
@@ -206,6 +216,48 @@ struct MobileSettingsScreen: View {
             Text("Every model runs on this iPhone, so the sound never leaves it and is never kept.")
         }
         .onAppear { model.reloadDictation() }
+    }
+
+    // MARK: Tidy
+
+    private var tidy: some View {
+        Section {
+            Toggle("Tidy what I say", isOn: model.preference(\.tidiesDictation))
+            if model.preferences.tidiesDictation {
+                Picker("Tidy with", selection: model.preference(\.tidyEngine)) {
+                    ForEach(TidyEngine.allCases) { engine in
+                        Text(engine == .apple ? "Apple's model, on this \(Platform.deviceName)" : engine.displayName)
+                            .tag(engine)
+                    }
+                }
+            }
+        } header: {
+            Text("Tidy")
+        } footer: {
+            Text(tidyFooter)
+        }
+    }
+
+    private var tidyFooter: String {
+        let what = "Takes out false starts, keeps what you meant when you correct yourself, follows \u{201C}new "
+            + "paragraph\u{201D}, makes spoken lists into lists and punctuates. Your wording stays."
+        guard model.preferences.tidiesDictation else { return what }
+        let device = Platform.deviceName
+        switch model.tidyModel {
+        case .appleOnDevice:
+            return what + " Apple's model tidies your words on this \(device). Nothing leaves it."
+        case .some:
+            return what + " Your words, never the sound, are sent to Claude to be tidied."
+        case nil:
+            switch model.preferences.tidyEngine {
+            case .automatic:
+                return "Nothing can tidy on this \(device) yet: turn on Apple Intelligence, or save a Claude key above."
+            case .apple:
+                return model.unavailableReason(for: .appleOnDevice) ?? "Apple's model isn't available."
+            case .claude:
+                return "Save a Claude key above to tidy with Claude."
+            }
+        }
     }
 
     // MARK: About
@@ -427,6 +479,11 @@ private struct MobileDictationWords: View {
                     .disabled(model.newDictationWord.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } footer: {
                 Text("When a model hears something close, it writes these your way.")
+            }
+            Section {
+                Toggle("Proofread, Rewrite and Tidy keep these spellings", isOn: model.preference(\.writingKeepsYourWords))
+            } footer: {
+                Text("Your words that are in a text are named to the model, which never corrects them.")
             }
             Section {
                 ForEach(model.preferences.dictationWords, id: \.self) { Text($0) }
