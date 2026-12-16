@@ -2,8 +2,8 @@ import AppKit
 import OmanCore
 import OmanUI
 
-/// Holds the small card OmanAI shows by itself when a call starts, while a recording it started runs, and when a
-/// transcript is ready. It never takes the keyboard, so the call and whatever the person types in keep it.
+/// Holds the one line OmanAI shows by itself when a call starts, while the call is recorded, and when its transcript
+/// is ready. It never takes the keyboard, so the call and whatever the person types in keep it.
 final class MeetingCardWindow: NSPanel {
     init() {
         // .nonactivatingPanel must be set here: adding it after init does not update the window server.
@@ -20,10 +20,13 @@ final class MeetingCardWindow: NSPanel {
         isReleasedWhenClosed = false
         isOpaque = false
         backgroundColor = .clear
-        // The card draws its own shadow, in the margin the window leaves around it.
+        // A window shadow would follow the window's edge, not the line's glass, which sits inside a margin.
         hasShadow = false
     }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// Glass in a window that isn't key is drawn darker and flat, and this window is never key. See FloatingPanel.
+    @objc var hasKeyAppearance: Bool { true }
 }

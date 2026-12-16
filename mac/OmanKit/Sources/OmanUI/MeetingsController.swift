@@ -224,7 +224,10 @@ public final class MeetingsController {
         recording = Recording(id: meeting.id, startedAt: meeting.startedAt, app: app, call: call, isLive: isLive)
         recordingProblem = parts.recorder.problem
         liveWords = [:]
-        if startedByItself, let call {
+        // The line that offered the call, or one for a call recorded by itself, shrinks to the time and Stop for a
+        // moment. A recording started anywhere else shows no line.
+        let wasOffered = if case .offer = card { true } else { false }
+        if let call, startedByItself || wasOffered {
             show(.recording(call), for: startedCardDuration)
         } else if card != nil {
             hideCard()

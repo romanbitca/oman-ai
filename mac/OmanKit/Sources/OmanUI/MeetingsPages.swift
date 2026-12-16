@@ -1061,19 +1061,23 @@ private struct MeetingFolderChip: View {
 struct MeetingLevelBars: View {
     let level: Float
     var color: Color = HomePalette.accent
+    var barWidth: CGFloat = 3.5
+    var spacing: CGFloat = 2.5
+    /// How tall the middle bar grows at full loudness.
+    var height: CGFloat = 18
 
     private static let shape: [CGFloat] = [0.45, 0.75, 1, 0.75, 0.45]
 
     var body: some View {
         let loudness = CGFloat(min(max(level, 0), 1))
-        HStack(alignment: .center, spacing: 2.5) {
+        HStack(alignment: .center, spacing: spacing) {
             ForEach(Self.shape.indices, id: \.self) { index in
                 Capsule()
                     .fill(color)
-                    .frame(width: 3.5, height: 4 + 14 * Self.shape[index] * loudness)
+                    .frame(width: barWidth, height: 4 + (height - 4) * Self.shape[index] * loudness)
             }
         }
-        .frame(height: 18)
+        .frame(height: height)
         .animation(.easeOut(duration: 0.15), value: level)
         .accessibilityHidden(true)
     }

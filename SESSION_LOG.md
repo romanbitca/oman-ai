@@ -4,13 +4,21 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — The call window as one line
+
+- The corner card is now the one line the maintainer picked on the design canvas (10c): the call's name with Record and ×, the time and Stop, Transcript ready with Copy and ×, at the bottom right or under the menu bar. Today's timings stay; Record now shrinks the line to the time and Stop for 6 seconds instead of closing it, and a click on the words opens the meeting, in place of the Open buttons. See DECISIONS.md
+- Built on 0.4.12, for a pull request of its own. 901 tests pass and the app builds
+- Checked off screen only: sizes against the board. Not yet seen on screen; KNOWN_ISSUES.md lists what is left, and why pictures drawn off screen get glass colours wrong
+
+---
+
 ## 2026-12-16 — PR 42 tested on the Mac, and what broke fixed
 
 - 0.4.11 is the fix below: `main` fast-forwarded to it and the tag pushed, at the maintainer's word. The Release run's build waited 15 minutes for one of GitHub's Mac runners and was cancelled; started again, it waits for one
 - PR 42's five commits (chat per meeting, transcript export, the Claude Code helper, talk time, the backup file) rebased onto `main` on `claude/project-thread-lmnw4j`, with one compile fix: 890 tests passed, and the live chat test on Haiku
 - Built signed like a release and tested on the maintainer's Mac with their own data, copied first and put back after, through Accessibility. What was found is in KNOWN_ISSUES.md
 - Fixed, each with a test that fails without the fix: Import Data… greyed out the .omanai files Export Data… writes; the chat model chosen in Settings didn't reach the open chat, and Settings could save the old one back over a choice made in the chat; the helper read 16-12-2026 as the year 16; the setup line added the helper to one folder only. Also the chat scrolls to the end when an answer is written, and Copy beside the setup line says Copied for two seconds
-- 895 tests pass and the app builds. Not merged or released
+- 895 tests pass and the app builds. At the maintainer's yes, `main` was fast-forwarded to it with the release notes, and v0.4.12 tagged. GitHub's PR 42 is closed with a note, as its commits went onto `main` rebased. The compile error another thread found at PR 42's head on GitHub was fixed in the rebase already
 
 ---
 

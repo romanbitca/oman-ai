@@ -142,7 +142,8 @@ import Testing
         controller.record()
         #expect(await eventually { controller.isRecording })
         let id = try #require(controller.recording?.id)
-        #expect(controller.card == nil)
+        // The line in the corner shrinks to the time and Stop.
+        #expect(controller.card == .recording(Self.call))
         #expect(harness.recorder.started.first?.sources == ["com.google.Chrome"])
         #expect(harness.recorder.started.first?.live == false)
         #expect(try harness.store.meeting(id: id)?.title == "Sprint review")
@@ -178,6 +179,44 @@ import Testing
         #expect(await eventually { !controller.isRecording })
         #expect(await eventually { (try? harness.store.meeting(id: id))?.state == .ready })
         #expect(harness.recorder.stops == 1)
+    }
+
+    @Test func theLineShrinksToTheTimeAndStopThenGoes() async throws {
+        let harness = MeetingHarness()
+        let controller = harness.makeController()
+        controller.startedCardDuration = .milliseconds(100)
+        controller.start()
+        harness.watcher.report(Self.call)
+        #expect(controller.card == .offer(Self.call))
+
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        #expect(controller.card == .recording(Self.call))
+        #expect(await eventually { controller.card == nil })
+        #expect(controller.isRecording)
+        await controller.stop()
+    }
+
+    @Test func aRecordingStartedAnywhereElseShowsNoLine() async throws {
+        let harness = MeetingHarness()
+        try harness.setPreferences { $0.meetingCallStart = .doNothing }
+        let controller = harness.makeController()
+        controller.start()
+        harness.watcher.report(Self.call)
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        #expect(controller.recording?.call == Self.call)
+        #expect(controller.card == nil)
+        #expect(harness.presenter.shown == 0)
+        await controller.stop()
+
+        let other = MeetingHarness()
+        let alone = other.makeController()
+        alone.record()
+        #expect(await eventually { alone.isRecording })
+        #expect(alone.card == nil)
+        #expect(other.presenter.shown == 0)
+        await alone.stop()
     }
 
     @Test func aCallThatComesBackSoonGoesOnBeingRecorded() async throws {

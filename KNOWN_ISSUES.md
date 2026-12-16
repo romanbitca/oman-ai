@@ -4,6 +4,14 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — The one-line call window: what has been checked
+
+- Checked off screen: the height of every state, the widths against the design board measured in a browser (363, 261 and 274 points for a call starting, recording and Transcript ready, against the board's 362.9, 259.5 and 273.3), a long name cut short, and the timings in tests
+- Not tried yet: the line on screen over a real call, in light and dark mode, at the bottom right and under the menu bar; a click on its words opening the meeting; the window following the line when its width changes while it shows
+- Drawn off screen, what sits inside glass comes out in the wrong colours. With `cacheDisplay` and no window server, shapes and symbols inside `glassEffect` came out white and an orange symbol black, while text came out black, in light and dark mode alike. `ImageRenderer` drew nothing inside glass at all. A 0.5-point stroke around a capsule also came out with a short upright bar beyond each end, which a 2-point stroke showed as a block, though no shape has one. Such pictures show sizes and spacing only; check colours and edges on screen. The panel's light theme shows dark text and symbols on regular glass on screen
+
+---
+
 ## 2026-12-16 — PR 42 (steps 3 to 7 of the meetings build) tested on the maintainer's Mac
 
 Tested with a build signed like a release, on the maintainer's own data, copied first and put back after, through Accessibility only.

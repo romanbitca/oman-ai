@@ -696,12 +696,23 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         let corner = (try? services.settings.preferences().meetingCardCorner) ?? .bottomRight
         let window = meetingCard ?? MeetingCardWindow()
         meetingCard = window
-        let view = PanelHostingView(rootView: MeetingCardView(controller: meetings, corner: corner))
-        window.contentView = view
-        let size = view.fittingSize
-        window.setContentSize(size)
-        window.setFrameOrigin(meetingCardOrigin(for: size, corner: corner))
+        window.contentView = PanelHostingView(
+            rootView: MeetingCardView(controller: meetings) { [weak self] in
+                // After the layout that found the new size, not inside it.
+                Task { @MainActor in self?.placeMeetingCard(in: corner) }
+            }
+        )
+        placeMeetingCard(in: corner)
         window.orderFrontRegardless()
+    }
+
+    /// Fits the window to the line, whose width changes with what it says, and keeps the line in its corner.
+    private func placeMeetingCard(in corner: MeetingCardCorner) {
+        guard let window = meetingCard, let view = window.contentView else { return }
+        let size = view.fittingSize
+        let frame = NSRect(origin: meetingCardOrigin(for: size, corner: corner), size: size)
+        guard frame != window.frame else { return }
+        window.setFrame(frame, display: true)
     }
 
     func hideMeetingCard() {
@@ -720,8 +731,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         homeModel?.showMeeting(id)
     }
 
-    /// The card's window at the bottom right of the screen with the menu bar, or hanging under the menu bar at the
-    /// right, beneath the icon. The window's margin, which holds the card's shadow, may lie off the screen's edge.
+    /// The line's window at the bottom right of the screen with the menu bar, or hanging under the menu bar at the
+    /// right, beneath the icon. The window's margin around the line may lie off the screen's edge.
     private func meetingCardOrigin(for size: NSSize, corner: MeetingCardCorner) -> NSPoint {
         let screen = statusItem.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
         guard let visible = screen?.visibleFrame else { return .zero }
