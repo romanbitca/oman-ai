@@ -8,7 +8,8 @@ Date-stamped log of what each work session accomplished.
 
 - The corner card is now the one line the maintainer picked on the design canvas (10c): the call's name with Record and ×, the time and Stop, Transcript ready with Copy and ×, at the bottom right or under the menu bar. Today's timings stay; Record now shrinks the line to the time and Stop for 6 seconds instead of closing it, and a click on the words opens the meeting, in place of the Open buttons. See DECISIONS.md
 - Built on 0.4.12, for a pull request of its own. 901 tests pass and the app builds
-- Checked off screen only: sizes against the board. Not yet seen on screen; KNOWN_ISSUES.md lists what is left, and why pictures drawn off screen get glass colours wrong
+- Checked off screen: sizes against the board. KNOWN_ISSUES.md says why pictures drawn off screen get glass colours wrong
+- Then seen on the maintainer's screen, at their yes, over a solo Zoom call with a build signed like a release: the line offering to record, the time and Stop after Record, and Transcript ready after the call, whose words opened the meeting. Their OmanAI and its database were put back as they were. What is still untried is in KNOWN_ISSUES.md
 
 ---
 
