@@ -316,11 +316,11 @@ Acceptance (second part):
 Step 4 of the meetings build (see DECISIONS.md, 2026-12-16): Google Calendar, read only, through a Google sign-in inside OmanAI.
 
 Acceptance:
-- Settings › Meetings › Names signs in with Google in a sheet, then shows the account with Sign Out and a choice of calendars
+- Settings › Meetings › Names signs in on Google's page, then shows the account with Sign Out and a choice of calendars
 - A recording takes the overlapping event's name, unless the person named it, and keeps who was invited; both show on the meeting's page and in the export file
 - Coming Up over All Meetings lists the next calls with a link, and a click joins one
 - The sign-in stays in the Keychain, never in a backup or iCloud
-- Signing in with a real Google account works (not tried yet)
+- Signing in with a real Google account works (tried 2026-12-16)
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 

@@ -4,15 +4,15 @@ import CryptoKit
 import Foundation
 import OmanCore
 
-/// Google Calendar, read only, over HTTPS with no Google library. Signing in opens Google's page in a sheet over
-/// OmanAI's window; the sign-in is kept in the Keychain, and an hour's access is fetched with it when needed.
+/// Google Calendar, read only, over HTTPS with no Google library. Signing in opens Google's page, which macOS shows in
+/// Safari or a sheet; the sign-in is kept in the Keychain, and an hour's access is fetched with it when needed.
 public final class GoogleCalendar: CalendarProviding, @unchecked Sendable {
     /// OmanAI's client in its Google Cloud project: an iOS client, which has no secret, as for any app on a device.
     public static let clientID = "830369802702-augn1cok02e3r9ahr7u4vvv82jflg36n.apps.googleusercontent.com"
     static let eventsScope = "https://www.googleapis.com/auth/calendar.events.readonly"
     static let calendarListScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 
-    /// Google sends its answer to the client ID turned around, which the sign-in sheet catches.
+    /// Google sends its answer to the client ID turned around, which the sign-in session catches.
     static var redirectScheme: String { clientID.split(separator: ".").reversed().joined(separator: ".") }
     static var redirectURI: String { "\(redirectScheme):/oauth2redirect" }
 
@@ -60,7 +60,7 @@ public final class GoogleCalendar: CalendarProviding, @unchecked Sendable {
         guard let url = Self.authorizationURL(challenge: Self.challenge(for: verifier), state: state) else {
             throw CalendarProblem.failed("OmanAI couldn't open Google's page.")
         }
-        let callback = try await GoogleSignInSheet().present(url, scheme: Self.redirectScheme)
+        let callback = try await GoogleSignInPage().present(url, scheme: Self.redirectScheme)
         let code = try Self.code(from: callback, state: state)
         let reply = try await token([
             "client_id": Self.clientID,
@@ -507,11 +507,12 @@ struct EventsReply: Decodable {
     }
 }
 
-// MARK: - The sign-in sheet
+// MARK: - The sign-in page
 
-/// Google's page in a sheet over OmanAI's window, which closes when Google sends the person back.
+/// Google's page, which macOS shows in Safari or a sheet over OmanAI's window, and closes when Google sends the
+/// person back.
 @MainActor
-private final class GoogleSignInSheet: NSObject, ASWebAuthenticationPresentationContextProviding {
+private final class GoogleSignInPage: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var session: ASWebAuthenticationSession?
 
     func present(_ url: URL, scheme: String) async throws -> URL {

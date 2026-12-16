@@ -3,7 +3,7 @@ import OmanCore
 import SwiftUI
 
 /// Settings › Meetings › Names, board 8: Google Calendar names recordings after their events, keeps who was invited
-/// and lists the calls coming up. Signing in opens Google's page over this window.
+/// and lists the calls coming up. Signing in opens Google's page.
 struct MeetingNamesSection: View {
     let model: SettingsViewModel
     let calendar: MeetingCalendarController

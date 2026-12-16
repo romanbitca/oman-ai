@@ -4,13 +4,14 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
-## 2026-12-16 — Calendar names: what isn't tried yet
+## 2026-12-16 — Calendar names: what has been tried
 
-- **No real sign-in yet.** The Google client is tested against a stand-in for Google, with replies shaped as Google's documents show, and the pages were drawn off-screen. The first sign-in opens a sheet on the maintainer's screen, so it waits for their yes
-- **Google's return to the app is the client ID turned around** (`com.googleusercontent.apps.…:/oauth2redirect`), as Google's own Sign-In library for iOS and macOS uses. Google's page on desktop apps says custom URI schemes are no longer supported, in a passage about Chrome apps. If Google refuses the return, the way out is a loopback address with a "Desktop app" client
+- **A real sign-in works.** Tried on the maintainer's Mac at their yes, with a build signed like a release and their own data copied first and put back after. macOS opened Google's page in a Safari window rather than a sheet, and Google took the return to the app (`com.googleusercontent.apps.…:/oauth2redirect`), after its unverified-app warning. About 30 seconds later Settings showed the account and its calendar, and Coming Up listed the next day's three Google Meet calls from it
+- **Not tried yet:** naming a real recording after its event and keeping its guests, choosing among several calendars, and Sign Out
 - **The Google project is unverified:** everyone sees "Google hasn't verified this app" and goes on through Advanced, and at most 100 accounts can ever sign in
 - **The people invited aren't in iCloud sync, the Claude Code helper or the chat's prompt yet.** They are in the export file and a backup
 - **A name found in the call's window after the recording started** is checked against the calendar only when the recording stops
+- **Through Accessibility, a button in a Settings row takes the row's name.** Sign In with Google… reads as "Google Calendar", as Remove, Sync Now, Export… and the other buttons in Settings rows do. Not checked with VoiceOver
 
 ---
 
