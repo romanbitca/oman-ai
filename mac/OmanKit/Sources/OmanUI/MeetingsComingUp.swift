@@ -111,7 +111,7 @@ struct MeetingsComingUp: View {
     }
 
     /// "16:00 – 16:30".
-    static func times(_ event: CalendarEvent) -> String {
+    nonisolated static func times(_ event: CalendarEvent) -> String {
         event.start.formatted(date: .omitted, time: .shortened) + " – " + event.end.formatted(date: .omitted, time: .shortened)
     }
 
@@ -147,11 +147,11 @@ struct MeetingsComingUp: View {
         return minutes <= 60 ? "in \(minutes) min" : nil
     }
 
-    static func title(_ event: CalendarEvent) -> String {
+    nonisolated static func title(_ event: CalendarEvent) -> String {
         event.title.isEmpty ? "No title" : event.title
     }
 
-    static func appName(_ event: CalendarEvent) -> String {
+    nonisolated static func appName(_ event: CalendarEvent) -> String {
         event.callApp?.name ?? "Video call"
     }
 }
