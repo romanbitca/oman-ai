@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — The next meeting in the menu bar
+
+- Branch `claude/project-thread-aunwr2` from `main` at 8c017da, after 0.4.13's notes
+- A second item beside OmanAI's icon: the next call today with its name and how soon it starts, or only how soon; No meetings when none is left today; a recording's time while one runs. Its menu lists today's calls, which join on a click, with Record or Stop, Open Meetings and Meeting Settings. Settings › Meetings › Menu Bar picks Title and Time, Time Only or Off. See DECISIONS.md, W28
+- 1,006 tests pass, 11 of them new, and the Mac and iPhone apps build with no warnings in the files changed. Nothing was shown on screen. Not merged or released
+
+---
+
 ## 2026-12-16 — The Chrome extension for names from Google Meet
 
 - Branch `claude/project-thread-ws7qvc` from `main` after PR 45. No migration, so PR 46's v13 stays as it is; both touch Settings › Meetings, so a small clash is likely there

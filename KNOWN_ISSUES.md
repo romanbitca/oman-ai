@@ -4,6 +4,14 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — The next meeting in the menu bar: what has been tried
+
+Tried with `swift test`: the item's words (in 25 min, at 16:00, Now, No meetings), today's calls up to midnight, a long name cut at 120 points, the symbol alone until the calendar is read, Off, a recording's time, the menu's rows, and the choice kept in Settings. The Mac and iPhone apps build.
+
+Not yet tried, as nothing was shown on screen: the item beside the wave and its width, the red capsule while recording, the menu with real calls, joining a call from it, Record and Stop from it, the minute ticks, the read after the Mac wakes, and VoiceOver. On macOS 14.0 to 14.3 a call's times sit on the same line as its name, since menu subtitles need 14.4; not seen there either. A full menu bar, most of all on a MacBook with a notch, hides the items that don't fit, and a long name makes that likelier; Time Only is the short choice.
+
+---
+
 ## 2026-12-16 — Echo removal and the Firefox extension: what has been tried
 
 Tried with `swift test` only: the echo of a sentence heard a little late and written slightly differently is left out, while two shared words and the same words at another time stay; the Firefox manifest and its folder. Not yet tried: a call on the Mac's speakers, the Firefox extension in Firefox, and the newly added browsers in a call.
