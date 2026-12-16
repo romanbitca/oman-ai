@@ -153,6 +153,28 @@ import Testing
         #expect(harness.voices.files == ["others.wav"], "Only the call's sound is split")
     }
 
+    @Test func theSpeakersTakeTheNamesMeetShowed() async throws {
+        let harness = MeetingHarness()
+        harness.transcriber.setWords(
+            you: [TimedWord("Ready?", start: 0, end: 0.5)],
+            others: [TimedWord("Yes,", start: 1, end: 1.4), TimedWord("ready.", start: 1.5, end: 4), TimedWord("Me", start: 6, end: 7), TimedWord("too.", start: 7, end: 9)]
+        )
+        harness.voices.setVoices([VoiceStretch(voice: "a", start: 0.9, end: 4.1), VoiceStretch(voice: "b", start: 5.9, end: 9.1)])
+        harness.names = FakeMeetNames(relative: [
+            MeetSpeech(name: "Ana Lee", start: .init(timeIntervalSince1970: 1), end: .init(timeIntervalSince1970: 4)),
+            MeetSpeech(name: "Me Myself", start: .init(timeIntervalSince1970: 0), end: .init(timeIntervalSince1970: 9), isSelf: true),
+        ])
+        let controller = harness.makeController()
+        controller.start()
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        let id = try #require(controller.recording?.id)
+        await controller.stop()
+        #expect(await eventually { (try? harness.store.meeting(id: id))?.state == .ready })
+        let turns = try harness.store.turns(ofMeeting: id)
+        #expect(turns.map(\.speaker.name) == ["You", "Ana Lee", "Speaker 2"])
+    }
+
     @Test func withoutTheSpeakerSplitTheOthersStayOneSide() async throws {
         let harness = MeetingHarness()
         harness.transcriber.setWords(you: [], others: [TimedWord("Hi.", start: 1, end: 1.3)])

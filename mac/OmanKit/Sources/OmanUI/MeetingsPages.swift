@@ -363,6 +363,10 @@ private struct MeetingPage: View {
                         MeetingTalkTimeView(times: talk)
                             .padding(.bottom, 16)
                     }
+                    if MeetingNamesHint.applies(to: meeting, turns: model.openTurns, lastHeard: MeetSpeechLog.standard.lastHeard()) {
+                        MeetingNamesHint { model.openSettings() }
+                            .padding(.bottom, 16)
+                    }
                 }
                 content
             }
@@ -783,6 +787,28 @@ private struct MeetingTalkTimeView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Talk time: \(MeetingTalkTime.summary(of: times))")
+    }
+}
+
+/// Under the talk time of a Google Meet call with Speaker 1, 2, 3, while OmanAI's Chrome extension has never been
+/// heard from: it offers the extension, which names them in the next calls.
+struct MeetingNamesHint: View {
+    let openSettings: () -> Void
+
+    nonisolated static func applies(to meeting: Meeting, turns: [MeetingTurn], lastHeard: Date?) -> Bool {
+        meeting.app == .meet && lastHeard == nil && turns.contains { $0.speaker.number != nil }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "person.2.badge.plus")
+                .foregroundStyle(HomePalette.accent)
+            Text("Names for Speaker 1, 2, 3 in your next Meet calls: add the Chrome extension in Settings › Meetings.")
+                .foregroundStyle(HomePalette.dim)
+            Button("Open Settings", action: openSettings)
+                .buttonStyle(.link)
+        }
+        .font(.subheadline)
     }
 }
 

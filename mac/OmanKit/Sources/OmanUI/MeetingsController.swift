@@ -472,7 +472,12 @@ public final class MeetingsController {
                 parts.recorder.deleteSound(of: id)
                 return
             }
-            try parts.store.setTurns(MeetingTurns.build(you: you, others: others, voices: voices), ofMeeting: id)
+            var turns = MeetingTurns.build(you: you, others: others, voices: voices)
+            if let names = parts.names, let meeting = try parts.store.meeting(id: id) {
+                let end = meeting.startedAt.addingTimeInterval(sound.duration)
+                turns = MeetNames.apply(names.speech(from: meeting.startedAt, to: end), to: turns, startedAt: meeting.startedAt)
+            }
+            try parts.store.setTurns(turns, ofMeeting: id)
             change(id) { meeting in
                 meeting.state = .ready
                 meeting.problem = nil

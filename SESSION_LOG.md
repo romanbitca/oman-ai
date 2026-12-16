@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — The Chrome extension for names from Google Meet
+
+- Branch `claude/project-thread-ws7qvc` from `main` after PR 45. No migration, so PR 46's v13 stays as it is; both touch Settings › Meetings, so a small clash is likely there
+- The extension in `mac/ChromeExtension`, the helper `omanai-chrome` in OmanAI.app, Settings › Meetings › Names › Chrome extension, names put on Speaker 1, 2, 3 when the transcript is written, and an offer on a Meet call's page. See DECISIONS.md
+- 952 Swift tests and 6 for the extension pass, and the app builds. Nothing was shown on screen and the extension wasn't loaded in a browser; KNOWN_ISSUES.md lists what's untried. Not merged, not released
+
+---
+
 ## 2026-12-16 — Calendar names (step 4 of the meetings build)
 
 - Google Cloud set up with the maintainer, in their browser: the OmanAI project with the Calendar API; Google Auth Platform with the name OmanAI, External, no logo, and the website and the docs' privacy section as links; two read-only permissions; an iOS client for com.romanbitca.oman. Published, not sent for verification. The maintainer ticked the box for Google's API data policy themself

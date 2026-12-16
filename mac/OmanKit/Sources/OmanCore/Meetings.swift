@@ -402,6 +402,8 @@ public struct MeetingServices {
     public let pictures: (any MeetingPictureStore)?
     /// Takes those pictures. Without it, or without Screen Recording, none are taken.
     public let looker: (any CallWindowLooking)?
+    /// Who Google Meet showed speaking, from OmanAI's Chrome extension, to name Speaker 1, 2, 3.
+    public let names: (any MeetNameSource)?
 
     public init(
         store: any MeetingStore,
@@ -413,7 +415,8 @@ public struct MeetingServices {
         exporter: MeetingExporter? = nil,
         voices: (any MeetingVoiceSplitting)? = nil,
         pictures: (any MeetingPictureStore)? = nil,
-        looker: (any CallWindowLooking)? = nil
+        looker: (any CallWindowLooking)? = nil,
+        names: (any MeetNameSource)? = nil
     ) {
         self.store = store
         self.recorder = recorder
@@ -425,6 +428,7 @@ public struct MeetingServices {
         self.voices = voices
         self.pictures = pictures
         self.looker = looker
+        self.names = names
     }
 }
 

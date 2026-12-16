@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "OmanSync", targets: ["OmanSync"]),
         .library(name: "OmanMCP", targets: ["OmanMCP"]),
         .executable(name: "omanai-mcp", targets: ["omanai-mcp"]),
+        .executable(name: "omanai-chrome", targets: ["omanai-chrome"]),
     ],
     dependencies: [
         // GRDB 7.12.0, pinned to its commit so a release never picks up code nobody chose.
@@ -49,6 +50,8 @@ let package = Package(
         // Claude Code's read-only access to the meetings, as the helper omanai-mcp inside OmanAI.app.
         .target(name: "OmanMCP", dependencies: ["OmanCore", "OmanStorage"]),
         .executableTarget(name: "omanai-mcp", dependencies: ["OmanMCP"]),
+        // The helper Chrome starts for OmanAI's extension, which brings the names of who speaks in Google Meet.
+        .executableTarget(name: "omanai-chrome", dependencies: ["OmanCore"]),
         .testTarget(name: "ClaudeAPITests", dependencies: ["ClaudeAPI"]),
         .testTarget(name: "OmanStorageTests", dependencies: ["OmanStorage"]),
         .testTarget(name: "SystemBridgeTests", dependencies: ["SystemBridge"]),

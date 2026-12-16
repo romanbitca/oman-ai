@@ -288,6 +288,7 @@ final class MeetingHarness {
     /// Google Calendar, which builds without it don't have.
     var calendar: FakeCalendar?
     let people = FakeMeetingPeople()
+    var names: (any MeetNameSource)?
 
     var services: AppServices {
         AppServices(
@@ -304,7 +305,7 @@ final class MeetingHarness {
             customActions: base.customActions,
             meetings: MeetingServices(
                 store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat,
-                voices: voices, pictures: pictures, looker: looker
+                voices: voices, pictures: pictures, looker: looker, names: names
             ),
             calendar: calendar.map { MeetingCalendarServices(calendar: $0, people: people) }
         )
@@ -396,4 +397,20 @@ final class FakeMeetingPeople: MeetingPeopleStore, @unchecked Sendable {
     func setPeople(_ people: [CalendarPerson], ofMeeting id: UUID) throws {
         lock.withLock { stored[id] = people }
     }
+}
+
+/// Meet's speech, given as times from the recording's start (written as seconds since 1970).
+struct FakeMeetNames: MeetNameSource {
+    let relative: [MeetSpeech]
+
+    func speech(from start: Date, to end: Date) -> [MeetSpeech] {
+        relative.map { item in
+            var item = item
+            item.start = start.addingTimeInterval(item.start.timeIntervalSince1970)
+            item.end = start.addingTimeInterval(item.end.timeIntervalSince1970)
+            return item
+        }
+    }
+
+    func lastHeard() -> Date? { nil }
 }

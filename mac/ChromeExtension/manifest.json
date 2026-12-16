@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "OmanAI for Google Meet",
+  "short_name": "OmanAI",
+  "version": "1.0.0",
+  "description": "Puts the names Google Meet shows on Speaker 1, 2, 3 in OmanAI's meeting transcripts. Nothing leaves your Mac.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7sE85Jnn+EhLy/GZFI8tP8j6rhl3959jYJXA0bhmYskqoz77TBp2P+IfFfihD4XhbpyMRna8AJjDE4KXr7imNywkcP+gYn0F77MfY8esqGlHnrhJ6uTobQa48kE9Q34npA0I5Xju2Xil/271bWxM8as6mHk3/66xRwlF3LAXnPcUc2IBfEBo+zxuwUdbyVoCPHYEwf+PeJPX4YBDLSEbp9tc/wyVpIvBOVKRqll8171Ya/tO+3vQ8Xbi/BQBAxXqj2MvPKPQhJ5be9Gx3tb9kopFI9rY1yzDjOkUlhYMB++68Jpe58BaPaWx28jdkBbqLnKf+lXWN+fDH+ug34AeUQIDAQAB",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["speaking.js", "meet.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -4,6 +4,14 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — The Chrome extension for names from Google Meet: what has been tried
+
+Tried with `swift test` and `node --test mac/ChromeExtension/speaking.test.js`: matching names to voices, the helper's messages and files, the manifests for each browser and the extension's id from its key. The built helper answered a hello and kept a stretch, run with a scratch home folder. The app builds.
+
+Not yet tried: loading the extension in a browser (Google Chrome no longer loads an extension from the command line, so even a headless check needs Chromium or Chrome for Testing), and a real Meet call. Whether a tile's speaking indicator changes often enough to be seen, and whether the names are read from the right text, are guesses about Meet's page until then; `localStorage.omanaiDebug = "1"` on the Meet page shows what it finds. Arc, Dia and Ardia reading their manifest folder hasn't been checked either.
+
+---
+
 ## 2026-12-16 — Calendar names: what has been tried
 
 - **A real sign-in works.** Tried on the maintainer's Mac at their yes, with a build signed like a release and their own data copied first and put back after. macOS opened Google's page in a Safari window rather than a sheet, and Google took the return to the app (`com.googleusercontent.apps.…:/oauth2redirect`), after its unverified-app warning. About 30 seconds later Settings showed the account and its calendar, and Coming Up listed the next day's three Google Meet calls from it

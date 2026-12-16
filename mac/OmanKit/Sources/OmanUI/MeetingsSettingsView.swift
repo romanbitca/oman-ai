@@ -52,6 +52,10 @@ struct MeetingsSettingsView: View {
                 MeetingNamesSection(model: model, calendar: calendar)
             }
 
+            Section("Names") {
+                ChromeExtensionRow()
+            }
+
             Section("Screen pictures") {
                 Picker(selection: model.preference(\.meetingPictures)) {
                     ForEach(MeetingPictureTiming.allCases) { timing in

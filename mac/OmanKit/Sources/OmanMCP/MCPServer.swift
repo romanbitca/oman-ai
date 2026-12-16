@@ -91,7 +91,8 @@ public struct MCPServer: Sendable {
             "instructions": """
                 Reads the meeting transcripts OmanAI recorded on this Mac. Use list_meetings or search_meetings to \
                 find a meeting, then get_transcript to read it and get_screen_text for what was on screen. "You" is the Mac's owner; "Speaker 1", "Speaker 2" \
-                and so on are the other voices, told apart by sound, or "Others" when they couldn't be. Times are from \
+                and so on are the other voices, told apart by sound, or "Others" when they couldn't be. A person's name \
+                in their place is the one Google Meet showed for whoever spoke then. Times are from \
                 the meeting's start.
                 """,
         ]

@@ -26,6 +26,10 @@ targets:
       - path: App/AppIcon.icon
         type: file
         buildPhase: resources
+      # The Chrome extension, copied out of the app when it's set up in Settings › Meetings.
+      - path: ChromeExtension
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: OmanKit
         product: OmanCore
@@ -45,6 +49,12 @@ targets:
         product: Sparkle
       # Claude Code's read-only access to the meetings, in Contents/MacOS beside OmanAI.
       - target: omanai-mcp
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
+      # The helper Chrome starts for OmanAI's extension, through native messaging, beside OmanAI too.
+      - target: omanai-chrome
         embed: true
         codeSign: true
         copy:
@@ -107,6 +117,24 @@ targets:
         PRODUCT_NAME: omanai-mcp
         PRODUCT_BUNDLE_IDENTIFIER: com.romanbitca.oman.mcp
         # Built into OmanAI.app only, never installed on its own by an archive.
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        PROVISIONING_PROFILE_SPECIFIER: ""
+  # The helper Chrome starts for OmanAI's extension. Its manifest, written from Settings › Meetings, names it.
+  omanai-chrome:
+    type: tool
+    platform: macOS
+    sources:
+      - path: OmanKit/Sources/omanai-chrome
+    dependencies:
+      - package: OmanKit
+        product: OmanCore
+    settings:
+      base:
+        PRODUCT_NAME: omanai-chrome
+        PRODUCT_BUNDLE_IDENTIFIER: com.romanbitca.oman.chrome
         SKIP_INSTALL: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"

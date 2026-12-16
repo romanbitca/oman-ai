@@ -44,7 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     ),
                     voices: VoiceSplitter(),
                     pictures: database,
-                    looker: CallWindowLooker()
+                    looker: CallWindowLooker(),
+                    names: MeetSpeechLog.standard
                 ),
                 backup: database,
                 calendar: MeetingCalendarServices(
@@ -57,6 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             cloud?.onRemoteChange = { [weak coordinator] in coordinator?.syncedDataChanged() }
             coordinator.onDataImported = { [weak cloud] in cloud?.offerEverything() }
             cloud?.start()
+            // Once the Chrome extension is set up, its copy and the browsers' manifests follow this OmanAI.
+            Task.detached(priority: .utility) { ChromeExtensionSetup.standard().refresh() }
         } catch {
             let alert = NSAlert(error: error)
             alert.messageText = "OmanAI couldn't open its database."
