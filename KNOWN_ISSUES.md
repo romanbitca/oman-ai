@@ -14,6 +14,12 @@ Not yet tried:
 
 A gotcha for temporary drawing tests: with the macOS 27 SDK, `RunLoop.main.run(until:)` doesn't compile inside an async function. Call it from a plain function.
 
+Later on 16 Dec, for 0.4.15, a temporary test showed the real window on the maintainer's Mac (macOS 27.3) with an invented meeting, to take its pictures and click in it with events made in the test. The screen was locked and the display asleep, so both checks above are still not tried. What the run taught:
+- `screencapture -l` writes nothing while the screen is locked ("could not create image from window"), even with Screen Recording allowed. The window can still draw itself, without glass
+- A block that stands in for a getter such as `hasKeyAppearance` must take only `self`. With a second parameter it retains whatever that register holds, and the test crashed in `swift_unknownObjectRetain`. The window was an `NSKVONotifying_NSWindow`, so swapping its class isn't safe either; replace the method on its class
+- Searching the window through Accessibility from inside the test found the turns' words, the title, Copy Transcript, More, the model menu, Settings and the sidebar button, but not Select, the search field, Record or the sidebar's rows
+- The test process ended about 35 ms after a click made in the test on a turn's words, with no crash report and no test summary. Nothing in OmanKit quits the app but Settings' Quit button. The locked screen may play a part; not looked into further
+
 ---
 
 ## 2026-12-16 — The next meeting in the menu bar: what has been tried

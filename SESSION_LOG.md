@@ -4,6 +4,16 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — 0.4.15: screen pictures deleted with their turns on another Mac
+
+- Branch `claude/project-thread-shbuje` again, from `main` at 70bf14c (0.4.14)
+- At the maintainer's request, 0.4.14 was reviewed again without them. A re-read found one bug: when turns are deleted on one Mac, iCloud drops their screen pictures from the meeting, and the Mac that took them deleted their rows but kept their files. Those files are now deleted too, with a test
+- On the maintainer's Mac (macOS 27.3): 1,013 tests pass, 1 of them new, and the Mac and iPhone apps build. The on-screen check of Record and Settings, and of clicks while selecting, couldn't run because the screen was locked; see KNOWN_ISSUES.md
+- Brought in d2ef2e4, the log line for 0.4.10 that was left on `claude/project-thread-cqv13z`
+- `main` fast-forwarded to it, and 0.4.15 tagged from it
+
+---
+
 ## 2026-12-16 — Deleting several turns, and Record apart from Settings
 
 - Branch `claude/project-thread-shbuje` from `main` at 8c017da (0.4.13's notes), moved onto f4b9761 after PR 49
