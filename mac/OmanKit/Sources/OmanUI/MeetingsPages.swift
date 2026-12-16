@@ -321,6 +321,8 @@ private struct MeetingPage: View {
     let layout: HomeLayout
     @Binding var naming: MeetingNaming?
     @State private var hovered: Int?
+    /// Don't Ask Again on the offer of the Chrome extension, kept on this Mac.
+    @AppStorage("meetingNamesHintDismissed") private var namesHintDismissed = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -363,8 +365,9 @@ private struct MeetingPage: View {
                         MeetingTalkTimeView(times: talk)
                             .padding(.bottom, 16)
                     }
-                    if MeetingNamesHint.applies(to: meeting, turns: model.openTurns, lastHeard: MeetSpeechLog.standard.lastHeard()) {
-                        MeetingNamesHint { model.openSettings() }
+                    if !namesHintDismissed,
+                       MeetingNamesHint.applies(to: meeting, turns: model.openTurns, lastHeard: MeetSpeechLog.standard.lastHeard()) {
+                        MeetingNamesHint(openSettings: { model.openSettings() }, dismiss: { namesHintDismissed = true })
                             .padding(.bottom, 16)
                     }
                 }
@@ -794,6 +797,7 @@ private struct MeetingTalkTimeView: View {
 /// heard from: it offers the extension, which names them in the next calls.
 struct MeetingNamesHint: View {
     let openSettings: () -> Void
+    let dismiss: () -> Void
 
     nonisolated static func applies(to meeting: Meeting, turns: [MeetingTurn], lastHeard: Date?) -> Bool {
         meeting.app == .meet && lastHeard == nil && turns.contains { $0.speaker.number != nil }
@@ -807,6 +811,9 @@ struct MeetingNamesHint: View {
                 .foregroundStyle(HomePalette.dim)
             Button("Open Settings", action: openSettings)
                 .buttonStyle(.link)
+            Button("Don't Ask Again", action: dismiss)
+                .buttonStyle(.link)
+                .foregroundStyle(HomePalette.dim)
         }
         .font(.subheadline)
     }
