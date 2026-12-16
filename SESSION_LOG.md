@@ -9,7 +9,7 @@ Date-stamped log of what each work session accomplished.
 - Branch `claude/project-thread-yhrzcw`, after 0.4.16's work on `main` at f07c317
 - `mac/scripts/webstore-zip.sh` writes the store's upload: the extension without its tests and without the manifest's `key`, which the store refuses. Checked: the zip's manifest parses and has no key
 - docs/WEBSTORE.md holds the listing, the privacy answers, the reviewer's notes and how to upload a new version. The docs' heading for the extension names Teams too
-- On the maintainer's Mac, through their browser's command line for agents: a draft item, agijkgcmlihbfpmnjknhmkljfdjdgmam, with the zip, the listing, one 1280 × 800 screenshot of the real meeting page with an invented Teams call, the privacy answers and the reviewer's notes. The maintainer chose to submit it unlisted. Submitting waits for the developer account's contact email, which only the maintainer can add and confirm
+- On the maintainer's Mac, through their browser's command line for agents: a draft item, agijkgcmlihbfpmnjknhmkljfdjdgmam, with the zip, the listing, one 1280 × 800 screenshot of the real meeting page with an invented Teams call, the privacy answers and the reviewer's notes. The maintainer chose to submit it unlisted, added the account's contact email, and it was submitted the same night: Pending review, which Google says can take up to several weeks. It publishes itself, unlisted, once approved
 - The helper's manifest now allows the store's id beside the id of a copy loaded by hand
 
 ---

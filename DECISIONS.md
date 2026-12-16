@@ -1030,7 +1030,7 @@ The maintainer asked for everything left in the spec and PLAN.md to be built and
 
 ## 2026-12-16 — The browser extension in the Chrome Web Store
 
-The maintainer pointed to their Chrome Web Store developer account and chose, on a card, to submit the extension unlisted. The rest is the assistant's.
+The maintainer pointed to their Chrome Web Store developer account and chose, on a card, to submit the extension unlisted. It was submitted on 2026-12-16 and publishes itself once Google approves it. The rest is the assistant's.
 
 - **Unlisted.** Only people with the item's link can install it, and OmanAI is the way in, so the store's search adds little. It can be made public later.
 - **Two ids.** The store refuses a manifest with a `key` and gives its copy an id of its own, agijkgcmlihbfpmnjknhmkljfdjdgmam. The helper's manifest allows both ids (above: "The Web Store gives its own id"), so a copy loaded by hand keeps working. `mac/scripts/webstore-zip.sh` writes the upload, without the key and the tests.
