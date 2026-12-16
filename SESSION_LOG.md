@@ -8,7 +8,8 @@ Date-stamped log of what each work session accomplished.
 
 - Branch `claude/project-thread-aunwr2` from `main` at 8c017da, after 0.4.13's notes
 - A second item beside OmanAI's icon: the next call today with its name and how soon it starts, or only how soon; No meetings when none is left today; a recording's time while one runs. Its menu lists today's calls, which join on a click, with Record or Stop, Open Meetings and Meeting Settings. Settings › Meetings › Menu Bar picks Title and Time, Time Only or Off. See DECISIONS.md, W28
-- 1,006 tests pass, 11 of them new, and the Mac and iPhone apps build with no warnings in the files changed. Nothing was shown on screen. Not merged or released
+- 1,006 tests pass, 11 of them new, and the Mac and iPhone apps build with no warnings in the files changed. Nothing was shown on screen
+- At the maintainer's yes, `main` was fast-forwarded to it, which merged PR 49. 0.4.13's release run was cancelled during the check, as no runner took it, so 0.4.13 never published. Its changes go out in 0.4.14, whose notes cover both; `docs/release-notes/0.4.13.md` stays as written
 
 ---
 
