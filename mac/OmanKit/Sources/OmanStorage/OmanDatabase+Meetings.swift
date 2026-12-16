@@ -219,6 +219,14 @@ extension OmanDatabase: MeetingChatStore {
         }
     }
 
+    public func meetingID(ofChat id: UUID) throws -> UUID? {
+        try writer.read { db in
+            try String.fetchOne(
+                db, sql: "SELECT meeting_id FROM meeting_chat_messages WHERE chat_id = ? LIMIT 1", arguments: [id.uuidString]
+            ).map(Self.uuid(from:))
+        }
+    }
+
     public func deleteChat(id: UUID) throws {
         try writer.write { db in
             try db.execute(sql: "DELETE FROM meeting_chat_messages WHERE chat_id = ?", arguments: [id.uuidString])

@@ -15,8 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installMainMenu()
         do {
             let database = try OmanDatabase.openDefault()
-            // In a build signed for iCloud, styles, actions and settings go through the sync, which notes each change.
-            let cloud = CloudSync.make(styles: database, actions: database, settings: database)
+            // In a build signed for iCloud, styles, actions, settings and meetings go through the sync, which notes each
+            // change.
+            let cloud = CloudSync.make(styles: database, actions: database, settings: database, meetings: database)
+            let meetingStores: any MeetingStore & MeetingChatStore = cloud?.meetingStores ?? database
             let stores: any StyleStore & CustomActionStore & AppSettingsStore = cloud?.stores ?? database
             // One speech service writes dictations and meetings, so a model is loaded once for both.
             let speech = SpeechService()
@@ -34,8 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 customActions: stores,
                 sync: cloud,
                 meetings: MeetingServices(
-                    store: database, recorder: MeetingRecorder(), watcher: CallWatcher(), transcriber: speech,
-                    chats: database, chat: ClaudeClient(usage: database),
+                    store: meetingStores, recorder: MeetingRecorder(), watcher: CallWatcher(), transcriber: speech,
+                    chats: meetingStores, chat: ClaudeClient(usage: database),
                     exporter: MeetingExporter(store: database, ledgerURL: OmanDatabase.meetingExportLedgerURL)
                 ),
                 backup: database
@@ -44,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.coordinator = coordinator
             self.cloud = cloud
             cloud?.onRemoteChange = { [weak coordinator] in coordinator?.syncedDataChanged() }
+            coordinator.onDataImported = { [weak cloud] in cloud?.offerEverything() }
             cloud?.start()
         } catch {
             let alert = NSAlert(error: error)

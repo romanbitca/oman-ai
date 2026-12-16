@@ -1,4 +1,5 @@
 import Foundation
+import OmanCore
 
 /// Decides between what this device has and what comes from iCloud. Each template and action is taken whole, and the
 /// newer change wins. Settings are weighed a field at a time, so a change to one setting on the iPhone doesn't undo a
@@ -100,5 +101,21 @@ public enum SyncMerge {
             result[name] = value == defaults[name] ? unknownDate : unnotedChangeDate
         }
         return result
+    }
+
+    /// A chat continued on two devices keeps every message of both: the same message, as when an answer was still
+    /// arriving, is taken from iCloud. Says whether this device has messages iCloud lacks, so that the chat is sent.
+    public static func mergedChat(local: [MeetingChatMessage], remote: [MeetingChatMessage])
+        -> (messages: [MeetingChatMessage], sendsLocal: Bool)
+    {
+        let remoteIDs = Set(remote.map(\.id))
+        let onlyHere = local.filter { !remoteIDs.contains($0.id) }
+        let messages = (remote + onlyHere).enumerated().sorted { first, second in
+            if first.element.createdAt != second.element.createdAt {
+                return first.element.createdAt < second.element.createdAt
+            }
+            return first.offset < second.offset
+        }.map(\.element)
+        return (messages, !onlyHere.isEmpty)
     }
 }

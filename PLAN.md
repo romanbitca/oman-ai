@@ -271,7 +271,7 @@ Acceptance:
 
 ## W24: Export, backup and sync of meetings [IN PROGRESS]
 
-Step 6 of the meetings build (see DECISIONS.md, 2026-12-15). First part: transcripts written as Markdown files into a folder chosen in Settings. Second part: the backup file, Export Data… and Import Data… in Settings › General › Data. Still to come: meetings, folders and chats in iCloud sync.
+Step 6 of the meetings build (see DECISIONS.md, 2026-12-15). First part: transcripts written as Markdown files into a folder chosen in Settings. Second part: the backup file, Export Data… and Import Data… in Settings › General › Data. Third part: meetings, folders and chats in iCloud sync. Still to come: dictations in iCloud sync.
 
 Acceptance (first part):
 - With Export transcripts on, each ready meeting has a Markdown file in the chosen folder, in a subfolder for its OmanAI folder; Chosen Folders writes only those folders' meetings
@@ -281,6 +281,10 @@ Acceptance (first part):
 Acceptance (second part):
 - Export Data… writes one .omanai file with the parts ticked: settings, styles, actions, dictations, meetings and folders, chats, spending. The API key is never in it
 - Import Data… shows what the file holds and how much is new; importing adds only that, deletes nothing, and settings replace this Mac's only when ticked
+
+Acceptance (third part):
+- With Sync with iCloud on two Macs, a meeting recorded on one appears on the other with its transcript, folder and chats
+- Renaming, moving or deleting a meeting, a folder or a chat on one Mac does the same on the other
 
 ## W25: Screen pictures and Claude Code access [IN PROGRESS]
 

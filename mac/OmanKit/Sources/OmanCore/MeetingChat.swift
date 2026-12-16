@@ -55,6 +55,8 @@ public protocol MeetingChatStore: Sendable {
     func chatMessages(inChat id: UUID) throws -> [MeetingChatMessage]
     func addChatMessage(_ message: MeetingChatMessage, toMeeting meetingID: UUID) throws
     func deleteChat(id: UUID) throws
+    /// The meeting a chat is about, or nil when it has no messages.
+    func meetingID(ofChat id: UUID) throws -> UUID?
 }
 
 /// A question about one meeting, with the chat so far. Only this meeting's transcript is sent.

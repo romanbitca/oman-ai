@@ -881,3 +881,23 @@ The maintainer asked for a backup file with checkboxes that never holds the API 
 - **The setup line adds the helper for every project:** `claude mcp add --scope user omanai -- <path>`. This supersedes the line in "Claude Code reads the meetings through MCP" above; with Claude Code's default scope the helper was there only in the folder the line was run in
 - **The chat's model menu and Settings › Meetings › Chat model follow each other at once,** and a choice in either stays when something else changes in Settings
 - **The helper refuses a day not written as YYYY-MM-DD,** so a filter never quietly answers with every meeting
+
+## 2026-12-16 — How the Chrome extension reaches OmanAI, and how it is installed
+
+The maintainer chose both, in the thread Build meeting sync, speakers and screen pictures.
+
+- **Chrome's native messaging.** Chrome starts a small helper inside OmanAI.app; no network and no open port. OmanAI writes the helper's manifest file for each Chromium browser it finds (Chrome, Arc, Brave, Edge).
+- **Loaded by hand first,** in developer mode, then uploaded to the Chrome Web Store from the maintainer's own developer account.
+
+## 2026-12-16 — Meetings in iCloud sync (W24, third part)
+
+The spec set CloudKit records extending the iCloud sync, not a shared iCloud Drive folder. The details below are the assistant's.
+
+- **Three new kinds of record in the OmanAI zone:** a meeting with its transcript, a meeting folder, and a chat. Everything the person said or wrote is in encrypted fields. A meeting's turns go as one compressed JSON field, so a long meeting stays well under CloudKit's 1 MB a record.
+- **Only a meeting with its transcript syncs.** One being recorded, written or that failed stays on the Mac doing it, and is sent once its transcript is saved.
+- **Meetings and folders follow the templates' rule:** the newer change wins, and a deletion is followed on every device. Deleting a meeting deletes its chats in iCloud too; deleting a folder sends its meetings without it.
+- **Chats merge by message:** a chat continued on two devices keeps every message of both, in time order.
+- **Out of order is fine:** a meeting whose folder hasn't come yet, or a chat whose meeting hasn't, waits and is taken once it has.
+- **No switch of its own:** Sync with iCloud now covers meetings. The iPhone leaves meeting records alone until it has a Meetings list.
+- **Import Data… offers everything to iCloud again,** because the backup writes to the database directly.
+- **Dictations don't sync yet.** The spec lists them; they are a later part.

@@ -4,6 +4,17 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — Meetings in iCloud sync (W24, third part): what has been tried
+
+Tried on the Mac with `swift test`: a meeting, folder and chat written to a record and read back, a 2,000-turn transcript packed under 200 KB, chats merged by message, and which changes are noted to send (5 new tests).
+
+Not yet tried:
+- Two real devices on one iCloud account: no test reaches CloudKit. The records follow the templates' code path, which works.
+- A meeting longer than about 10 hours could pass CloudKit's 1 MB a record; it would then stay on its Mac with "Something is too large for iCloud".
+- Two Macs that both export transcripts into the same Google Drive folder each write the same file, which Drive may keep twice.
+
+---
+
 ## 2026-12-16 — PR 42 (steps 3 to 7 of the meetings build) tested on the maintainer's Mac
 
 Tested with a build signed like a release, on the maintainer's own data, copied first and put back after, through Accessibility only.

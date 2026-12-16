@@ -89,6 +89,10 @@ final class FakeMeetingChatStore: MeetingChatStore, @unchecked Sendable {
         lock.withLock { stored.map(\.message).filter { $0.chatID == id } }
     }
 
+    func meetingID(ofChat id: UUID) throws -> UUID? {
+        lock.withLock { stored.first { $0.message.chatID == id }?.meeting }
+    }
+
     func addChatMessage(_ message: MeetingChatMessage, toMeeting meetingID: UUID) throws {
         lock.withLock {
             if let index = stored.firstIndex(where: { $0.message.id == message.id }) {
