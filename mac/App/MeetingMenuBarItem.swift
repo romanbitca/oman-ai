@@ -15,6 +15,13 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
     private var wakeObserver: (any NSObjectProtocol)?
     /// What the item shows now.
     private(set) var label = MeetingMenuBar.Label.hidden
+    /// The recording's time is on OmanAI's icon, as the item had no room beside the notch, until the recording ends.
+    private var recordingOnIcon = false
+    /// What the menu bar adds around the button's content, as last measured: 8 points on each side in macOS 27.
+    private var padding: CGFloat = 16
+    private var measureTask: Task<Void, Never>?
+    /// Called when the recording's time moves to OmanAI's icon, so that the icon shows it.
+    var recordingMovedToIcon: @MainActor () -> Void = {}
     /// Opens OmanAI's window on All Meetings, OmanAI's window on one meeting, and Settings on its Meetings page.
     var openMeetings: @MainActor () -> Void = {}
     var openMeeting: @MainActor (UUID) -> Void = { _ in }
@@ -47,7 +54,7 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
 
     /// Whether the item shows how long a recording has run, so that OmanAI's icon doesn't show it too.
     var showsRecording: Bool {
-        if case .recording = label { return true }
+        if case .recording = label, !recordingOnIcon { return true }
         return false
     }
 
@@ -112,11 +119,59 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
 
     // MARK: Drawing
 
-    private func show(_ label: MeetingMenuBar.Label) {
+    /// Shows a label, or the next call without its name, or for a recording, hides the item and hands the time to
+    /// OmanAI's icon, as the room beside the notch allows. A MacBook's menu bar hides an item that reaches the notch,
+    /// and a call's own items, such as Zoom's and the microphone's, push this one there.
+    /// - Parameter measured: whether the menu bar has laid out what was drawn last, so that its room is known.
+    private func show(_ label: MeetingMenuBar.Label, measured: Bool = false) {
         guard label != .hidden, let button = statusItem.button else {
             statusItem.isVisible = false
             return
         }
+        if case .recording = label {
+            guard !recordingOnIcon else {
+                statusItem.isVisible = false
+                return
+            }
+        } else {
+            recordingOnIcon = false
+        }
+        if measured, let window = button.window, window.frame.width > 0 {
+            padding = min(max(window.frame.width - button.intrinsicContentSize.width, 0), 32)
+        }
+        let placement = MeetingMenuBar.placement(of: label, room: room()) { candidate in
+            draw(candidate, in: button)
+            return button.intrinsicContentSize.width + padding
+        }
+        switch placement {
+        case .item(let shown):
+            draw(shown, in: button)
+            statusItem.isVisible = true
+            if !measured { measureSoon() }
+        case .icon:
+            recordingOnIcon = true
+            statusItem.isVisible = false
+            recordingMovedToIcon()
+        }
+    }
+
+    /// The room left of the item's right edge up to the notch, while the item is in the menu bar.
+    private func room() -> CGFloat? {
+        guard statusItem.isVisible, let window = statusItem.button?.window else { return nil }
+        return MeetingMenuBar.room(itemFrame: window.frame, besideNotch: window.screen?.auxiliaryTopRightArea)
+    }
+
+    /// Looks again once the menu bar has laid the item out, as only then is its place known.
+    private func measureSoon() {
+        measureTask?.cancel()
+        measureTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let self else { return }
+            self.show(self.label, measured: true)
+        }
+    }
+
+    private func draw(_ label: MeetingMenuBar.Label, in button: NSStatusBarButton) {
         if case .recording(let clock) = label {
             button.image = Self.recordingImage(clock: clock)
             button.title = ""
@@ -134,7 +189,6 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
         }
         button.toolTip = MeetingMenuBar.help(of: label)
         button.setAccessibilityLabel(MeetingMenuBar.spoken(label))
-        statusItem.isVisible = true
     }
 
     /// The menu bar's font, with figures of one width so that the time doesn't jitter.

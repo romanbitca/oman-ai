@@ -4,6 +4,28 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — Trying 0.4.16 in the real app on the maintainer's Mac: what was found
+
+Tried on the maintainer's Mac (macOS 27.3) at their request while they were away, in the installed app, updated from 0.4.10 to 0.4.15 and then to 0.4.16 through its own updater, which worked both times. With invented content: a recorded two-person meeting; selecting and deleting turns with real clicks (Shift-click selects a range, ⌘⌫ asks "Delete 3 turns?", Cancel and Delete work, the turns left keep their times and talk time is counted again); renaming both speakers and the meeting; a question to the meeting chat (Haiku 5.5: a right answer whose times jump to their turns); the Ask bar's microphone turning red and back. A solo Zoom call: the call line offered Record, showed "Recording 00:01" with Stop, hid itself, and after the call said "Transcript ready" with Copy; the window's toolbar showed Stop with the time.
+
+Found and fixed in 0.4.17 (DECISIONS.md, 2026-12-17): Zoom's home window in screen pictures, the recording's time hidden behind the notch, and More drawn empty.
+
+Found and not fixed:
+- **Zoom's own controls count toward the 20 words** that make a look at a call app's window worth keeping. The meeting window of the solo call read 25 words (Audio, Video, Participants, Chat, React, Share, Host tools, More and End, with "Upgrade to Pro" and "Not hearing anything? Turn up volume") and was kept with nothing shared. More people add their names, so Zoom calls will keep a few pictures of faces. A fix could leave the window's top and bottom bars out of the count; it needs a call in which someone shares, to tune
+- **Some controls have no name for Accessibility:** the meeting list's rows, Select, Stop, the turns' circles, and the call line's buttons, which SwiftUI labels yet System Events lists as "button" without a name. Not checked with VoiceOver
+- **Open Meetings, chosen through Accessibility** in the meeting item's menu, opens OmanAI's window behind the app in front. A real click on the menu wasn't tried, so this may only be how Accessibility actions activate apps
+- **The first click on OmanAI's window while another app is in front only brings it forward,** as macOS does for most windows, so a turn takes a second click
+- **A browser keeps the helper it started.** Ardia was still talking to an omanai-chrome started hours before from a test build in a temporary folder, though every browser's manifest names /Applications/OmanAI.app. Reloading the extension, or restarting the browser, starts the installed one
+
+Gotchas for driving the app:
+- `Text(Image(systemName:))` in a menu's label drew nothing on macOS 27 in an app built with the macOS 26.5 SDK. A character such as "⋯" draws
+- A click posted with `CGEvent` and `.maskShift` from the HID state left Shift down for every later event, so plain clicks extended the selection. Post a Shift-up `flagsChanged` after it
+- Zoom stopped answering Accessibility for minutes after a query of its meeting window's `entire contents`, and System Events was relaunched. Clicks at points first checked with an Accessibility hit test still worked
+- On macOS 27 a status item is no window of its app in `CGWindowListCopyWindowInfo`, but its button's `window.frame` says where the menu bar placed it, also when the notch hides it: an item behind the notch starts left of `NSScreen.auxiliaryTopRightArea.minX`. The menu bar adds 8 points on each side of the button's intrinsic width, and keeps an item's right edge when its width changes
+- When Zoom's meeting window is minimized or the call has ended, `CGWindowListCopyWindowInfo` lists Zoom's home window, "Zoom Workplace", as its largest on screen
+
+---
+
 ## 2026-12-16 — The rest of the meetings build, Teams on the web first: what has been tried
 
 Tried on the maintainer's Mac (macOS 27.3) with `swift test`: 1,035 tests pass, among them renaming a speaker, the people invited in sync, chat and Claude Code, the share log and its pictures, dictations in iCloud, screen pictures in the backup file, the Ask bar's microphone with a made-up dictation, the iPhone's Meetings list and Teams' window titles. The browser extension's 13 tests pass, and teams.js ran in a made-up Teams page under jsdom: names from a name tag, a label and plain text, and the person's own share with its pictures. The live meeting-chat test passed, 8 answers of 8. The Mac and iPhone apps build, with the iPhone's controls extension inside. A meeting page with a renamed speaker, and the chat's Ask bar with the microphone idle and listening, were drawn off screen, light and dark, and look as intended.

@@ -12,7 +12,9 @@ import Testing
         ]
     }
 
-    private let bundles: [Int32: String] = [1: "com.google.Chrome", 2: "us.zoom.xos", 3: "com.apple.Notes", 4: "com.apple.Safari"]
+    private let bundles: [Int32: String] = [
+        1: "com.google.Chrome", 2: "us.zoom.xos", 3: "com.apple.Notes", 4: "com.apple.Safari", 5: "com.microsoft.teams2",
+    ]
 
     @Test func inABrowserTheMeetingsWindowIsPictured() {
         let call = DetectedCall(app: .meet, title: nil, soundSources: ["com.google.Chrome"])
@@ -26,13 +28,25 @@ import Testing
     }
 
     @Test func aCallAppsLargestWindowIsPictured() {
-        let call = DetectedCall(app: .zoom, title: nil, soundSources: ["us.zoom"])
+        let call = DetectedCall(app: .teams, title: nil, soundSources: ["com.microsoft.teams"])
         let windows = [
-            window(20, pid: 2, width: 300, height: 200),
-            window(21, pid: 2, width: 1400, height: 900),
-            window(22, pid: 2, width: 100, height: 60),
+            window(20, pid: 5, width: 300, height: 200),
+            window(21, pid: 5, width: 1400, height: 900),
+            window(22, pid: 5, width: 100, height: 60),
         ]
         #expect(CallWindowLooker.callWindowID(in: windows, for: call) { bundles[$0] } == 21)
+    }
+
+    /// Zoom's home window, with the person's calendar and chats, was pictured on 17 December 2026 once the call
+    /// ended and while its meeting window was minimized.
+    @Test func inZoomOnlyTheMeetingWindowIsPictured() {
+        let call = DetectedCall(app: .zoom, title: nil, soundSources: ["us.zoom"])
+        let home = window(40, pid: 2, title: "Zoom Workplace", width: 1600, height: 1000)
+        let meeting = window(41, pid: 2, title: "Zoom Meeting", width: 1318, height: 1083)
+        let webinar = window(42, pid: 2, title: "Zoom ウェビナー", width: 900, height: 700)
+        #expect(CallWindowLooker.callWindowID(in: [home, meeting], for: call) { bundles[$0] } == 41)
+        #expect(CallWindowLooker.callWindowID(in: [home], for: call) { bundles[$0] } == nil)
+        #expect(CallWindowLooker.callWindowID(in: [home, webinar], for: call) { bundles[$0] } == 42)
     }
 
     @Test func safarisCallIsHeardInWebKitAndSeenInSafari() {

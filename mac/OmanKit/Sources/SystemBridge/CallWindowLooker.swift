@@ -48,7 +48,8 @@ public struct CallWindowLooker: CallWindowLooking {
     }
 
     /// The window to picture, front to back as `CGWindowListCopyWindowInfo` lists them: for a browser, the first
-    /// whose title is the meeting; for a call app, its largest.
+    /// whose title is the meeting; for a call app, its largest. In Zoom, only its meeting window: none while that is
+    /// minimized or gone, as its home window, with the person's calendar and chats, isn't the call.
     static func callWindowID(
         in windows: [[String: Any]],
         for call: DetectedCall,
@@ -67,6 +68,10 @@ public struct CallWindowLooker: CallWindowLooking {
                 let title = window["kCGWindowName"] as? String ?? ""
                 if CallApps.meeting(inWindowTitle: title) != nil { return id }
                 continue
+            }
+            if let titles = CallApps.callWindowTitles(of: call.app) {
+                let title = (window["kCGWindowName"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard titles.contains(title) else { continue }
             }
             if best == nil || area > best?.area ?? 0 { best = (id, area) }
         }

@@ -147,6 +147,40 @@ public enum MeetingMenuBar {
         }
     }
 
+    /// Where a label goes, by the room the menu bar leaves the item.
+    public enum Placement: Equatable, Sendable {
+        /// The item shows this label: the one asked for, or the next call without its name.
+        case item(Label)
+        /// The recording's time goes on OmanAI's icon instead, and the item is hidden.
+        case icon
+    }
+
+    /// How wide the item may be, in points: from its right edge to the notch, as status items fill the menu bar from
+    /// the right and one that reaches the notch is hidden behind it or the menu bar's overflow. Nil when nothing
+    /// limits it: a screen without a notch, or an item not yet laid out.
+    /// - Parameters:
+    ///   - itemFrame: the item's window, in screen points.
+    ///   - besideNotch: the screen's `auxiliaryTopRightArea`, the menu bar's part right of the notch.
+    public static func room(itemFrame: CGRect, besideNotch: CGRect?) -> CGFloat? {
+        guard let besideNotch, itemFrame.width > 0 else { return nil }
+        return itemFrame.maxX - besideNotch.minX
+    }
+
+    /// Where a label goes when the item has `room`: a next call whose name doesn't fit shows its time only, and a
+    /// recording that doesn't fit moves to OmanAI's icon, so that it is never hidden. `width` gives how wide the item
+    /// is with a label.
+    public static func placement(of label: Label, room: CGFloat?, width: (Label) -> CGFloat) -> Placement {
+        guard let room else { return .item(label) }
+        switch label {
+        case .next(let event, let when, true) where width(label) > room:
+            return .item(.next(event, when: when, showsTitle: false))
+        case .recording where width(label) > room:
+            return .icon
+        default:
+            return .item(label)
+        }
+    }
+
     /// The name cut short with "…", at a character, so that it is at most `width` wide.
     static func shortened(_ title: String, to width: CGFloat, measure: (String) -> CGFloat) -> String {
         guard measure(title) > width else { return title }

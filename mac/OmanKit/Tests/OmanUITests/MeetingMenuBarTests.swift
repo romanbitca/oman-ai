@@ -121,6 +121,37 @@ private func measure(_ text: String) -> CGFloat {
             == "No title in 10 min")
     }
 
+    /// On 17 December 2026 a Zoom call's own items pushed the recording's time behind a MacBook's notch, so that
+    /// nothing in the menu bar showed the call was recorded.
+    @Test func whatHasNoRoomBesideTheNotchIsShortenedOrMovesToTheIcon() {
+        let besideNotch = CGRect(x: 956.5, y: 1085, width: 771.5, height: 32)
+        let item = CGRect(x: 1069, y: 1084, width: 90, height: 33)
+        #expect(MeetingMenuBar.room(itemFrame: item, besideNotch: besideNotch) == 202.5)
+        #expect(MeetingMenuBar.room(itemFrame: item, besideNotch: nil) == nil, "No notch, no limit")
+        #expect(MeetingMenuBar.room(itemFrame: .zero, besideNotch: besideNotch) == nil, "Not laid out yet")
+
+        let next = call("a", "Design sync with the platform team", from: 25, to: 55)
+        let named = MeetingMenuBar.Label.next(next, when: .inMinutes(25), showsTitle: true)
+        let unnamed = MeetingMenuBar.Label.next(next, when: .inMinutes(25), showsTitle: false)
+        let recording = MeetingMenuBar.Label.recording(clock: "12:48")
+        let width: (MeetingMenuBar.Label) -> CGFloat = { label in
+            switch label {
+            case .next(_, _, true): 190
+            case .next: 80
+            case .recording: 70
+            default: 33
+            }
+        }
+        #expect(MeetingMenuBar.placement(of: named, room: 200, width: width) == .item(named))
+        #expect(MeetingMenuBar.placement(of: named, room: 120, width: width) == .item(unnamed))
+        #expect(MeetingMenuBar.placement(of: named, room: nil, width: width) == .item(named))
+        #expect(MeetingMenuBar.placement(of: unnamed, room: 40, width: width) == .item(unnamed))
+        #expect(MeetingMenuBar.placement(of: recording, room: 70, width: width) == .item(recording))
+        #expect(MeetingMenuBar.placement(of: recording, room: 40, width: width) == .icon)
+        #expect(MeetingMenuBar.placement(of: recording, room: -30, width: width) == .icon)
+        #expect(MeetingMenuBar.placement(of: .noMeetings, room: -30, width: width) == .item(.noMeetings))
+    }
+
     @Test func theMenuListsTodaysCallsWithTheirTimesAndApps() {
         let standup = call("standup", "Stand-up", from: -5, to: 10)
         let sync = call("sync", "Design sync", from: 25, to: 55)

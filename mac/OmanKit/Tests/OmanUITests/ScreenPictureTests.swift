@@ -241,6 +241,32 @@ final class FakeShares: MeetShareSource, @unchecked Sendable {
         #expect(await eventually { !pictures.deletedBefore.isEmpty }, "Old pictures are deleted once a meeting is written")
     }
 
+    @Test func nothingIsPicturedOnceTheCallsAppLetsGoOfTheMicrophone() async throws {
+        let looker = FakeLooker()
+        let pictures = FakePictureStore()
+        let harness = harness(looker, pictures)
+        let controller = harness.makeController()
+        controller.pictureInterval = .milliseconds(10)
+        controller.callEndDelay = .seconds(60)
+        controller.start()
+        harness.watcher.report(Self.call)
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        #expect(await eventually { looker.calls.count >= 2 })
+
+        harness.watcher.report(nil)
+        let looked = looker.calls.count
+        looker.setLooks([ScreenLook(jpeg: Data([9]), text: Self.slide)])
+        try await Task.sleep(for: .milliseconds(100))
+        // One look may have begun before the microphone was let go.
+        #expect(looker.calls.count <= looked + 1)
+        #expect(pictures.added.isEmpty)
+
+        harness.watcher.report(Self.call)
+        #expect(await eventually { looker.calls.count > looked + 1 }, "Looking goes on when the call comes back")
+        await controller.stop()
+    }
+
     @Test func withPicturesOffOrNoScreenRecordingNothingIsLookedAt() async throws {
         for setup in [0, 1] {
             let looker = FakeLooker()

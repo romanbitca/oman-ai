@@ -89,6 +89,12 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             item.openMeetings = { [weak self] in self?.openAllMeetings() }
             item.openMeeting = { [weak self] id in self?.openMeeting(id) }
             item.openSettings = { [weak self] in self?.openMeetingSettings() }
+            // A recording's time with no room beside the notch goes on the icon. A dictation keeps the icon, and
+            // hands the time back when it ends.
+            item.recordingMovedToIcon = { [weak self] in
+                guard let self, self.dictation?.isActive != true else { return }
+                self.showRestingIcon()
+            }
             meetingItem = item
         }
         NotificationCenter.default.addObserver(

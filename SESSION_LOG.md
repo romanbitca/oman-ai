@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.17: what trying 0.4.16 on the maintainer's Mac found
+
+- Branch `claude/project-thread-x0o5xi`, from `main` at 024c765
+- At the maintainer's request, the installed app was updated through its own updater (0.4.10 to 0.4.15, then 0.4.16, whose publish job had waited for a runner and was run again) and tried with invented content and a solo Zoom call. What worked, what didn't and what was tried: KNOWN_ISSUES.md, 2026-12-17
+- Fixed: screen pictures in Zoom only of its meeting window, and none while the call's app has let go of the microphone; a recording's time with no room beside the notch moves to OmanAI's icon, and a next call's name with no room gives way to its time; More's "⋯" drawn as a character. DECISIONS.md, 2026-12-17
+- On the maintainer's Mac (macOS 27.3): 1,038 tests pass, 3 of them new, and the Mac app builds
+
+---
+
 ## 2026-12-16 — The browser extension in the Chrome Web Store
 
 - Branch `claude/project-thread-yhrzcw`, after 0.4.16's work on `main` at f07c317

@@ -348,6 +348,9 @@ public final class MeetingsController {
     }
 
     private func lookAtCall(with looker: any CallWindowLooking, timing: MeetingPictureTiming) async {
+        // Not once the call's app lets go of the microphone, while the recording waits to see whether the call
+        // ended: what the app shows then, such as Zoom's home with the person's calendar, isn't the call.
+        guard callEndTask == nil else { return }
         guard let active = recording, parts?.pictures != nil, let call = active.call ?? self.call else { return }
         let look: ScreenLook?
         var fewest = ScreenText.fewestWords

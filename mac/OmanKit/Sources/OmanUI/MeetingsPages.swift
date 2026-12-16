@@ -1061,7 +1061,9 @@ private struct MeetingMoreMenu: View {
             MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
         } label: {
             // As text, so the button is as tall as Copy Transcript beside it; the symbol alone made a thin pill.
-            Text(Image(systemName: "ellipsis"))
+            // The midline ellipsis "⋯" as a character: a symbol inside the text drew an empty button on macOS 27
+            // in an app built with the macOS 26 SDK, as releases are.
+            Text(verbatim: "\u{22EF}")
         }
         .menuStyle(.button)
         .buttonStyle(.bordered)

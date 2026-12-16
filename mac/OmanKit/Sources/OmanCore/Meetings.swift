@@ -582,6 +582,21 @@ public enum CallApps {
         return nil
     }
 
+    /// The titles of the window that holds the call, for an app whose other windows can be larger, as Zoom's home
+    /// window is, with the person's calendar and chats. Nil for an app whose largest window is its call.
+    public static func callWindowTitles(of app: MeetingApp) -> Set<String>? {
+        app == .zoom ? zoomCallWindows : nil
+    }
+
+    /// Zoom's meeting and webinar windows, in each of Zoom's languages, as its own strings name them.
+    static let zoomCallWindows: Set<String> = [
+        "Zoom Meeting", "Zoom Webinar", "Zoom-Webinar", "Reunión de Zoom", "Seminario web de Zoom", "Réunion Zoom",
+        "Webinaire Zoom", "Riunione Zoom", "Webinar Zoom", "Zoom ミーティング", "Zoom ウェビナー", "Zoom 회의",
+        "Zoom 웨비나", "Zoom-vergadering", "Spotkanie Zoom", "Webinar w Zoomie", "Reunião Zoom", "Конференция Zoom",
+        "Вебинар Zoom", "Zoom-möte", "Zoom Toplantısı", "Zoom Web Semineri", "Cuộc họp Zoom",
+        "Hội thảo trực tuyến Zoom", "Zoom会议", "Zoom网络研讨会", "Zoom會議", "Zoom網路研討會",
+    ]
+
     /// A Meet call's code, such as "abc-defg-hij", says nothing about the call.
     private static func meetName(_ name: String) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
