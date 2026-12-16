@@ -75,10 +75,14 @@ public enum MeetingExport {
         return cleaned.isEmpty ? fallback : cleaned
     }
 
-    /// The file's text: the title, when it was, how long, in which app and who talked how long, then each turn with its
-    /// time.
+    /// The file's text: the title, when it was, how long, in which app, who was invited and who talked how long, then
+    /// each turn with its time.
     public static func markdown(
-        of meeting: Meeting, turns: [MeetingTurn], timeZone: TimeZone = .current, locale: Locale = .current
+        of meeting: Meeting,
+        turns: [MeetingTurn],
+        people: [CalendarPerson] = [],
+        timeZone: TimeZone = .current,
+        locale: Locale = .current
     ) -> String {
         var lines = ["# \(meeting.title)", ""]
         let date = Date.FormatStyle(date: .long, time: .omitted, locale: locale, timeZone: timeZone)
@@ -93,6 +97,9 @@ public enum MeetingExport {
         }
         if let app = meeting.app, app != .mac {
             lines.append("- App: \(app.name)")
+        }
+        if !people.isEmpty {
+            lines.append("- People: \(people.map(\.displayName).joined(separator: ", "))")
         }
         let talk = MeetingTalkTime.of(turns)
         if !talk.isEmpty {
@@ -135,13 +142,21 @@ public actor MeetingExporter {
     }
 
     private let store: any MeetingStore
+    private let people: (any MeetingPeopleStore)?
     private let ledgerURL: URL
     private let timeZone: TimeZone
     private let locale: Locale
     private var files: FileManager { .default }
 
-    public init(store: any MeetingStore, ledgerURL: URL, timeZone: TimeZone = .current, locale: Locale = .current) {
+    public init(
+        store: any MeetingStore,
+        people: (any MeetingPeopleStore)? = nil,
+        ledgerURL: URL,
+        timeZone: TimeZone = .current,
+        locale: Locale = .current
+    ) {
         self.store = store
+        self.people = people
         self.ledgerURL = ledgerURL
         self.timeZone = timeZone
         self.locale = locale
@@ -172,7 +187,10 @@ public actor MeetingExporter {
                 let turns = try store.turns(ofMeeting: meeting.id)
                 guard !turns.isEmpty else { continue }
                 let path = freePath(for: meeting, in: folders, taken: &taken)
-                let text = MeetingExport.markdown(of: meeting, turns: turns, timeZone: timeZone, locale: locale)
+                let invited = (try? people?.people(ofMeeting: meeting.id)) ?? []
+                let text = MeetingExport.markdown(
+                    of: meeting, turns: turns, people: invited, timeZone: timeZone, locale: locale
+                )
                 let fingerprint = MeetingExport.fingerprint(text)
                 let url = root.appendingPathComponent(path)
                 let old = ledger.entries[meeting.id]

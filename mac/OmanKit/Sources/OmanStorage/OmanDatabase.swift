@@ -256,6 +256,18 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 CREATE INDEX meeting_chat_messages_meeting ON meeting_chat_messages(meeting_id);
                 """)
         }
+        migrator.registerMigration("v13-meeting-people") { db in
+            // The people invited to a meeting's calendar event, in the calendar's order.
+            try db.execute(sql: """
+                CREATE TABLE meeting_people (
+                    meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+                    position INTEGER NOT NULL,
+                    name TEXT,
+                    email TEXT NOT NULL,
+                    PRIMARY KEY (meeting_id, position)
+                );
+                """)
+        }
         return migrator
     }
 

@@ -244,6 +244,8 @@ public struct AppServices {
     public let meetings: MeetingServices?
     /// Writes and reads backup files, in Settings › General › Data.
     public let backup: (any DataBackingUp)?
+    /// Names meetings after their events in Google Calendar, on the Mac.
+    public let calendar: MeetingCalendarServices?
 
     public init(
         writing: any WritingService,
@@ -259,7 +261,8 @@ public struct AppServices {
         customActions: (any CustomActionStore)? = nil,
         sync: (any CloudSyncing)? = nil,
         meetings: MeetingServices? = nil,
-        backup: (any DataBackingUp)? = nil
+        backup: (any DataBackingUp)? = nil,
+        calendar: MeetingCalendarServices? = nil
     ) {
         self.writing = writing
         self.styles = styles
@@ -275,5 +278,6 @@ public struct AppServices {
         self.sync = sync
         self.meetings = meetings
         self.backup = backup
+        self.calendar = calendar
     }
 }

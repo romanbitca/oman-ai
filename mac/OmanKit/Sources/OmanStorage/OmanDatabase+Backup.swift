@@ -88,7 +88,7 @@ extension OmanDatabase: DataBackingUp {
         .styles: ["styles", "style_samples"],
         .actions: ["custom_actions"],
         .dictations: ["dictations", "dictation_counts"],
-        .meetings: ["meeting_folders", "meetings", "meeting_turns"],
+        .meetings: ["meeting_folders", "meetings", "meeting_turns", "meeting_people"],
         .chats: ["meeting_chat_messages"],
         .spending: ["api_usage", "writing_actions"],
     ]
@@ -252,8 +252,8 @@ extension OmanDatabase: DataBackingUp {
         return counts
     }
 
-    /// Adds the rows that aren't here and returns them. Only columns this table has are written; a turn or a chat
-    /// whose meeting isn't here is skipped, and a meeting whose folder isn't here goes in no folder.
+    /// Adds the rows that aren't here and returns them. Only columns this table has are written; a turn, a chat or a
+    /// person whose meeting isn't here is skipped, and a meeting whose folder isn't here goes in no folder.
     private static func insert(
         _ rows: [[String: BackupValue]], into table: String, db: Database
     ) throws -> [[String: BackupValue]] {
@@ -261,7 +261,7 @@ extension OmanDatabase: DataBackingUp {
         var added: [[String: BackupValue]] = []
         for var row in rows {
             row = row.filter { columns.contains($0.key) }
-            if table == "meeting_turns" || table == "meeting_chat_messages" {
+            if ["meeting_turns", "meeting_chat_messages", "meeting_people"].contains(table) {
                 guard let meeting = row["meeting_id"],
                       try Bool.fetchOne(
                           db, sql: "SELECT EXISTS(SELECT 1 FROM meetings WHERE id = ?)",

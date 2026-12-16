@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — Calendar names (step 4 of the meetings build)
+
+- Google Cloud set up with the maintainer, in their browser: the OmanAI project with the Calendar API; Google Auth Platform with the name OmanAI, External, no logo, and the website and the docs' privacy section as links; two read-only permissions; an iOS client for com.romanbitca.oman. Published, not sent for verification. The maintainer ticked the box for Google's API data policy themself
+- Branch `claude/project-thread-6ij5u5`, from `main` at 36aefba: the Google sign-in and calendar reading (SystemBridge), matching an event to a call and finding call links (OmanCore), the people invited in a new table (migration v13), Settings › Meetings › Names, Coming Up over All Meetings, the people on a meeting's page and in the export file, and the docs, with a Google Calendar entry in Privacy and data
+- 932 tests pass, 37 of them new, and the app builds. Coming Up, Settings › Names and a meeting's page were drawn off-screen in light and dark and compared with boards 3 and 8
+- Not tried with a real Google account. Not merged or released
+
+---
+
 ## 2026-12-16 — PR 42 tested on the Mac, and what broke fixed
 
 - 0.4.11 is the fix below: `main` fast-forwarded to it and the tag pushed, at the maintainer's word. The Release run's build waited 15 minutes for one of GitHub's Mac runners and was cancelled; started again, it waits for one

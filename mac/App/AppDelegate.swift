@@ -36,9 +36,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 meetings: MeetingServices(
                     store: database, recorder: MeetingRecorder(), watcher: CallWatcher(), transcriber: speech,
                     chats: database, chat: ClaudeClient(usage: database),
-                    exporter: MeetingExporter(store: database, ledgerURL: OmanDatabase.meetingExportLedgerURL)
+                    exporter: MeetingExporter(store: database, people: database, ledgerURL: OmanDatabase.meetingExportLedgerURL)
                 ),
-                backup: database
+                backup: database,
+                calendar: MeetingCalendarServices(
+                    calendar: GoogleCalendar(secrets: KeychainSecretStore(account: "google-calendar")), people: database
+                )
             )
             let coordinator = MenuBarCoordinator(services: services)
             self.coordinator = coordinator

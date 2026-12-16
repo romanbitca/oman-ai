@@ -48,6 +48,9 @@ struct MeetingsSettingsView: View {
                     SettingsError(text: error)
                 }
             }
+            if let calendar = model.meetingCalendar {
+                MeetingNamesSection(model: model, calendar: calendar)
+            }
 
             Section("Chat") {
                 Picker(selection: Binding(

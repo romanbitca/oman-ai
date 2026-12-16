@@ -475,6 +475,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     func openSettings() {
         dismissPanel()
         let model = settingsModel ?? SettingsViewModel(services: services)
+        model.meetingCalendar = meetings?.calendar
         settingsModel = model
         // Before the window is made, so that it opens at the height of what its first page holds.
         model.reload()

@@ -60,6 +60,9 @@ private struct MeetingsList: View {
                     folderChips
                 }
                 MeetingsNotice(model: model)
+                if let calendar = model.meetingsController?.calendar, showsComingUp {
+                    MeetingsComingUp(calendar: calendar)
+                }
                 sheet
                 if let error = model.error {
                     Text(error).font(.callout).foregroundStyle(.red)
@@ -71,6 +74,12 @@ private struct MeetingsList: View {
             .frame(maxWidth: HomeMetrics.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
+        .task { await model.meetingsController?.calendar?.followComingUp() }
+    }
+
+    /// Coming Up shows over All Meetings, not over a folder or a search.
+    private var showsComingUp: Bool {
+        model.meetingFolder == nil && model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var countText: String {
@@ -346,6 +355,7 @@ private struct MeetingPage: View {
                 .padding(.bottom, 14)
                 MeetingHeading(model: model, meeting: meeting, detail: MeetingsUI.when(meeting, model: model))
                     .padding(.bottom, 18)
+                MeetingPeopleLine(model: model, meetingID: meeting.id)
                 if meeting.state == .ready {
                     let talk = MeetingTalkTime.of(model.openTurns)
                     if !talk.isEmpty {
@@ -572,6 +582,7 @@ private struct MeetingRecordingPage: View {
                         }
                     }
                     .padding(.bottom, 18)
+                    MeetingPeopleLine(model: model, meetingID: meeting.id)
                     if recording.isLive {
                         liveText
                     } else {

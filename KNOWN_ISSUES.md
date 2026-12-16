@@ -4,6 +4,16 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — Calendar names: what isn't tried yet
+
+- **No real sign-in yet.** The Google client is tested against a stand-in for Google, with replies shaped as Google's documents show, and the pages were drawn off-screen. The first sign-in opens a sheet on the maintainer's screen, so it waits for their yes
+- **Google's return to the app is the client ID turned around** (`com.googleusercontent.apps.…:/oauth2redirect`), as Google's own Sign-In library for iOS and macOS uses. Google's page on desktop apps says custom URI schemes are no longer supported, in a passage about Chrome apps. If Google refuses the return, the way out is a loopback address with a "Desktop app" client
+- **The Google project is unverified:** everyone sees "Google hasn't verified this app" and goes on through Advanced, and at most 100 accounts can ever sign in
+- **The people invited aren't in iCloud sync, the Claude Code helper or the chat's prompt yet.** They are in the export file and a backup
+- **A name found in the call's window after the recording started** is checked against the calendar only when the recording stops
+
+---
+
 ## 2026-12-16 — PR 42 (steps 3 to 7 of the meetings build) tested on the maintainer's Mac
 
 Tested with a build signed like a release, on the maintainer's own data, copied first and put back after, through Accessibility only.

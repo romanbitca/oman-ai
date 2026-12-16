@@ -261,6 +261,9 @@ final class MeetingHarness {
     let presenter = FakeMeetingPresenter()
     let chats = FakeMeetingChatStore()
     let chat = FakeMeetingChat()
+    /// Google Calendar, which builds without it don't have.
+    var calendar: FakeCalendar?
+    let people = FakeMeetingPeople()
 
     var services: AppServices {
         AppServices(
@@ -277,7 +280,8 @@ final class MeetingHarness {
             customActions: base.customActions,
             meetings: MeetingServices(
                 store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat
-            )
+            ),
+            calendar: calendar.map { MeetingCalendarServices(calendar: $0, people: people) }
         )
     }
 
@@ -296,5 +300,75 @@ final class MeetingHarness {
         var preferences = try base.settings.preferences()
         change(&preferences)
         try base.settings.setPreferences(preferences)
+    }
+}
+
+/// Google Calendar with scripted events.
+final class FakeCalendar: CalendarProviding, @unchecked Sendable {
+    struct State {
+        var account: CalendarAccount?
+        /// The account signing in gives, or the problem it throws.
+        var signsInAs = CalendarAccount(email: "sam@example.com")
+        var signInError: CalendarProblem?
+        var calendars = [CalendarInfo(id: "sam@example.com", name: "sam@example.com", isPrimary: true)]
+        var events: [CalendarEvent] = []
+        var eventsError: CalendarProblem?
+        /// The calendars each reading of events asked for.
+        var reads: [[String]] = []
+        var signOuts = 0
+    }
+
+    private let lock = NSLock()
+    private var state = State()
+
+    init(account: CalendarAccount? = nil) {
+        state.account = account
+    }
+
+    var current: State { lock.withLock { state } }
+
+    func update(_ change: (inout State) -> Void) {
+        lock.withLock { change(&state) }
+    }
+
+    func account() -> CalendarAccount? { current.account }
+
+    @MainActor
+    func signIn() async throws -> CalendarAccount {
+        try lock.withLock {
+            if let error = state.signInError { throw error }
+            state.account = state.signsInAs
+            return state.signsInAs
+        }
+    }
+
+    func signOut() async {
+        update { state in
+            state.account = nil
+            state.signOuts += 1
+        }
+    }
+
+    func calendars() async throws -> [CalendarInfo] { current.calendars }
+
+    func events(in calendars: [String], from start: Date, to end: Date) async throws -> [CalendarEvent] {
+        try lock.withLock {
+            state.reads.append(calendars)
+            if let error = state.eventsError { throw error }
+            return state.events.filter { $0.start < end && $0.end > start }
+        }
+    }
+}
+
+final class FakeMeetingPeople: MeetingPeopleStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [UUID: [CalendarPerson]] = [:]
+
+    func people(ofMeeting id: UUID) throws -> [CalendarPerson] {
+        lock.withLock { stored[id] ?? [] }
+    }
+
+    func setPeople(_ people: [CalendarPerson], ofMeeting id: UUID) throws {
+        lock.withLock { stored[id] = people }
     }
 }

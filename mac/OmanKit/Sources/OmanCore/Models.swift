@@ -457,6 +457,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var meetingCallStart = MeetingCallStart.ask
     /// The corner where the window that offers to record shows.
     public var meetingCardCorner = MeetingCardCorner.bottomRight
+    /// The Google calendars that name meetings and list the calls coming up. None chosen reads the account's own.
+    public var meetingCalendars: [String] = []
     /// Whether a meeting's words are written during the call too, or only once it ends.
     public var meetingText = MeetingTextTiming.afterCall
     /// The Claude model that answers questions about a meeting.
@@ -559,6 +561,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent(MeetingCallStart.self, forKey: .meetingCallStart)) ?? defaults.meetingCallStart
         meetingCardCorner =
             (try? values.decodeIfPresent(MeetingCardCorner.self, forKey: .meetingCardCorner)) ?? defaults.meetingCardCorner
+        meetingCalendars =
+            (try? values.decodeIfPresent([String].self, forKey: .meetingCalendars)) ?? defaults.meetingCalendars
         meetingText = (try? values.decodeIfPresent(MeetingTextTiming.self, forKey: .meetingText)) ?? defaults.meetingText
         meetingChatModel = (try? values.decodeIfPresent(WritingModel.self, forKey: .meetingChatModel))
             .flatMap { MeetingChat.models.contains($0) ? $0 : nil } ?? defaults.meetingChatModel

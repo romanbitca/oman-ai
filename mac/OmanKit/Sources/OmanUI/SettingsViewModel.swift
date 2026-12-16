@@ -8,6 +8,8 @@ public final class SettingsViewModel {
     @ObservationIgnored private let services: AppServices
     @ObservationIgnored private var chatModelObserver: (any NSObjectProtocol)?
     @ObservationIgnored private(set) var tryTask: Task<Void, Never>?
+    /// Google Calendar for meetings, in Settings › Meetings › Names, in builds that record meetings.
+    @ObservationIgnored public weak var meetingCalendar: MeetingCalendarController?
 
     private(set) var hasAPIKey = false
     private(set) var isValidatingKey = false

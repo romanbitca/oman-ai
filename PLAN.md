@@ -298,6 +298,17 @@ Acceptance (first part):
 - A ready meeting shows "Talk time" with each side's minutes and share, and a bar split by share, between its heading and the transcript
 - The export file's header has a "Talk time" line; shares add up to 100
 
+## W27: Calendar names [IN PROGRESS]
+
+Step 4 of the meetings build (see DECISIONS.md, 2026-12-16): Google Calendar, read only, through a Google sign-in inside OmanAI.
+
+Acceptance:
+- Settings › Meetings › Names signs in with Google in a sheet, then shows the account with Sign Out and a choice of calendars
+- A recording takes the overlapping event's name, unless the person named it, and keeps who was invited; both show on the meeting's page and in the export file
+- Coming Up over All Meetings lists the next calls with a link, and a click joins one
+- The sign-in stays in the Keychain, never in a backup or iCloud
+- Signing in with a real Google account works (not tried yet)
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).

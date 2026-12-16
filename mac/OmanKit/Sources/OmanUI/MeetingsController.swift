@@ -91,10 +91,18 @@ public final class MeetingsController {
     public private(set) var error: String?
     /// How the last export to the folder went, for Settings.
     public private(set) var exportOutcome: MeetingExportOutcome = .off
+    /// Google Calendar, which names recordings and lists the calls coming up, in builds that can.
+    public let calendar: MeetingCalendarController?
 
     public init(services: AppServices) {
         self.services = services
         parts = services.meetings
+        calendar = services.calendar == nil ? nil : MeetingCalendarController(services: services)
+        calendar?.onChange = { [weak self] in
+            self?.onChange()
+            // A meeting the calendar named, or gave people, gets its exported file written again.
+            self?.exportMeetings()
+        }
     }
 
     /// Whether meetings can be recorded on this Mac: macOS 14.4 or later.
@@ -235,6 +243,7 @@ public final class MeetingsController {
         // A first meeting fetches the speech model while the call runs, so its transcript can be written at the end.
         Task { [weak self] in try? await self?.readyModel() }
         onChange()
+        nameFromCalendar(meeting.id, windowTitle: call?.title)
     }
 
     /// Stops recording and writes the transcript.
@@ -256,6 +265,14 @@ public final class MeetingsController {
             meeting.state = .transcribing
         }
         write(active.id)
+        nameFromCalendar(active.id, windowTitle: active.call?.title)
+    }
+
+    /// The calendar's event for the recording names it and says who was invited: once when it starts, and again
+    /// when it stops, with the whole call to match.
+    private func nameFromCalendar(_ id: UUID, windowTitle: String?) {
+        guard let calendar else { return }
+        Task { await calendar.nameMeeting(id, windowTitle: windowTitle) }
     }
 
     /// Stop, from a button.
