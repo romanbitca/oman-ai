@@ -73,7 +73,7 @@ OmanAI is an early release, so expect rough edges. [KNOWN_ISSUES.md](KNOWN_ISSUE
 - **Compose** writes new text from a short request.
 - **Your own actions**: instructions such as "Make it shorter" or "Turn into bullet points", saved once in Settings and run on the selection from the panel or with a shortcut. A result can go back into the app, as Rewrite's does, or only be shown, as Explain's is.
 - **Dictation** turns what you say into text in any app, on your Mac. Hold Right ⌥ (or other Control, Option or Command keys, one or several together, or a shortcut) while you speak, or tap it for a longer dictation. Your words appear live in a small glass pill, in a card or floating on a soft blur, and are pasted at your cursor. Press ✨ instead to proofread or rewrite them in the panel first. In the panel they go straight into the field you're typing in, and Compose can copy your last transcript.
-- **Meetings**: OmanAI notices a call in Google Meet or Teams in your browser, or in Zoom, Teams, Slack, FaceTime or Webex, and offers to record it from a small window in a corner of the screen. When the call ends, Parakeet writes the transcript on your Mac, with you and the others apart, and the sound is deleted. Meetings sit in folders in OmanAI's window, with search, and a transcript copies with its times, without them or as the words alone. Recording needs macOS 14.4 or later.
+- **Meetings**: OmanAI notices a call in Google Meet or Teams in your browser, or in Zoom, Teams, Slack, FaceTime or Webex, and offers to record it from a small window in a corner of the screen. When the call ends, Parakeet writes the transcript on your Mac, with you and the others apart, and the sound is deleted. The others are Speaker 1, 2, 3, named from Google Meet or Teams on the web by OmanAI's browser extension, or by a click on their name. Meetings sit in folders in OmanAI's window, with search and a chat for each, and a transcript copies with its times, without them or as the words alone. Recording needs macOS 14.4 or later.
 - **Context** from the window you are writing in, pasted messages or the clipboard. Only what is switched on is sent, and you see it first.
 - **Shortcuts** for any action, for each of your styles and for each of your own actions, and a panel you can pin and drag anywhere.
 - **Spending and fixes** by day, week, month, action, app and model: what each Claude request cost beside how many of OmanAI's texts you put back, with the details of any day on hover.
@@ -188,12 +188,14 @@ Native macOS controls, in light and dark.
 - With Claude, each request sends the selected text, the chosen style's messages and any context you switched on to Anthropic, using your own API key. There is no server of ours in between.
 - With Apple's on-device model, your writing stays on your Mac.
 - Dictation listens and turns speech into text on your Mac. The sound is never sent anywhere and never kept. The database keeps the text of each dictation so you can find it again in OmanAI's window; choose there how many to keep, or none, and delete them. For that window's numbers it also keeps, for each dictation, when it was, how many words, how long it took and which app it went to, never the words. These counts stay when a transcript is deleted.
-- Meetings are recorded and written on your Mac. A meeting's sound is kept in two files only until its transcript is written, then deleted; the database keeps the text. To notice calls, OmanAI checks which apps use the microphone, and while a browser does, reads its windows' titles. Nothing of a meeting is sent anywhere.
+- Meetings are recorded and written on your Mac. A meeting's sound is kept in two files only until its transcript is written, then deleted; the database keeps the text, and pictures of the call's window when you turn them on. To notice calls, OmanAI checks which apps use the microphone, and while a browser does, reads its windows' titles. When you ask about a meeting in its chat, its transcript, the text read in its screen pictures and who was invited go to Anthropic with your question.
+- If you sign in to Google Calendar, OmanAI reads your events straight from Google, read only, to name meetings and know who was invited. The sign-in stays in this Mac's Keychain.
+- The browser extension tells OmanAI, on this Mac, who Google Meet and Teams show speaking and when a screen is shared. When you share a window or tab yourself while OmanAI records, it also hands over pictures of that share, never of your whole screen. Nothing goes over the network.
 - The screen is included only when you turn that on, and the panel shows the picture before it is sent.
-- Syncing through iCloud is off unless you turn it on, and only builds signed for OmanAI's iCloud container have the switch. With it on, your styles, actions and writing settings go to your own iCloud, in encrypted fields only your devices can read. Your API key, transcripts and dictation stay on each device. See [docs/ICLOUD.md](docs/ICLOUD.md).
-- There are no analytics and no account. Apart from your writing requests, OmanAI only contacts GitHub to check for updates, and Hugging Face when you download a dictation model.
+- Syncing through iCloud is off unless you turn it on, and only builds signed for OmanAI's iCloud container have the switch. With it on, your styles, actions, writing settings, dictations and meetings go to your own iCloud, in encrypted fields only your devices can read. Your API key, speech models, screen pictures and the Google sign-in stay on each device. See [docs/ICLOUD.md](docs/ICLOUD.md).
+- There are no analytics and no account. Apart from your requests to Anthropic, OmanAI only contacts GitHub to check for updates, Hugging Face when you download a speech model, and Google when you use Google Calendar.
 
-macOS asks for up to four permissions. Accessibility lets OmanAI read your selection and paste the result. Screen Recording is only needed if you use the Screen switch, the Microphone only if you dictate or record a meeting, and recording the Mac's audio only if you record a meeting.
+macOS asks for up to four permissions. Accessibility lets OmanAI read your selection and paste the result. Screen Recording is only needed if you use the Screen switch or keep pictures of a call's window, the Microphone only if you dictate or record a meeting, and recording the Mac's audio only if you record a meeting.
 
 ## Build from source
 
@@ -220,7 +222,9 @@ The iPhone app is the `OmanMobile` scheme in the same project, for iOS 26 or lat
 ## How the code is organised
 
 - `mac/App` holds the menu bar item, the panel window and the updater.
-- `mac/iOS` holds the iPhone app's entry point and its way to reach the phone's system.
+- `mac/iOS` holds the iPhone app's entry point and its way to reach the phone's system, and `mac/iOSControls` its control for Control Center and the Action button.
+- `mac/Intents` holds the writing actions for Shortcuts, which both apps have.
+- `mac/ChromeExtension` holds the browser extension for Google Meet and Teams on the web.
 - `mac/OmanKit` is a Swift package with all the logic: `OmanCore` (shared types), `ClaudeAPI` (Claude and Apple's model), `OmanStorage` (database and Keychain), `SystemBridge` (selection, paste, screen, shortcuts), `OmanSpeech` (dictation), `OmanSync` (iCloud) and `OmanUI` (panel, Settings, OmanAI's window and the iPhone's screens).
 - `site` holds the website and the documentation: static HTML, CSS and JavaScript with no build step, served by nginx from `site/Dockerfile`.
 - [PLAN.md](PLAN.md), [DECISIONS.md](DECISIONS.md) and [SESSION_LOG.md](SESSION_LOG.md) record the roadmap, the reasoning behind choices and the history of the work. [CLAUDE.md](CLAUDE.md) holds instructions for Claude Code.

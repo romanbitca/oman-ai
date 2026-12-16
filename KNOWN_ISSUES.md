@@ -4,6 +4,24 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — The rest of the meetings build, Teams on the web first: what has been tried
+
+Tried on the maintainer's Mac (macOS 27.3) with `swift test`: 1,035 tests pass, among them renaming a speaker, the people invited in sync, chat and Claude Code, the share log and its pictures, dictations in iCloud, screen pictures in the backup file, the Ask bar's microphone with a made-up dictation, the iPhone's Meetings list and Teams' window titles. The browser extension's 13 tests pass, and teams.js ran in a made-up Teams page under jsdom: names from a name tag, a label and plain text, and the person's own share with its pictures. The live meeting-chat test passed, 8 answers of 8. The Mac and iPhone apps build, with the iPhone's controls extension inside. A meeting page with a renamed speaker, and the chat's Ask bar with the microphone idle and listening, were drawn off screen, light and dark, and look as intended.
+
+Not yet tried:
+- Teams on the web in a real call. Who speaks and the names rely on what other open-source projects found in Teams' page: a ring with `data-tid="voice-level-stream-outline"` and a `participant-info-nametag`. Teams may differ for some accounts, or change. With `localStorage.omanaiDebug = "1"` on the Teams page, the console shows what the extension finds. Labels that say someone else "is presenting" in Teams are a guess; without one, the others' slides are kept by their text, as before
+- Google Meet's presentation labels, and pictures of the person's own shared window or tab, in a real call. A shared tab in the background may give no picture until it is shown; the extension then tries ImageCapture for 3 seconds
+- After OmanAI updates the extension's folder, the browser keeps running the old extension until it is reloaded on the Extensions page or the browser restarts
+- The rename dialog, and the underline under the pointer on a speaker's name: neither draws off screen
+- The Ask bar's microphone while a dictation from the shortcut also runs
+- Screen pictures imported from a backup and older than Keep pictures are deleted at the next clean-up, as pictures taken then would be
+- A backup with screen pictures is built in memory, as Base64, so hundreds of megabytes of pictures need that much memory while it is written or read
+- The iPhone's Dictate control, Open OmanAI and the writing actions in Shortcuts on a phone: only the simulator build was made
+- Dictations and the people invited in iCloud: release builds still aren't signed for iCloud (see docs/ICLOUD.md), so they sync only in a build signed for OmanAI's container
+- Teams' desktop app still gives no names; that needs a test call with a second person
+
+---
+
 ## 2026-12-16 — Deleting several turns, and Record apart from Settings: what has been tried
 
 Tried on the maintainer's Mac (macOS 27) with `swift test`: selecting with Shift and with a search on, deleting turns with the screen pictures under them, a transcript changed meanwhile, the question's wording, picture rows and files deleted, and the toolbar's order with the space. The meeting page was drawn off screen with an invented call, light and dark, as it is, while selecting and after a delete: the circles, the tinted rows, the count with Delete and Done, and the turns left keeping their times show as intended. The Mac and iPhone apps build.

@@ -93,8 +93,8 @@ public struct MCPServer: Sendable {
                 person) or search_meetings to find a meeting, then get_transcript to read it and get_screen_text for \
                 what was on screen. "You" is the Mac's owner; "Speaker 1", "Speaker 2" and so on are the other voices, \
                 told apart by sound, or "Others" when they couldn't be. A person's name in their place is the one \
-                Google Meet showed for whoever spoke then, or one the owner gave that voice. "People" are those the \
-                calendar invited, who may not have joined or spoken. Times are from the meeting's start.
+                Google Meet or Teams showed for whoever spoke then, or one the owner gave that voice. "People" are \
+                those the calendar invited, who may not have joined or spoken. Times are from the meeting's start.
                 """,
         ]
     }

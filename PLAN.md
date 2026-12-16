@@ -269,10 +269,11 @@ Acceptance:
 - The model is Haiku 5.5 by default, chosen in the Ask bar or in Settings › Meetings; Apple's on-device model is never offered
 - Without an API key, or when Claude fails, the chat says why and Try Again asks the same question again
 - What a chat costs shows on the Spending page as Meeting chat
+- The microphone in the Ask bar dictates the question on the Mac, and Ask sends it with the last words (2026-12-16)
 
 ## W24: Export, backup and sync of meetings [IN PROGRESS]
 
-Step 6 of the meetings build (see DECISIONS.md, 2026-12-15). First part: transcripts written as Markdown files into a folder chosen in Settings. Second part: the backup file, Export Data… and Import Data… in Settings › General › Data. Third part: meetings, folders and chats in iCloud sync. Still to come: dictations in iCloud sync.
+Step 6 of the meetings build (see DECISIONS.md, 2026-12-15). First part: transcripts written as Markdown files into a folder chosen in Settings. Second part: the backup file, Export Data… and Import Data… in Settings › General › Data. Third part: meetings, folders and chats in iCloud sync. Fourth part: dictations in iCloud sync, and screen pictures in the backup file (DECISIONS.md, 2026-12-16).
 
 Acceptance (first part):
 - With Export transcripts on, each ready meeting has a Markdown file in the chosen folder, in a subfolder for its OmanAI folder; Chosen Folders writes only those folders' meetings
@@ -287,9 +288,13 @@ Acceptance (third part):
 - With Sync with iCloud on two Macs, a meeting recorded on one appears on the other with its transcript, folder and chats
 - Renaming, moving or deleting a meeting, a folder or a chat on one Mac does the same on the other
 
+Acceptance (fourth part):
+- With Sync with iCloud on, a dictation kept on one device shows on the other, unless that device keeps none; deleting it on one deletes it on the other, and each keeps no more than its own limit
+- Export Data… has a Screen pictures part, unticked by default; a file with it brings the pictures back on a Mac that has their meetings
+
 ## W25: Screen pictures and Claude Code access [IN PROGRESS]
 
-Step 7 of the meetings build (see DECISIONS.md, 2026-12-15). First part: Claude Code reads the meetings through a read-only MCP helper inside OmanAI.app. Second part: pictures of the call's window and their text. Still to come: the Chrome extension's share signal, and the person's own share.
+Step 7 of the meetings build (see DECISIONS.md, 2026-12-15). First part: Claude Code reads the meetings through a read-only MCP helper inside OmanAI.app. Second part: pictures of the call's window and their text. Third part: the browser extension's share signal, and the person's own shared window or tab (DECISIONS.md, 2026-12-16).
 
 Acceptance (first part):
 - With Settings › Meetings › Claude Code access on, the line Settings shows (`claude mcp add --scope user omanai -- <path>`) gives Claude Code list_folders, list_meetings, search_meetings and get_transcript
@@ -300,9 +305,13 @@ Acceptance (second part):
 - The meeting page shows a mark with each picture's time; chat answers from the slides' text and cites its times
 - Pictures older than Keep pictures are deleted and their text stays; with Screen pictures off, nothing is taken
 
+Acceptance (third part):
+- In a Meet call with the extension, nothing is pictured while nobody shares, and slides are kept while someone else shares
+- While the person shares a window or a tab in Meet or Teams on the web, pictures of it are kept; while they share the whole screen, none
+
 ## W26: Speakers and talk time [IN PROGRESS]
 
-Step 5 of the meetings build (see DECISIONS.md, 2026-12-15). First part: talk time per side on the meeting page and in the export file. Second part: Speaker 1, 2, 3 within the call's sound. Third part: the Chrome extension that brings names from Google Meet. Still to come: renaming a speaker, and Teams on the web.
+Step 5 of the meetings build (see DECISIONS.md, 2026-12-15). First part: talk time per side on the meeting page and in the export file. Second part: Speaker 1, 2, 3 within the call's sound. Third part: the Chrome extension that brings names from Google Meet. Fourth part: renaming a speaker, and Teams on the web (DECISIONS.md, 2026-12-16).
 
 Acceptance (first part):
 - A ready meeting shows "Talk time" with each side's minutes and share, and a bar split by share, between its heading and the transcript
@@ -315,6 +324,10 @@ Acceptance (second part):
 Acceptance (third part):
 - With the extension loaded, Settings › Meetings › Chrome extension says when it was last heard from
 - In a recorded Meet call with two other people, the transcript names both with the names Meet shows; a voice no name matches keeps its number
+
+Acceptance (fourth part):
+- Clicking a speaker's name on a meeting's page renames them in every turn, in talk time and in the exported file; another voice's name makes the two one
+- In a recorded Teams call in the browser with two other people, the transcript names both with the names Teams shows
 
 ## W27: Calendar names [IN PROGRESS]
 
@@ -340,7 +353,12 @@ Acceptance:
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
-OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8; the iPhone half waits for the iPhone app (DECISIONS.md, 2026-12-15).
+OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8 (DECISIONS.md, 2026-12-15). The iPhone half is in 0.4.16 (DECISIONS.md, 2026-12-16).
+
+Acceptance (iPhone):
+- Proofread, Rewrite, Run Action, Explain and Get Last Transcript run from Shortcuts on the iPhone, as on the Mac
+- Open OmanAI opens Dictate, Write or Meetings
+- The Dictate control, added to Control Center, the Lock Screen or the Action button, opens OmanAI listening
 
 ---
 
@@ -349,7 +367,8 @@ OmanAI's actions and dictation run from Shortcuts, a Control Center control and 
 OmanAI on the iPhone, with what the Mac app does and the same look, built from the same package. See DECISIONS.md, 2026-11-14, and docs/IPHONE.md.
 
 Acceptance:
-- The app has four tabs: Write, Dictate, Home and Settings
+- The app has five tabs: Write, Dictate, Meetings, Home and Settings
+- Meetings lists the meetings that came through iCloud, searchable, and copies a transcript as the Mac does (2026-12-16)
 - Write takes pasted, typed or dictated text and runs Proofread, Rewrite, Explain, Compose and the person's actions on it, with their styles and context, through Claude or Apple's on-device model; Use puts a result back in the box and Copy copies it
 - Dictate shows the words as they are said with every dictation model the Mac has, copies them at the end, and hands them to Proofread or Rewrite
 - Home shows the Mac window's counts, map and transcripts
@@ -369,7 +388,7 @@ Acceptance:
 - When both changed, the newer change wins: a style or an action whole, settings one at a time
 - Turning syncing on for the first time keeps the settings the person changed over the ones still at their defaults, whichever device is first
 - What the person wrote is in CloudKit's encrypted fields
-- The API key, transcripts, dictation models and the device's own settings stay on each device
+- The API key, dictation models and the device's own settings stay on each device; dictations sync since 2026-12-16, each device keeping as many as its own setting says
 - Signing out of iCloud, or deleting OmanAI's data from it, keeps everything on the device
 
 ---

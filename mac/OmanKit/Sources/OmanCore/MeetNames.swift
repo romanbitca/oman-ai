@@ -317,7 +317,7 @@ public struct MeetHost: Sendable {
             return try? JSONSerialization.data(withJSONObject: reply, options: .sortedKeys)
         case "share-frame":
             guard let (jpeg, tab) = MeetMessages.shareFrame(in: object) else { return nil }
-            try? shares.keepFrame(jpeg, fromTab: tab, now: date)
+            _ = try? shares.keepFrame(jpeg, fromTab: tab, now: date)
             return nil
         default:
             return nil

@@ -4,6 +4,14 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — 0.4.16: the rest of the meetings build, Teams on the web first
+
+- Branch `claude/project-thread-yhrzcw`, from `main` at 2eca882 (0.4.15)
+- At the maintainer's request to build everything left, built what PLAN.md and the spec still had open: renaming a speaker; the people invited in iCloud, chat and Claude Code; screen pictures that follow the browser extension's share signal, with pictures of the person's own shared window or tab; Teams on the web in the extension; dictations in iCloud; screen pictures in Export Data; a microphone in the meeting chat's Ask bar; the iPhone's Meetings tab, writing actions in Shortcuts and a Dictate control; the website's Privacy section. Choices in DECISIONS.md, 2026-12-16
+- The maintainer then said their calls will mostly be in Teams on the web, so Teams came first: names from a tile's name tag, one tile per speaking ring, the person's own share, and Teams calls in Edge and in the free Teams noticed
+- Written in a cloud container, where OmanCore, ClaudeAPI, OmanStorage and OmanMCP build on Linux and their 113 tests pass. On the maintainer's Mac (macOS 27.3): 1,035 tests pass, the Mac and iPhone apps build, and the live meeting-chat test passes. Three fixes there, all for the iPhone: an invited person's displayName in two places, and the controls extension's package type. See KNOWN_ISSUES.md
+- Not done, as they need the maintainer's accounts or a second person: the Chrome Web Store upload, Mozilla's signing for Firefox, names in Teams' desktop app, and iCloud in release builds
+
 ## 2026-12-16 — 0.4.15: screen pictures deleted with their turns on another Mac
 
 - Branch `claude/project-thread-shbuje` again, from `main` at 70bf14c (0.4.14)
