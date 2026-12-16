@@ -45,6 +45,8 @@ extension OmanDatabase: MeetingStore {
         try writer.write { db in
             try db.execute(sql: "DELETE FROM meetings WHERE id = ?", arguments: [id.uuidString])
         }
+        // Its pictures go with it.
+        try? FileManager.default.removeItem(at: picturesFolder.appendingPathComponent(id.uuidString, isDirectory: true))
     }
 
     public func turns(ofMeeting id: UUID) throws -> [MeetingTurn] {
@@ -230,6 +232,111 @@ extension OmanDatabase: MeetingChatStore {
     public func deleteChat(id: UUID) throws {
         try writer.write { db in
             try db.execute(sql: "DELETE FROM meeting_chat_messages WHERE chat_id = ?", arguments: [id.uuidString])
+        }
+    }
+}
+
+extension OmanDatabase: MeetingPictureStore {
+    public func pictures(ofMeeting id: UUID) throws -> [MeetingPicture] {
+        try writer.read { db in
+            try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT id, meeting_id, at_seconds, body, file_name, taken_at FROM meeting_pictures
+                    WHERE meeting_id = ? ORDER BY at_seconds, rowid
+                    """,
+                arguments: [id.uuidString]
+            ).map { row in
+                MeetingPicture(
+                    id: try Self.uuid(from: row["id"]),
+                    meetingID: try Self.uuid(from: row["meeting_id"]),
+                    at: row["at_seconds"],
+                    text: row["body"],
+                    fileName: row["file_name"],
+                    takenAt: Date(timeIntervalSince1970: row["taken_at"])
+                )
+            }
+        }
+    }
+
+    public func addPicture(_ picture: MeetingPicture, jpeg: Data?) throws {
+        var fileName: String?
+        if let jpeg {
+            let folder = picturesFolder.appendingPathComponent(picture.meetingID.uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let name = "\(picture.id.uuidString).jpg"
+            try jpeg.write(to: folder.appendingPathComponent(name), options: .atomic)
+            fileName = name
+        }
+        try writer.write { db in
+            try db.execute(
+                sql: """
+                    INSERT INTO meeting_pictures (id, meeting_id, at_seconds, body, file_name, taken_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET body = excluded.body
+                    """,
+                arguments: [
+                    picture.id.uuidString, picture.meetingID.uuidString, picture.at, picture.text, fileName,
+                    picture.takenAt.timeIntervalSince1970,
+                ]
+            )
+        }
+    }
+
+    public func pictureFile(_ picture: MeetingPicture) -> URL? {
+        guard let name = picture.fileName else { return nil }
+        let url = picturesFolder.appendingPathComponent(picture.meetingID.uuidString, isDirectory: true)
+            .appendingPathComponent(name)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    @discardableResult
+    public func deletePictureFiles(takenBefore date: Date) throws -> Int {
+        let old = try writer.read { db in
+            try Row.fetchAll(
+                db,
+                sql: "SELECT id, meeting_id, file_name FROM meeting_pictures WHERE file_name IS NOT NULL AND taken_at < ?",
+                arguments: [date.timeIntervalSince1970]
+            )
+        }
+        for row in old {
+            let meeting: String = row["meeting_id"]
+            let name: String = row["file_name"]
+            try? FileManager.default.removeItem(
+                at: picturesFolder.appendingPathComponent(meeting, isDirectory: true).appendingPathComponent(name)
+            )
+        }
+        try writer.write { db in
+            try db.execute(
+                sql: "UPDATE meeting_pictures SET file_name = NULL WHERE file_name IS NOT NULL AND taken_at < ?",
+                arguments: [date.timeIntervalSince1970]
+            )
+        }
+        return old.count
+    }
+
+    public func setPictureTexts(_ pictures: [MeetingPicture], ofMeeting id: UUID) throws {
+        try writer.write { db in
+            let kept = Set(pictures.map(\.id.uuidString))
+            let here = try String.fetchAll(
+                db, sql: "SELECT id FROM meeting_pictures WHERE meeting_id = ?", arguments: [id.uuidString]
+            )
+            for gone in here where !kept.contains(gone) {
+                try db.execute(sql: "DELETE FROM meeting_pictures WHERE id = ?", arguments: [gone])
+            }
+            for picture in pictures {
+                try db.execute(
+                    sql: """
+                        INSERT INTO meeting_pictures (id, meeting_id, at_seconds, body, file_name, taken_at)
+                        VALUES (?, ?, ?, ?, NULL, ?)
+                        ON CONFLICT(id) DO UPDATE SET body = excluded.body, at_seconds = excluded.at_seconds
+                        """,
+                    arguments: [
+                        picture.id.uuidString, id.uuidString, picture.at, picture.text,
+                        picture.takenAt.timeIntervalSince1970,
+                    ]
+                )
+            }
         }
     }
 }

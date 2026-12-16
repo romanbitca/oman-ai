@@ -1,0 +1,61 @@
+import Foundation
+import Testing
+@testable import OmanCore
+@testable import OmanStorage
+
+@Suite struct MeetingPictureStorageTests {
+    private let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+
+    @Test func aPictureKeepsItsFileUntilItIsOldAndItsTextAfter() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = Meeting(title: "Slides", startedAt: Date(timeIntervalSince1970: 0))
+        try database.saveMeeting(meeting)
+        let old = MeetingPicture(meetingID: meeting.id, at: 10, text: "Agenda", takenAt: Date(timeIntervalSince1970: 100))
+        let new = MeetingPicture(meetingID: meeting.id, at: 70, text: "Prices", takenAt: Date(timeIntervalSince1970: 900))
+        try database.addPicture(new, jpeg: jpeg)
+        try database.addPicture(old, jpeg: jpeg)
+
+        let both = try database.pictures(ofMeeting: meeting.id)
+        #expect(both.map(\.text) == ["Agenda", "Prices"], "In the order they were taken")
+        let oldFile = try #require(database.pictureFile(both[0]))
+        #expect(try Data(contentsOf: oldFile) == jpeg)
+
+        #expect(try database.deletePictureFiles(takenBefore: Date(timeIntervalSince1970: 500)) == 1)
+        let after = try database.pictures(ofMeeting: meeting.id)
+        #expect(after.map(\.text) == ["Agenda", "Prices"])
+        #expect(after[0].fileName == nil)
+        #expect(database.pictureFile(after[0]) == nil)
+        #expect(!FileManager.default.fileExists(atPath: oldFile.path))
+        #expect(database.pictureFile(after[1]) != nil)
+    }
+
+    @Test func deletingAMeetingDeletesItsPictures() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = Meeting(title: "Gone", startedAt: Date())
+        try database.saveMeeting(meeting)
+        let picture = MeetingPicture(meetingID: meeting.id, at: 1, text: "Slide")
+        try database.addPicture(picture, jpeg: jpeg)
+        let file = try #require(database.pictureFile(try database.pictures(ofMeeting: meeting.id)[0]))
+
+        try database.deleteMeeting(id: meeting.id)
+        #expect(try database.pictures(ofMeeting: meeting.id).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func textFromAnotherMacReplacesTheMeetingsAndKeepsFilesHere() throws {
+        let database = try OmanDatabase.inMemory()
+        let meeting = Meeting(title: "Synced", startedAt: Date())
+        try database.saveMeeting(meeting)
+        let here = MeetingPicture(meetingID: meeting.id, at: 5, text: "Draft")
+        try database.addPicture(here, jpeg: jpeg)
+        var edited = here
+        edited.text = "Final"
+        let other = MeetingPicture(meetingID: meeting.id, at: 9, text: "Other Mac")
+
+        try database.setPictureTexts([edited, other], ofMeeting: meeting.id)
+        let pictures = try database.pictures(ofMeeting: meeting.id)
+        #expect(pictures.map(\.text) == ["Final", "Other Mac"])
+        #expect(database.pictureFile(pictures[0]) != nil)
+        #expect(pictures[1].fileName == nil)
+    }
+}

@@ -55,6 +55,9 @@ public final class MeetingsController {
     @ObservationIgnored public var onChange: @MainActor () -> Void = {}
     @ObservationIgnored private var levelTask: Task<Void, Never>?
     @ObservationIgnored private var liveTask: Task<Void, Never>?
+    @ObservationIgnored private var pictureTask: Task<Void, Never>?
+    /// The text of the last picture kept in this recording, to tell whether the screen changed.
+    @ObservationIgnored private var lastPictureText: String?
     @ObservationIgnored private var callEndTask: Task<Void, Never>?
     @ObservationIgnored private var cardTask: Task<Void, Never>?
     @ObservationIgnored private var downloadTask: Task<Void, any Error>?
@@ -71,6 +74,8 @@ public final class MeetingsController {
     /// its sound, or a moment of trouble on the line, isn't the end. Tests make these short.
     @ObservationIgnored var callEndDelay: Duration = .seconds(30)
     @ObservationIgnored var liveInterval: Duration = .seconds(10)
+    /// Tests look at the window faster than Settings allows.
+    @ObservationIgnored var pictureInterval: Duration?
     @ObservationIgnored var cardDuration: Duration = .seconds(20)
     @ObservationIgnored var startedCardDuration: Duration = .seconds(6)
     @ObservationIgnored var now: () -> Date = Date.init
@@ -116,6 +121,7 @@ public final class MeetingsController {
             }
         }
         exportMeetings()
+        deleteOldPictures()
         guard let parts, parts.recorder.canRecord else { return }
         parts.watcher?.onChange = { [weak self] call in self?.callChanged(call) }
         parts.watcher?.start()
@@ -232,6 +238,7 @@ public final class MeetingsController {
         presenter?.setMeetingRecording(true)
         followLevels()
         if isLive { readLiveText() }
+        takePictures()
         // A first meeting fetches the speech model while the call runs, so its transcript can be written at the end.
         Task { [weak self] in try? await self?.readyModel() }
         onChange()
@@ -243,6 +250,7 @@ public final class MeetingsController {
         isStopping = true
         levelTask?.cancel()
         liveTask?.cancel()
+        pictureTask?.cancel()
         await parts.recorder.stop()
         recording = nil
         levels = MeetingLevels()
@@ -272,6 +280,55 @@ public final class MeetingsController {
                 try? await Task.sleep(for: .milliseconds(150))
             }
         }
+    }
+
+    // MARK: Screen pictures
+
+    /// Looks at the call's window every few seconds while recording, and keeps the looks with something to read.
+    private func takePictures() {
+        lastPictureText = nil
+        let timing = preferences.meetingPictures
+        guard let parts, parts.pictures != nil, let looker = parts.looker, let seconds = timing.interval,
+              looker.canLook else { return }
+        let interval = pictureInterval ?? .seconds(seconds)
+        pictureTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled, let self else { return }
+                await self.lookAtCall(with: looker, timing: timing)
+            }
+        }
+    }
+
+    private func lookAtCall(with looker: any CallWindowLooking, timing: MeetingPictureTiming) async {
+        guard let active = recording, let pictures = parts?.pictures, let call = active.call ?? self.call,
+              let look = try? await looker.look(at: call),
+              ScreenText.isWorthKeeping(look.text, after: lastPictureText, timing: timing),
+              recording?.id == active.id else { return }
+        let taken = now()
+        let picture = MeetingPicture(
+            meetingID: active.id, at: taken.timeIntervalSince(active.startedAt), text: look.text, takenAt: taken
+        )
+        guard (try? pictures.addPicture(picture, jpeg: look.jpeg)) != nil else { return }
+        lastPictureText = look.text
+    }
+
+    /// Deletes pictures older than Settings keeps them, leaving their text.
+    public func deleteOldPictures() {
+        guard let pictures = parts?.pictures, let cutoff = preferences.meetingPictureKeeping.cutoff(now: now()) else {
+            return
+        }
+        try? pictures.deletePictureFiles(takenBefore: cutoff)
+    }
+
+    /// A meeting's pictures, in the order they were taken.
+    public func pictures(of meetingID: UUID) -> [MeetingPicture] {
+        (try? parts?.pictures?.pictures(ofMeeting: meetingID)) ?? []
+    }
+
+    /// Where a picture's file is, while it is kept.
+    public func pictureFile(_ picture: MeetingPicture) -> URL? {
+        parts?.pictures?.pictureFile(picture)
     }
 
     // MARK: Live text
@@ -402,6 +459,7 @@ public final class MeetingsController {
                 if meeting.endedAt == nil { meeting.endedAt = meeting.startedAt.addingTimeInterval(sound.duration) }
             }
             parts.recorder.deleteSound(of: id)
+            deleteOldPictures()
             if let meeting = try? parts.store.meeting(id: id) {
                 show(.ready(meeting), for: cardDuration)
             }

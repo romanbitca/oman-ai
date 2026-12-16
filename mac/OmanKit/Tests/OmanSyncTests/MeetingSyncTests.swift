@@ -101,6 +101,17 @@ private func date(_ seconds: TimeInterval) -> Date {
         #expect(SyncRecords.modified(record) == date(5))
     }
 
+    @Test func screenTextGoesWithTheMeetingAndThePicturesDont() {
+        let meeting = Meeting(title: "Slides", startedAt: date(0))
+        let screen = [MeetingPicture(meetingID: meeting.id, at: 12, text: "Agenda", fileName: "a.jpg", takenAt: date(12))]
+        let record = record(.meeting, meeting.id)
+        SyncRecords.write(meeting, turns: [], screen: screen, modified: date(1), into: record)
+        let back = SyncRecords.screen(from: record, meetingID: meeting.id)
+        #expect(back.map(\.text) == ["Agenda"])
+        #expect(back.map(\.id) == screen.map(\.id))
+        #expect(back.first?.fileName == nil)
+    }
+
     @Test func aLongTranscriptIsPackedSmall() throws {
         let turns = (0..<2_000).map {
             MeetingTurn(start: Double($0) * 2, end: Double($0) * 2 + 1.5, speaker: .others, text: "We talked about the plan for next week, item \($0).")

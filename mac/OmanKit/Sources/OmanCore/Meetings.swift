@@ -398,6 +398,10 @@ public struct MeetingServices {
     public let exporter: MeetingExporter?
     /// Tells the voices in the call's sound apart, as Speaker 1, 2, 3. Without it, they are all Others.
     public let voices: (any MeetingVoiceSplitting)?
+    /// Keeps the pictures of the call's window, and their text.
+    public let pictures: (any MeetingPictureStore)?
+    /// Takes those pictures. Without it, or without Screen Recording, none are taken.
+    public let looker: (any CallWindowLooking)?
 
     public init(
         store: any MeetingStore,
@@ -407,7 +411,9 @@ public struct MeetingServices {
         chats: (any MeetingChatStore)? = nil,
         chat: (any MeetingChatting)? = nil,
         exporter: MeetingExporter? = nil,
-        voices: (any MeetingVoiceSplitting)? = nil
+        voices: (any MeetingVoiceSplitting)? = nil,
+        pictures: (any MeetingPictureStore)? = nil,
+        looker: (any CallWindowLooking)? = nil
     ) {
         self.store = store
         self.recorder = recorder
@@ -417,6 +423,8 @@ public struct MeetingServices {
         self.chat = chat
         self.exporter = exporter
         self.voices = voices
+        self.pictures = pictures
+        self.looker = looker
     }
 }
 

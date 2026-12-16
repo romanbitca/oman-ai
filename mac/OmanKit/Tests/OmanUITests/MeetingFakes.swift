@@ -283,6 +283,8 @@ final class MeetingHarness {
     let chats = FakeMeetingChatStore()
     let chat = FakeMeetingChat()
     let voices = FakeVoiceSplitter()
+    var pictures: (any MeetingPictureStore)?
+    var looker: (any CallWindowLooking)?
 
     var services: AppServices {
         AppServices(
@@ -299,7 +301,7 @@ final class MeetingHarness {
             customActions: base.customActions,
             meetings: MeetingServices(
                 store: store, recorder: recorder, watcher: watcher, transcriber: transcriber, chats: chats, chat: chat,
-                voices: voices
+                voices: voices, pictures: pictures, looker: looker
             )
         )
     }

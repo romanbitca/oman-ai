@@ -90,7 +90,7 @@ public struct MCPServer: Sendable {
             "serverInfo": ["name": Self.name, "version": Self.version],
             "instructions": """
                 Reads the meeting transcripts OmanAI recorded on this Mac. Use list_meetings or search_meetings to \
-                find a meeting, then get_transcript to read it. "You" is the Mac's owner; "Speaker 1", "Speaker 2" \
+                find a meeting, then get_transcript to read it and get_screen_text for what was on screen. "You" is the Mac's owner; "Speaker 1", "Speaker 2" \
                 and so on are the other voices, told apart by sound, or "Others" when they couldn't be. Times are from \
                 the meeting's start.
                 """,
@@ -121,7 +121,8 @@ public struct MCPServer: Sendable {
         ],
         [
             "name": "search_meetings",
-            "description": "Finds meetings whose title or transcript holds these words, with the turns that hold them.",
+            "description": "Finds meetings whose title, transcript or screen text holds these words, with the turns and "
+                + "screen text that hold them.",
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -134,6 +135,16 @@ public struct MCPServer: Sendable {
         [
             "name": "get_transcript",
             "description": "One meeting's transcript as Markdown: its title, when it was, and each turn with its time.",
+            "inputSchema": [
+                "type": "object",
+                "properties": ["meeting_id": ["type": "string", "description": "The meeting's id."]],
+                "required": ["meeting_id"],
+            ],
+        ],
+        [
+            "name": "get_screen_text",
+            "description": "The text read from pictures of the call's window in one meeting, such as slides, each with "
+                + "the time it was on screen.",
             "inputSchema": [
                 "type": "object",
                 "properties": ["meeting_id": ["type": "string", "description": "The meeting's id."]],
@@ -176,6 +187,7 @@ public struct MCPServer: Sendable {
             case "list_meetings": text = try listMeetings(database, arguments)
             case "search_meetings": text = try searchMeetings(database, arguments)
             case "get_transcript": text = try transcript(database, arguments)
+            case "get_screen_text": text = try screenText(database, arguments)
             default: throw ToolFailure.unknownTool(name)
             }
             return ["content": [["type": "text", "text": text]], "isError": false]
@@ -221,14 +233,19 @@ public struct MCPServer: Sendable {
         else { throw ToolFailure.missing("query") }
         let saying = try database.meetingIDs(saying: query)
         let names = Dictionary(uniqueKeysWithValues: try database.meetingFolders().map { ($0.id, $0.name) })
-        let found = try database.meetings().filter {
-            $0.state == .ready && (saying.contains($0.id) || $0.title.localizedCaseInsensitiveContains(query))
+        let found = try database.meetings().filter { meeting in
+            meeting.state == .ready && (saying.contains(meeting.id) || meeting.title.localizedCaseInsensitiveContains(query)
+                || pictures(database, meeting.id).contains { $0.text.localizedCaseInsensitiveContains(query) })
         }
         let limit = max(Self.integer(arguments["limit"]) ?? 20, 1)
         let results = try found.prefix(limit).map { meeting -> [String: Any] in
             var item = describe(meeting, folders: names)
             let turns = try database.turns(ofMeeting: meeting.id).filter { $0.text.localizedCaseInsensitiveContains(query) }
             item["matches"] = turns.prefix(5).map { "[\(MeetingFormat.clock($0.start))] \($0.speaker.name): \($0.text)" }
+            let screen = pictures(database, meeting.id).filter { $0.text.localizedCaseInsensitiveContains(query) }
+            if !screen.isEmpty {
+                item["screen_matches"] = screen.prefix(5).map { "[\(MeetingFormat.clock($0.at))] \($0.text)" }
+            }
             return item
         }
         return Self.encode(["meetings": results, "total": found.count])
@@ -241,6 +258,18 @@ public struct MCPServer: Sendable {
         }
         let turns = try database.turns(ofMeeting: id)
         return MeetingExport.markdown(of: meeting, turns: turns, timeZone: timeZone, locale: locale)
+    }
+
+    private func screenText(_ database: OmanDatabase, _ arguments: [String: Any]) throws -> String {
+        guard let text = arguments["meeting_id"] as? String, !text.isEmpty else { throw ToolFailure.missing("meeting_id") }
+        guard let id = UUID(uuidString: text), try database.meeting(id: id) != nil else { throw ToolFailure.notFound(text) }
+        let lines = ScreenText.transcriptLines(of: pictures(database, id))
+        return lines.isEmpty ? "No screen text was kept for this meeting." : lines
+    }
+
+    /// A database from before screen pictures has no table for them, and this helper never migrates it.
+    private func pictures(_ database: OmanDatabase, _ id: UUID) -> [MeetingPicture] {
+        (try? database.pictures(ofMeeting: id)) ?? []
     }
 
     private func describe(_ meeting: Meeting, folders: [UUID: String]) -> [String: Any] {

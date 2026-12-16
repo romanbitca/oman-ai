@@ -4,6 +4,17 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-16 — Meetings in iCloud sync, Speaker 1, 2, 3 and screen pictures (W24, W26, W25)
+
+- Branch `claude/project-thread-y2nsoo`, on `main` after PR 42 and its fixes
+- Sync: meetings with their transcripts, folders and chats in CloudKit, beside templates and actions. Chats merge by message
+- Speakers: FluidAudio's offline speaker split on the call's sound gives Speaker 1, 2, 3; the Diarizer trait is now built
+- Screen pictures: the call's window every 2 seconds while recording, kept when it has text that changed; text read by Vision, used by chat, Claude Code and sync. Settings › Meetings › Screen pictures and Keep pictures
+- The maintainer chose native messaging for the Chrome extension, loaded by hand first (DECISIONS.md)
+- 924 tests pass on the Mac, the meeting chat's live test 6 of 6 on Haiku, and the Mac and iPhone apps build. Nothing was shown on screen, and nothing was tried with a real call or a second device. Not merged, not released
+
+---
+
 ## 2026-12-16 — PR 42 tested on the Mac, and what broke fixed
 
 - 0.4.11 is the fix below: `main` fast-forwarded to it and the tag pushed, at the maintainer's word. The Release run's build waited 15 minutes for one of GitHub's Mac runners and was cancelled; started again, it waits for one

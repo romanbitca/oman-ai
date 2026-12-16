@@ -161,8 +161,21 @@ public enum SyncRecords {
         return try? JSONDecoder().decode(type, from: json)
     }
 
-    /// Only a meeting with its transcript is synced: one being recorded or written stays on the Mac doing it.
-    public static func write(_ meeting: Meeting, turns: [MeetingTurn], modified: Date, into record: CKRecord) {
+    private struct ScreenTextEntry: Codable {
+        var id: UUID
+        var at: TimeInterval
+        var text: String
+        var takenAt: Date
+    }
+
+    /// Only a meeting with its transcript is synced: one being recorded or written stays on the Mac doing it. Its
+    /// screen pictures' text goes with it; the pictures stay on the Mac that took them.
+    public static func write(
+        _ meeting: Meeting, turns: [MeetingTurn], screen: [MeetingPicture] = [], modified: Date, into record: CKRecord
+    ) {
+        record.encryptedValues["screen"] = screen.isEmpty ? nil : packed(
+            screen.map { ScreenTextEntry(id: $0.id, at: $0.at, text: $0.text, takenAt: $0.takenAt) }
+        )
         record.encryptedValues["title"] = meeting.title
         record.encryptedValues["startedAt"] = meeting.startedAt.timeIntervalSince1970
         record.encryptedValues["endedAt"] = meeting.endedAt?.timeIntervalSince1970
@@ -173,6 +186,13 @@ public enum SyncRecords {
             turns.map { Turn(start: $0.start, end: $0.end, speaker: $0.speaker.rawValue, text: $0.text) }
         )
         record["modified"] = modified
+    }
+
+    /// The text of the meeting's screen pictures, without the pictures.
+    public static func screen(from record: CKRecord, meetingID: UUID) -> [MeetingPicture] {
+        (unpacked([ScreenTextEntry].self, from: record.encryptedValues["screen"] as? Data) ?? []).map {
+            MeetingPicture(id: $0.id, meetingID: meetingID, at: $0.at, text: $0.text, takenAt: $0.takenAt)
+        }
     }
 
     public static func meeting(from record: CKRecord) -> (meeting: Meeting, turns: [MeetingTurn])? {

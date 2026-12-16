@@ -4,6 +4,17 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — Screen pictures (W25, second part): what has been tried
+
+Tried on the Mac with `swift test`: which looks are kept, the keeping times, the call window chosen in Chrome, Safari and Zoom, pictures saved and their files deleted when old with their text kept, a recording that keeps two of four looks, pictures off and Screen Recording missing, the chat prompt's screen section, and screen text in the sync record (16 new tests). The meeting chat's live test passes 6 of 6 on Haiku with the new prompt. The Mac and iPhone apps build.
+
+Not yet tried:
+- A real call with slides: Vision's speed every 2 seconds, and whether the 20-word floor skips a gallery with live captions on (captions could be kept as slides).
+- The Settings section, the Allow… button and the marks with their popovers on screen.
+- A Meet call in a tab that isn't the window's front tab: its window title isn't the meeting's, so no pictures are taken.
+
+---
+
 ## 2026-12-16 — Speaker 1, 2, 3 (W26, second part): what has been tried
 
 Tried on the Mac with `swift test`: words given to voices by overlap and by nearness, numbering by first speech, a failed split leaving "Others", and a recording written with three turns of two speakers (7 new tests). The meeting chat's live test passes 6 of 6 on Haiku with the new prompt.

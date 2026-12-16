@@ -911,3 +911,15 @@ The spec set FluidAudio's offline speaker split on the call's sound, no voicepri
 - **When the split fails,** as offline before its models are downloaded, the meeting is still written, with the others as one side, "Others". A setting to turn it off isn't added.
 - **Speakers are stored as speaker1, speaker2…** in the turns, shown as "Speaker 1". Talk time, export, chat, MCP and sync read them like any side. The chat prompt and the MCP instructions now say the others are Speaker 1, 2, 3 told apart by sound.
 - **Not in this part:** renaming a speaker, and names from the Chrome extension.
+
+## 2026-12-16 — Screen pictures (W25, second part)
+
+The spec set ScreenCaptureKit pictures of the call window, text read by Vision on the Mac, the two settings, and pictures that never leave the Mac. The details below are the assistant's.
+
+- **Without the Chrome extension, text decides when a share is on.** A look at the call's window is kept only when Vision reads at least 20 words in it, so a grid of faces with names is skipped and slides are kept. When the extension exists, its share start and stop can gate this as the spec says.
+- **"When the screen changes" looks every 2 seconds** and keeps a look whose words overlap the last kept one's by less than 70%, so a slide with a ticking clock is kept once. The timed choices keep every look whose words changed at all.
+- **The call's window:** in a browser, the window whose title shows the meeting (a Meet tab that isn't the front tab isn't seen); in a call app, its largest window. Pictures are JPEG at 70%, at most 1,920 pixels on the long edge, in MeetingPictures/<meeting> beside the database.
+- **The user's own share isn't pictured,** as the spec's open question recommends: nothing until the extension says which window or tab is shared.
+- **On the meeting page,** a small mark with the time sits under the turn the picture was taken in; clicking it shows the picture in a popover, or its text once the picture is gone or came from another Mac.
+- **Screen text goes to chat** in a screen section after the transcript, with times Claude cites like turns, **to Claude Code** as get_screen_text and in search_meetings, and **to iCloud** inside the meeting's record. The pictures don't sync and aren't in the backup file yet.
+- **Without Screen Recording, nothing is looked at.** Settings › Meetings shows an Allow… button then; OmanAI never asks during a call.

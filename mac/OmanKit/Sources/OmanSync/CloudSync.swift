@@ -29,6 +29,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
     @ObservationIgnored private let settings: any AppSettingsStore
     @ObservationIgnored private let meetings: (any MeetingStore)?
     @ObservationIgnored private let chats: (any MeetingChatStore)?
+    @ObservationIgnored private let pictures: (any MeetingPictureStore)?
     @ObservationIgnored private let ledger: SyncLedger
     /// Meetings whose folder, and chats whose meeting, hasn't come from iCloud yet: taken once it has.
     @ObservationIgnored private var waiting: [String: CKRecord] = [:]
@@ -55,7 +56,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         styles: any StyleStore,
         actions: any CustomActionStore,
         settings: any AppSettingsStore,
-        meetings: (any MeetingStore & MeetingChatStore)? = nil,
+        meetings: (any MeetingStore & MeetingChatStore & MeetingPictureStore)? = nil,
         bundle: Bundle = .main
     ) -> CloudSync? {
         guard let identifier = containerIdentifier(in: bundle), let ledger = try? SyncLedger.openDefault() else {
@@ -63,7 +64,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         }
         return CloudSync(
             containerIdentifier: identifier, styles: styles, actions: actions, settings: settings,
-            meetings: meetings, chats: meetings, ledger: ledger
+            meetings: meetings, chats: meetings, pictures: meetings, ledger: ledger
         )
     }
 
@@ -74,8 +75,10 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         settings: any AppSettingsStore,
         meetings: (any MeetingStore)? = nil,
         chats: (any MeetingChatStore)? = nil,
+        pictures: (any MeetingPictureStore)? = nil,
         ledger: SyncLedger
     ) {
+        self.pictures = pictures
         let relay = ChangeRelay()
         self.meetings = meetings
         self.chats = chats
@@ -556,6 +559,7 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         do {
             try meetings.saveMeeting(meeting)
             try meetings.setTurns(turns, ofMeeting: meeting.id)
+            try pictures?.setPictureTexts(SyncRecords.screen(from: record, meetingID: meeting.id), ofMeeting: meeting.id)
             return true
         } catch {
             return false
@@ -632,7 +636,8 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
         case .meeting:
             guard let uuid = UUID(uuidString: itemName), let meeting = try? meetings?.meeting(id: uuid),
                   meeting.state == .ready, let turns = try? meetings?.turns(ofMeeting: uuid) else { return nil }
-            SyncRecords.write(meeting, turns: turns, modified: modified, into: record)
+            let screen = (try? pictures?.pictures(ofMeeting: uuid)) ?? []
+            SyncRecords.write(meeting, turns: turns, screen: screen, modified: modified, into: record)
         case .meetingFolder:
             guard let uuid = UUID(uuidString: itemName),
                   let folder = (try? meetings?.meetingFolders())?.first(where: { $0.id == uuid }) else { return nil }

@@ -469,6 +469,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var meetingExportFolders: [UUID] = []
     /// Claude Code may read the meetings through OmanAI's MCP helper.
     public var meetingClaudeAccess = false
+    /// How often pictures of the call's window are taken during a meeting.
+    public var meetingPictures = MeetingPictureTiming.whenChanged
+    /// How long those pictures are kept on this Mac; their text stays.
+    public var meetingPictureKeeping = MeetingPictureKeeping.month
     /// Control, Option or Command keys on their own, one or several held together: the chord held down to dictate
     /// and the chord tapped for a long dictation. Each works beside that action's ordinary shortcut.
     public var dictationHoldKey: ModifierChord?
@@ -569,6 +573,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent([UUID].self, forKey: .meetingExportFolders)) ?? defaults.meetingExportFolders
         meetingClaudeAccess =
             (try? values.decodeIfPresent(Bool.self, forKey: .meetingClaudeAccess)) ?? defaults.meetingClaudeAccess
+        meetingPictures =
+            (try? values.decodeIfPresent(MeetingPictureTiming.self, forKey: .meetingPictures)) ?? defaults.meetingPictures
+        meetingPictureKeeping = (try? values.decodeIfPresent(MeetingPictureKeeping.self, forKey: .meetingPictureKeeping))
+            ?? defaults.meetingPictureKeeping
         dictationHoldKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationHoldKey)
         dictationLongKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .dictationLongKey)
         sayChangeKey = try? values.decodeIfPresent(ModifierChord.self, forKey: .sayChangeKey)

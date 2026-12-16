@@ -288,11 +288,16 @@ Acceptance (third part):
 
 ## W25: Screen pictures and Claude Code access [IN PROGRESS]
 
-Step 7 of the meetings build (see DECISIONS.md, 2026-12-15). First part: Claude Code reads the meetings through a read-only MCP helper inside OmanAI.app. Still to come: pictures of the shared screen and their text.
+Step 7 of the meetings build (see DECISIONS.md, 2026-12-15). First part: Claude Code reads the meetings through a read-only MCP helper inside OmanAI.app. Second part: pictures of the call's window and their text. Still to come: the Chrome extension's share signal, and the person's own share.
 
 Acceptance (first part):
 - With Settings › Meetings › Claude Code access on, the line Settings shows (`claude mcp add --scope user omanai -- <path>`) gives Claude Code list_folders, list_meetings, search_meetings and get_transcript
 - With it off, each tool says so; the helper never changes the database
+
+Acceptance (second part):
+- During a recorded call with slides, each slide is kept once as a picture with its text; a grid of faces isn't kept
+- The meeting page shows a mark with each picture's time; chat answers from the slides' text and cites its times
+- Pictures older than Keep pictures are deleted and their text stays; with Screen pictures off, nothing is taken
 
 ## W26: Speakers and talk time [IN PROGRESS]
 
