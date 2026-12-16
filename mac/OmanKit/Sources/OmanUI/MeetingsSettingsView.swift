@@ -50,10 +50,10 @@ struct MeetingsSettingsView: View {
             }
             if let calendar = model.meetingCalendar {
                 MeetingNamesSection(model: model, calendar: calendar)
-            }
-
-            Section("Names") {
-                ChromeExtensionRow()
+            } else {
+                Section("Names") {
+                    ChromeExtensionRow()
+                }
             }
 
             Section("Screen pictures") {

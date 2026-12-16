@@ -35,6 +35,7 @@ struct MeetingNamesSection: View {
             if let problem = calendar.problem {
                 SettingsError(text: problem)
             }
+            ChromeExtensionRow()
         }
         .task(id: calendar.isSignedIn) { await calendar.loadCalendars() }
     }
