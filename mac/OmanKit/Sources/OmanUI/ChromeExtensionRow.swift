@@ -22,7 +22,8 @@ enum ChromeExtensionState: Equatable {
             "Not installed. It puts names on Speaker 1, 2, 3 in Google Meet."
         case .waitingToLoad:
             "To finish, open the browser's Extensions page, turn on Developer mode, click Load unpacked and choose "
-                + "the Chrome Extension folder Finder shows."
+                + "the Chrome Extension folder Finder shows. In Firefox, open about:debugging, This Firefox, Load "
+                + "Temporary Add-on, and choose manifest.json in the Firefox Extension folder."
         case .installed(let lastHeard):
             "Installed, last heard from \(Self.relative(lastHeard, now: now)). It puts names on Speaker 1, 2, 3 in Google Meet. Nothing leaves this Mac."
         }
@@ -97,6 +98,7 @@ struct ChromeExtensionRow: View {
         "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
         "org.chromium.Chromium", "company.thebrowser.Browser", "company.thebrowser.dia", "com.ardia.browser",
         "com.brave.Browser", "com.microsoft.edgemac", "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
+        "ai.perplexity.comet", "com.pushplaylabs.sidekick",
     ]
 
     /// The default browser when it's a Chromium one, or else Google Chrome when it's installed.

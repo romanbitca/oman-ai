@@ -179,7 +179,7 @@ public enum MeetingTurns {
     /// begin together, the person's comes first. With `voices`, the stretches of the call's sound in which each
     /// other voice spoke, the others' words are told apart as Speaker 1, 2, 3.
     public static func build(you: [TimedWord], others: [TimedWord], voices: [VoiceStretch] = []) -> [MeetingTurn] {
-        var all = turns(of: you, speaker: .you)
+        var all = turns(of: MeetingEcho.remove(from: you, heard: others), speaker: .you)
         for (speaker, words) in MeetingVoices.split(others, by: voices) {
             all += turns(of: words, speaker: speaker)
         }
@@ -499,7 +499,9 @@ public enum CallApps {
     public static let browsers: [String] = [
         "com.google.Chrome", "com.microsoft.edgemac", "company.thebrowser.Browser", "com.brave.Browser",
         "com.apple.Safari", "org.mozilla.firefox", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
-        "company.thebrowser.dia", "com.ardia.browser", "org.chromium.Chromium",
+        "company.thebrowser.dia", "com.ardia.browser", "org.chromium.Chromium", "ai.perplexity.comet",
+        "com.pushplaylabs.sidekick", "com.kagi.kagimacOS", "app.zen-browser.zen", "net.waterfox.waterfox",
+        "org.torproject.torbrowser", "com.naver.Whale", "ru.yandex.desktop.yandex-browser",
     ]
 
     /// Safari plays and hears through WebKit's own processes.
@@ -672,5 +674,61 @@ public enum MeetingVoices {
 
     private static func distance(_ time: TimeInterval, _ stretch: VoiceStretch) -> TimeInterval {
         time < stretch.start ? stretch.start - time : max(time - stretch.end, 0)
+    }
+}
+
+/// Without headphones the microphone also hears the call from the Mac's speakers, so the others' words come out
+/// under You too. Those echoes are found by their words: a stretch of the microphone's words that the call's sound
+/// said the same way at about the same time.
+public enum MeetingEcho {
+    /// How far apart the two sides may put the same word. The speakers' delay is a fraction of this; the rest is
+    /// how differently the speech model times the two recordings.
+    static let reach: TimeInterval = 1.5
+    /// A run of at least this many words heard on both sides is an echo. Fewer, such as both saying "okay", is chance.
+    static let run = 3
+
+    public static func remove(from you: [TimedWord], heard others: [TimedWord]) -> [TimedWord] {
+        guard !you.isEmpty, !others.isEmpty else { return you }
+        let mine = you.sorted { $0.start < $1.start }
+        let theirs = others.map { (word: key($0.text), start: $0.start) }.filter { !$0.word.isEmpty }
+        let heard = mine.map { word -> Bool in
+            let text = key(word.text)
+            guard !text.isEmpty else { return false }
+            return theirs.contains { $0.word == text && abs($0.start - word.start) <= reach }
+        }
+        // A run of heard words, allowing one word between them that the two sides wrote differently.
+        var echo = [Bool](repeating: false, count: mine.count)
+        var index = 0
+        while index < mine.count {
+            guard heard[index] else {
+                index += 1
+                continue
+            }
+            var end = index
+            var matched = 1
+            var next = index + 1
+            while next < mine.count {
+                if heard[next] {
+                    end = next
+                    matched += 1
+                    next += 1
+                } else if next + 1 < mine.count, heard[next + 1] {
+                    end = next + 1
+                    matched += 1
+                    next += 2
+                } else {
+                    break
+                }
+            }
+            if matched >= run {
+                for position in index...end { echo[position] = true }
+            }
+            index = end + 1
+        }
+        return zip(mine, echo).filter { !$0.1 }.map(\.0)
+    }
+
+    static func key(_ text: String) -> String {
+        String(text.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
     }
 }

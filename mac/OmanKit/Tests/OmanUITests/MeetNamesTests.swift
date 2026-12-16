@@ -168,7 +168,7 @@ import Testing
         let bundled = root.appendingPathComponent("ChromeExtension")
         try FileManager.default.createDirectory(at: bundled, withIntermediateDirectories: true)
         try Data(#"{"version":"1.0.0"}"#.utf8).write(to: bundled.appendingPathComponent("manifest.json"))
-        for folder in ["Google/Chrome", "com.ardia.browser/Chromium"] {
+        for folder in ["Google/Chrome", "com.ardia.browser/Chromium", "Mozilla"] {
             try FileManager.default.createDirectory(at: support.appendingPathComponent(folder), withIntermediateDirectories: true)
         }
         return (support, bundled)
@@ -179,7 +179,15 @@ import Testing
         let setup = ChromeExtensionSetup(support: support, helper: URL(fileURLWithPath: "/Apps/OmanAI.app/Contents/MacOS/omanai-chrome"), bundled: bundled)
         #expect(!setup.isSetUp)
         let browsers = try setup.install()
-        #expect(browsers.map(\.name) == ["Google Chrome", "Ardia"])
+        #expect(browsers.map(\.name) == ["Google Chrome", "Ardia", "Firefox"])
+        let firefoxURL = support.appendingPathComponent("Mozilla/NativeMessagingHosts/com.romanbitca.oman.meet.json")
+        let firefox = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: firefoxURL)) as? [String: Any])
+        #expect(firefox["allowed_extensions"] as? [String] == ["meet@oman-ai.romanbitca.com"])
+        #expect(firefox["allowed_origins"] == nil)
+        let firefoxCopy = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: setup.firefoxFolder.appendingPathComponent("manifest.json"))) as? [String: Any]
+        )
+        #expect(firefoxCopy["version"] as? String == "1.0.0")
         #expect(setup.isSetUp)
         let url = support.appendingPathComponent("Google/Chrome/NativeMessagingHosts/com.romanbitca.oman.meet.json")
         let manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
@@ -205,6 +213,20 @@ import Testing
         #expect(manifest["path"] as? String == "/New/omanai-chrome")
         let copied = try String(contentsOf: moved.folder.appendingPathComponent("manifest.json"), encoding: .utf8)
         #expect(copied.contains("1.1.0"))
+    }
+
+    @Test func firefoxGetsABackgroundScriptItsIDAndNoKey() throws {
+        let chrome = Data(#"{"key":"abc","minimum_chrome_version":"116","background":{"service_worker":"background.js"},"version":"1.0.0"}"#.utf8)
+        let firefox = try #require(
+            JSONSerialization.jsonObject(with: ChromeExtensionSetup.firefoxManifest(from: chrome)) as? [String: Any]
+        )
+        #expect(firefox["key"] == nil)
+        #expect(firefox["minimum_chrome_version"] == nil)
+        #expect((firefox["background"] as? [String: Any])?["scripts"] as? [String] == ["background.js"])
+        #expect((firefox["background"] as? [String: Any])?["service_worker"] == nil)
+        let gecko = (firefox["browser_specific_settings"] as? [String: Any])?["gecko"] as? [String: Any]
+        #expect(gecko?["id"] as? String == "meet@oman-ai.romanbitca.com")
+        #expect(firefox["version"] as? String == "1.0.0")
     }
 
     @Test func theExtensionIDMatchesTheKeyInItsManifest() throws {

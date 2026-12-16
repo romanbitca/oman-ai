@@ -4,6 +4,12 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-16 — Echo removal and the Firefox extension: what has been tried
+
+Tried with `swift test` only: the echo of a sentence heard a little late and written slightly differently is left out, while two shared words and the same words at another time stay; the Firefox manifest and its folder. Not yet tried: a call on the Mac's speakers, the Firefox extension in Firefox, and the newly added browsers in a call.
+
+---
+
 ## 2026-12-16 — The Chrome extension for names from Google Meet: what has been tried
 
 Tried with `swift test` and `node --test mac/ChromeExtension/speaking.test.js`: matching names to voices, the helper's messages and files, the manifests for each browser and the extension's id from its key. The built helper answered a hello and kept a stretch, run with a scratch home folder. The app builds.

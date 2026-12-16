@@ -48,3 +48,40 @@ import Testing
         #expect(MeetingSpeaker(rawValue: "speaker0").number == nil)
     }
 }
+
+/// The call heard by the microphone through the Mac's speakers.
+@Suite struct MeetingEchoTests {
+    static func words(_ text: String, from start: TimeInterval, step: TimeInterval = 0.4) -> [TimedWord] {
+        text.split(separator: " ").enumerated().map { index, word in
+            TimedWord(String(word), start: start + Double(index) * step, end: start + Double(index) * step + 0.3)
+        }
+    }
+
+    @Test func theOthersWordsHeardByTheMicrophoneAreLeftOut() {
+        let others = Self.words("Okay. So here we have HubSpot and we are on the contacts page.", from: 10)
+        // The microphone hears it a little late, and the speech model writes "we're" for "we are".
+        let you = Self.words("I see it now.", from: 2) + Self.words("Okay. So here we have HubSpot and we're on the contacts page.", from: 10.2)
+            + Self.words("Thank you very much.", from: 20)
+        let kept = MeetingEcho.remove(from: you, heard: others)
+        #expect(kept.map(\.text).joined(separator: " ") == "I see it now. Thank you very much.")
+    }
+
+    @Test func aFewWordsBothSidesSayAreKept() {
+        let others = Self.words("Okay, good.", from: 5)
+        let you = Self.words("Okay, good. Let's start.", from: 5.1)
+        #expect(MeetingEcho.remove(from: you, heard: others) == you)
+    }
+
+    @Test func theSameWordsAtAnotherTimeAreKept() {
+        let others = Self.words("we can see the contacts", from: 5)
+        let you = Self.words("we can see the contacts", from: 30)
+        #expect(MeetingEcho.remove(from: you, heard: others) == you)
+    }
+
+    @Test func turnsLeaveTheEchoOut() {
+        let others = Self.words("This is the board view.", from: 3)
+        let you = Self.words("This is the board view.", from: 3.1)
+        let turns = MeetingTurns.build(you: you, others: others)
+        #expect(turns.map(\.speaker) == [.others])
+    }
+}

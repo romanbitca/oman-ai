@@ -980,3 +980,11 @@ The maintainer chose native messaging and loading by hand (above). The details b
 - **The chat prompt and Claude Code's instructions** say a name in place of a number is the one Meet showed for whoever spoke then.
 - **Teams on the web** comes later, in the same extension.
 - **Ardia, Dia and Chromium count as call browsers** (from the test with the maintainer, whose browser is Ardia), so a Meet call there is noticed and its window pictured.
+
+## 2026-12-16 — The call's echo under You, and more browsers
+
+The maintainer asked for the echo fixed after the test call, and for many browsers. The details below are the assistant's.
+
+- **Echo is removed by words, after the call and in live text:** a run of at least three of the microphone's words that the call's sound has with the same spelling within 1.5 seconds each is the speakers heard by the microphone, and is left out of You; one differently written word inside such a run goes with it. Two or fewer shared words, as both saying "okay, good", stay. macOS's own echo cancelling only removes what the app itself plays, not a browser's call, so it can't do this. Headphones remain best: when the two sides talk at once, the echo can still be heard under the person's words.
+- **Call browsers:** besides Chrome, Edge, Arc, Brave, Safari, Firefox, Opera, Vivaldi, Dia, Ardia and Chromium, now Comet, Sidekick, Orion, Zen, Waterfox, Tor Browser, Whale and Yandex.
+- **The extension's browsers:** the helper's manifest also goes to Opera GX, Comet, Sidekick, Thorium, Whale and Yandex, and to Firefox, Zen, LibreWolf and Waterfox, which allow it by the extension's Firefox id (meet@oman-ai.romanbitca.com). OmanAI copies a Firefox Extension folder beside the Chrome one, with a background script in place of the service worker and without Chrome's key. Firefox keeps an unsigned extension only until it quits (about:debugging); a lasting one needs Mozilla's signing, from the maintainer's account, as the Web Store does for Chrome. Safari needs an app extension of its own and isn't covered.

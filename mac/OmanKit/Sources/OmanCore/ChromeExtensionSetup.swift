@@ -27,6 +27,21 @@ public struct ChromiumBrowser: Equatable, Sendable {
         ChromiumBrowser(name: "Edge Canary", folder: "Microsoft Edge Canary"),
         ChromiumBrowser(name: "Vivaldi", folder: "Vivaldi"),
         ChromiumBrowser(name: "Opera", folder: "com.operasoftware.Opera"),
+        ChromiumBrowser(name: "Opera GX", folder: "com.operasoftware.OperaGX"),
+        ChromiumBrowser(name: "Comet", folder: "Comet"),
+        ChromiumBrowser(name: "Sidekick", folder: "Sidekick"),
+        ChromiumBrowser(name: "Thorium", folder: "Thorium"),
+        ChromiumBrowser(name: "Whale", folder: "Naver/Whale"),
+        ChromiumBrowser(name: "Yandex", folder: "Yandex/YandexBrowser"),
+    ]
+
+    /// Firefox and the browsers built on it, which read the helper's manifest from a folder of their own and need
+    /// the extension in Firefox's form.
+    public static let firefoxFamily: [ChromiumBrowser] = [
+        ChromiumBrowser(name: "Firefox", folder: "Mozilla"),
+        ChromiumBrowser(name: "Zen", folder: "zen"),
+        ChromiumBrowser(name: "LibreWolf", folder: "LibreWolf"),
+        ChromiumBrowser(name: "Waterfox", folder: "Waterfox"),
     ]
 }
 
@@ -35,6 +50,8 @@ public struct ChromiumBrowser: Equatable, Sendable {
 public struct ChromeExtensionSetup: Sendable {
     /// The extension's id, fixed by the public key in its manifest.json, for a copy loaded by hand.
     public static let extensionIDs = ["eiopiopdklpnodiceiooakjabdicdiil"]
+    /// The extension's id in Firefox, from browser_specific_settings in its Firefox manifest.
+    public static let firefoxID = "meet@oman-ai.romanbitca.com"
     static let manifestName = "\(MeetHost.name).json"
 
     /// ~/Library/Application Support.
@@ -66,13 +83,25 @@ public struct ChromeExtensionSetup: Sendable {
         support.appendingPathComponent("oman/Chrome Extension", isDirectory: true)
     }
 
+    /// Where the extension is copied in Firefox's form, to be loaded in Firefox.
+    public var firefoxFolder: URL {
+        support.appendingPathComponent("oman/Firefox Extension", isDirectory: true)
+    }
+
     /// The Chromium browsers that have been opened on this Mac.
     public func browsers() -> [ChromiumBrowser] {
-        ChromiumBrowser.known.filter { browser in
-            var isFolder: ObjCBool = false
-            let path = support.appendingPathComponent(browser.folder).path
-            return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
-        }
+        ChromiumBrowser.known.filter(exists)
+    }
+
+    /// Firefox and its kin that have been opened on this Mac.
+    public func firefoxBrowsers() -> [ChromiumBrowser] {
+        ChromiumBrowser.firefoxFamily.filter(exists)
+    }
+
+    private func exists(_ browser: ChromiumBrowser) -> Bool {
+        var isFolder: ObjCBool = false
+        let path = support.appendingPathComponent(browser.folder).path
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
     }
 
     func manifestURL(_ browser: ChromiumBrowser) -> URL {
@@ -80,37 +109,47 @@ public struct ChromeExtensionSetup: Sendable {
             .appendingPathComponent(Self.manifestName)
     }
 
-    func manifest() throws -> Data {
-        let object: [String: Any] = [
+    func manifest(firefox: Bool = false) throws -> Data {
+        var object: [String: Any] = [
             "name": MeetHost.name,
             "description": "OmanAI keeps who Google Meet shows speaking, for its meeting transcripts.",
             "path": helper.path,
             "type": "stdio",
-            "allowed_origins": Self.extensionIDs.map { "chrome-extension://\($0)/" },
         ]
+        if firefox {
+            object["allowed_extensions"] = [Self.firefoxID]
+        } else {
+            object["allowed_origins"] = Self.extensionIDs.map { "chrome-extension://\($0)/" }
+        }
         return try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
+    }
+
+    /// Every browser found, with its manifest.
+    private func manifests() throws -> [(ChromiumBrowser, Data)] {
+        let chromium = try manifest()
+        let firefox = try manifest(firefox: true)
+        return browsers().map { ($0, chromium) } + firefoxBrowsers().map { ($0, firefox) }
     }
 
     /// Writes the helper's manifest for every browser found and copies the extension's folder. Returns the browsers.
     @discardableResult
     public func install() throws -> [ChromiumBrowser] {
-        let found = browsers()
-        let data = try manifest()
-        for browser in found {
+        let found = try manifests()
+        for (browser, data) in found {
             let url = manifestURL(browser)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
         }
         try copyExtension()
-        return found
+        return found.map(\.0)
     }
 
     /// When OmanAI starts: once set up, the copy and the manifests follow this OmanAI, which may have moved or been
     /// updated. A browser opened for the first time since gets its manifest too. Before set up, nothing is written.
     public func refresh() {
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
-        guard let data = try? manifest() else { return }
-        for browser in browsers() {
+        guard let found = try? manifests() else { return }
+        for (browser, data) in found {
             let url = manifestURL(browser)
             if (try? Data(contentsOf: url)) == data { continue }
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -130,6 +169,25 @@ public struct ChromeExtensionSetup: Sendable {
         try manager.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
         if manager.fileExists(atPath: folder.path) { try manager.removeItem(at: folder) }
         try manager.copyItem(at: bundled, to: folder)
+        if manager.fileExists(atPath: firefoxFolder.path) { try manager.removeItem(at: firefoxFolder) }
+        try manager.copyItem(at: bundled, to: firefoxFolder)
+        let manifestURL = firefoxFolder.appendingPathComponent("manifest.json")
+        try Self.firefoxManifest(from: Data(contentsOf: manifestURL)).write(to: manifestURL, options: .atomic)
+    }
+
+    /// The extension's manifest in Firefox's form: a background script instead of a service worker, Firefox's id,
+    /// and none of Chrome's own keys.
+    static func firefoxManifest(from chrome: Data) throws -> Data {
+        guard var object = try JSONSerialization.jsonObject(with: chrome) as? [String: Any] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        object["key"] = nil
+        object["minimum_chrome_version"] = nil
+        if let worker = (object["background"] as? [String: Any])?["service_worker"] as? String {
+            object["background"] = ["scripts": [worker]]
+        }
+        object["browser_specific_settings"] = ["gecko": ["id": firefoxID, "strict_min_version": "128.0"]]
+        return try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
     private func version(in folder: URL) -> String? {
