@@ -2,6 +2,9 @@ import AppKit
 import Testing
 @testable import SystemBridge
 
+/// On the main thread: text written as a promise and read from another thread must wait for the main thread to hand it
+/// over, which stalled every test for 10 seconds on GitHub's Mac (17 December 2026).
+@MainActor
 @Suite struct PasteboardSnapshotTests {
     private let customType = NSPasteboard.PasteboardType("com.romanbitca.oman.test")
 
