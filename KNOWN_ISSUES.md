@@ -196,7 +196,7 @@ Seen, not changed:
 - Delete This Chat asks nothing first
 - Export Data… shows meetings as "3 in 1 folder" when only one of the three is in that folder
 - Choosing Chosen Folders leaves the files already written for the other meetings, as deleting a meeting does
-- Found by reading the code, from before PR 42: Settings keeps its own copy of the settings and saves it whole, so a choice made elsewhere while Settings is open, such as the model or language in the dictation pill or how many dictations are kept on the Dictations page, is put back by the next change in Settings. Only the meeting chat's model is handled
+- Fixed 2026-12-17 (W29): Settings kept its own copy of the settings and saved it whole, so a choice made elsewhere while Settings was open, such as the model or language in the dictation pill or how many dictations are kept on the Dictations page, was put back by the next change in Settings. Every part now changes one shared copy a field at a time
 
 ---
 

@@ -590,9 +590,7 @@ public final class DictationController {
         guard newModel != model, readyModels.contains(newModel), field == nil, phase == .listening,
               switchTask == nil, let previous = session else { return }
         if keyTake == nil {
-            var stored = (try? services.settings.preferences()) ?? preferences
-            stored.dictationModel = newModel
-            try? services.settings.setPreferences(stored)
+            try? services.settings.updatePreferences { $0.dictationModel = newModel }
             preferences.dictationModel = newModel
         }
         model = newModel
@@ -608,9 +606,8 @@ public final class DictationController {
         guard newLanguage != language, let known, !known.needsDownload, field == nil, phase == .listening,
               switchTask == nil, let previous = session else { return }
         if keyTake == nil {
-            var stored = (try? services.settings.preferences()) ?? preferences
-            stored.setDictationLanguage(newLanguage, for: model)
-            try? services.settings.setPreferences(stored)
+            let model = model
+            try? services.settings.updatePreferences { $0.setDictationLanguage(newLanguage, for: model) }
             preferences.setDictationLanguage(newLanguage, for: model)
         }
         listeningLanguage = newLanguage
@@ -958,10 +955,9 @@ public final class DictationController {
     /// The tag's list: tidies this dictation another way, and the next ones in this app too.
     public func chooseTidy(_ choice: TidyChoice) {
         guard var offer = tidyOffer, offersTidyChoice, offer.writesIn == nil || choice != .asSaid else { return }
-        var stored = (try? services.settings.preferences()) ?? preferences
-        stored.tidyChoices[offer.appKey] = choice
-        try? services.settings.setPreferences(stored)
-        preferences.tidyChoices[offer.appKey] = choice
+        let app = offer.appKey
+        try? services.settings.updatePreferences { $0.tidyChoices[app] = choice }
+        preferences.tidyChoices[app] = choice
         let styles = (try? services.styles.loadStyles()) ?? []
         offer.choice = choice
         offer.label = DictationTidy.label(of: choice, styles: styles, writingIn: offer.writesIn)

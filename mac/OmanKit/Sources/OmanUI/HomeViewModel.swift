@@ -43,8 +43,6 @@ public final class HomeViewModel {
         var id: String { title }
     }
 
-    /// Posted by Settings when the window's layout is chosen, so an open window switches at once.
-    public static let layoutDidChange = Notification.Name("OmanHomeLayoutDidChange")
     /// Posted after Import Data… added something, so the window shows it.
     public static let dataDidImport = Notification.Name("OmanDataDidImport")
 
@@ -110,8 +108,8 @@ public final class HomeViewModel {
     /// Asks the transcript to scroll to a turn; changes with each jump, so the same turn can be jumped to again.
     private(set) var turnJump: TurnJump?
     @ObservationIgnored var litTask: Task<Void, Never>?
-    /// A model chosen in Settings › Meetings shows in the open meeting's chat at once.
-    @ObservationIgnored private var chatModelObserver: (any NSObjectProtocol)?
+    /// A choice made in Settings, such as the meeting chat's model or how many transcripts show, shows at once.
+    @ObservationIgnored private var preferencesObserver: (any NSObjectProtocol)?
     /// The keys that proofread a selection and that dictate, as Settings shows them, for the tiles that invite.
     private(set) var proofreadKeys: String?
     private(set) var dictationKeys: String?
@@ -134,11 +132,27 @@ public final class HomeViewModel {
 
     public init(services: AppServices) {
         self.services = services
-        chatModelObserver = NotificationCenter.default.addObserver(
-            forName: MeetingChatModel.modelDidChange, object: nil, queue: .main
+        preferencesObserver = NotificationCenter.default.addObserver(
+            forName: PreferencesStore.didChange, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.meetingChat?.preferencesChanged() }
+            MainActor.assumeIsolated { self?.preferencesChanged() }
         }
+    }
+
+    private func preferencesChanged() {
+        guard let preferences = try? services.settings.preferences() else { return }
+        apply(preferences)
+    }
+
+    /// What the window shows from the settings.
+    private func apply(_ preferences: AppPreferences) {
+        history = preferences.dictationHistory
+        setPageSize(preferences.homeTranscripts)
+        layout = preferences.homeLayout
+        proofreadKeys = preferences.combo(for: .proofread)?.displayString
+        dictationKeys = (preferences.dictationHoldKey ?? preferences.dictationLongKey)?.displayName
+            ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString
+        meetingChat?.preferencesChanged()
     }
 
     /// The transcripts that match the search, in their words or their app's name.
@@ -221,16 +235,9 @@ public final class HomeViewModel {
             transcripts = try services.dictations?.savedDictations() ?? []
             counts = try services.dictations?.dictationCounts(since: .distantPast) ?? []
             actions = try services.actions?.actions(since: .distantPast) ?? []
-            let preferences = (try? services.settings.preferences()) ?? AppPreferences()
-            history = preferences.dictationHistory
-            setPageSize(preferences.homeTranscripts)
-            layout = preferences.homeLayout
-            proofreadKeys = preferences.combo(for: .proofread)?.displayString
-            dictationKeys = (preferences.dictationHoldKey ?? preferences.dictationLongKey)?.displayName
-                ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString
+            apply((try? services.settings.preferences()) ?? AppPreferences())
             expanded.formIntersection(transcripts.map(\.id))
             try reloadMeetings()
-            meetingChat?.preferencesChanged()
             error = nil
         } catch {
             self.error = error.localizedDescription
@@ -282,9 +289,7 @@ public final class HomeViewModel {
 
     func setHistory(_ history: DictationHistory) {
         do {
-            var preferences = try services.settings.preferences()
-            preferences.dictationHistory = history
-            try services.settings.setPreferences(preferences)
+            try services.settings.updatePreferences { $0.dictationHistory = history }
             self.history = history
         } catch {
             self.error = error.localizedDescription

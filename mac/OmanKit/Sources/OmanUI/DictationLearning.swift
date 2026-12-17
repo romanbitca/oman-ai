@@ -192,9 +192,9 @@ extension DictationController {
     public func dismissLearnOffer() {
         guard let offer = learnOffer else { return }
         if offer.state == .learnedUndoable {
-            var stored = (try? services.settings.preferences()) ?? preferences
-            for fix in offer.fixes { stored.unlearn(fix) }
-            try? services.settings.setPreferences(stored)
+            try? services.settings.updatePreferences { stored in
+                for fix in offer.fixes { stored.unlearn(fix) }
+            }
         }
         learnTask?.cancel()
         learnOffer = nil
@@ -210,8 +210,8 @@ extension DictationController {
     }
 
     private func learn(_ fixes: [WordFix]) {
-        var stored = (try? services.settings.preferences()) ?? preferences
-        for fix in fixes { stored.learn(fix) }
-        try? services.settings.setPreferences(stored)
+        try? services.settings.updatePreferences { stored in
+            for fix in fixes { stored.learn(fix) }
+        }
     }
 }

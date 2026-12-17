@@ -465,9 +465,11 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
                 dates[name] = local.dates[name]
             }
             if merged != shared {
-                var updated = preferences
-                merged.apply(to: &updated)
-                changedHere = (try? settings.setPreferences(updated)) != nil
+                // Only the fields iCloud's copy brings, put on the settings as they are now, so that any other
+                // field changed here since they were read above keeps that change.
+                changedHere = (try? settings.updatePreferences { current in
+                    SharedSettings(current).replacing(outcome.taken).settings.apply(to: &current)
+                }) != nil
             }
         }
         ledger.setSettingDates(dates)
@@ -511,9 +513,8 @@ public final class CloudSync: CloudSyncing, CKSyncEngineDelegate {
             return true
         }
         // Its shortcut belongs to this device, and goes with it, as when it is deleted here.
-        if var preferences = try? settings.preferences(), preferences.combo(for: shortcut) != nil {
-            preferences.setCombo(nil, for: shortcut)
-            try? settings.setPreferences(preferences)
+        if let preferences = try? settings.preferences(), preferences.combo(for: shortcut) != nil {
+            try? settings.updatePreferences { $0.setCombo(nil, for: shortcut) }
         }
         return true
     }

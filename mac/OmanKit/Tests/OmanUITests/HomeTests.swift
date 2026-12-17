@@ -607,7 +607,7 @@ import Testing
         var preferences = try harness.settings.preferences()
         preferences.homeLayout = .tabs
         try harness.settings.setPreferences(preferences)
-        NotificationCenter.default.post(name: HomeViewModel.layoutDidChange, object: nil)
+        NotificationCenter.default.post(name: PreferencesStore.didChange, object: nil)
         #expect(window.contentLayoutRect.width == HomeMetrics.windowSize.width)
     }
 

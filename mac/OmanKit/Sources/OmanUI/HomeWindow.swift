@@ -44,7 +44,7 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
         window.center()
 
         NotificationCenter.default.addObserver(
-            self, selector: #selector(layoutWasChosen), name: HomeViewModel.layoutDidChange, object: nil
+            self, selector: #selector(preferencesChanged), name: PreferencesStore.didChange, object: nil
         )
         watchModel()
     }
@@ -129,7 +129,8 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
         restFocus()
     }
 
-    @objc private func layoutWasChosen() {
+    /// A layout chosen in Settings switches an open window at once. Any other change leaves the layout as it is.
+    @objc private func preferencesChanged() {
         model.readWindowPreferences()
         followChosenLayout()
     }

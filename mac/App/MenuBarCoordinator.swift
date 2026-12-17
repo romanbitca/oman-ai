@@ -35,6 +35,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     private var meetingCard: MeetingCardWindow?
     /// The next call today, or how long a recording has run, beside the icon. Settings can turn it off.
     private var meetingItem: MeetingMenuBarItem?
+    /// What Settings had the meeting item show when it was last drawn.
+    private var shownMeetingItem = MeetingMenuBarDisplay.titleAndTime
     /// When the meeting being recorded started, for the menu bar icon's clock.
     private var meetingStartedAt: Date?
     private var outsideClickMonitor: Any?
@@ -100,8 +102,9 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         NotificationCenter.default.addObserver(
             self, selector: #selector(dataWasImported), name: HomeViewModel.dataDidImport, object: nil
         )
+        shownMeetingItem = (try? services.settings.preferences().meetingMenuBar) ?? .titleAndTime
         NotificationCenter.default.addObserver(
-            self, selector: #selector(meetingItemChanged), name: MeetingMenuBar.displayDidChange, object: nil
+            self, selector: #selector(preferencesChanged), name: PreferencesStore.didChange, object: nil
         )
 
         modifierDictation = ModifierKeyDictation(controller: dictation) { [services] in
@@ -364,8 +367,11 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     }
 
     /// Settings turned the meeting item on or off, or changed what it says: while a meeting is recorded, the time
-    /// moves between it and the icon.
-    @objc private func meetingItemChanged() {
+    /// moves between it and the icon. Any other change leaves both alone.
+    @objc private func preferencesChanged() {
+        let display = (try? services.settings.preferences().meetingMenuBar) ?? .titleAndTime
+        guard display != shownMeetingItem else { return }
+        shownMeetingItem = display
         meetingItem?.refresh()
         guard dictation?.isActive != true else { return }
         showRestingIcon()

@@ -69,6 +69,8 @@ public final class MeetingsController {
     @ObservationIgnored private var isStarting = false
     @ObservationIgnored private var isStopping = false
     @ObservationIgnored private var exportObserver: (any NSObjectProtocol)?
+    /// What the last export run was asked to write, and where.
+    @ObservationIgnored private var lastExportSettings: MeetingExportSettings?
     @ObservationIgnored private var exportTask: Task<Void, Never>?
     @ObservationIgnored private var exportsAgain = false
     @ObservationIgnored private var exportRetry: Task<Void, Never>?
@@ -127,9 +129,9 @@ public final class MeetingsController {
     public func start() {
         if exportObserver == nil {
             exportObserver = NotificationCenter.default.addObserver(
-                forName: Self.exportSettingsDidChange, object: nil, queue: .main
+                forName: PreferencesStore.didChange, object: nil, queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.exportMeetings() }
+                MainActor.assumeIsolated { self?.exportSettingsMayHaveChanged() }
             }
         }
         exportMeetings()
@@ -438,8 +440,11 @@ public final class MeetingsController {
 
     // MARK: Export
 
-    /// Posted by Settings when what is exported, or where, changes.
-    public static let exportSettingsDidChange = Notification.Name("OmanMeetingExportSettingsDidChange")
+    /// Settings changed what is exported, or where: the files are written at once. Any other change writes nothing.
+    private func exportSettingsMayHaveChanged() {
+        guard MeetingExportSettings(preferences) != lastExportSettings else { return }
+        exportMeetings()
+    }
 
     /// Writes the meetings' files into the export folder, off the main thread: new transcripts, and meetings renamed
     /// or moved since. A run asked for while one is going runs once it ends.
@@ -450,6 +455,7 @@ public final class MeetingsController {
             return
         }
         let settings = MeetingExportSettings(preferences)
+        lastExportSettings = settings
         exportTask = Task { [weak self] in
             let outcome = await exporter.run(settings)
             guard let self else { return }

@@ -134,18 +134,11 @@ public final class MeetingChatModel {
         }
     }
 
-    /// Posted when the model that answers is chosen, in a chat's menu or in Settings › Meetings, which show the same
-    /// setting. Each reads it again.
-    public static let modelDidChange = Notification.Name("OmanMeetingChatModelDidChange")
-
-    /// Chooses the model that answers, here and in Settings.
+    /// Chooses the model that answers, here and in Settings › Meetings, which shows the same setting.
     public func setModel(_ chosen: WritingModel) {
         guard MeetingChat.models.contains(chosen) else { return }
         model = chosen
-        guard var preferences = try? services.settings.preferences() else { return }
-        preferences.meetingChatModel = chosen
-        try? services.settings.setPreferences(preferences)
-        NotificationCenter.default.post(name: Self.modelDidChange, object: nil)
+        try? services.settings.updatePreferences { $0.meetingChatModel = chosen }
     }
 
     /// Reads the model chosen in Settings again.

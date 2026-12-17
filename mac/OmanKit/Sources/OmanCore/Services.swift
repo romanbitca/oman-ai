@@ -46,6 +46,21 @@ public protocol AppSettingsStore: Sendable {
     func setSelectedModel(_ model: WritingModel) throws
     func preferences() throws -> AppPreferences
     func setPreferences(_ preferences: AppPreferences) throws
+    /// Makes a change to the settings as they are now, not to a copy read earlier, so that a change made elsewhere
+    /// meanwhile is kept. Returns the settings with the change made. The change must not use the store itself.
+    @discardableResult
+    func updatePreferences(_ change: (inout AppPreferences) -> Void) throws -> AppPreferences
+}
+
+extension AppSettingsStore {
+    /// For a store that only one part of the app uses at a time, such as the database under `PreferencesStore`.
+    @discardableResult
+    public func updatePreferences(_ change: (inout AppPreferences) -> Void) throws -> AppPreferences {
+        var preferences = try self.preferences()
+        change(&preferences)
+        try setPreferences(preferences)
+        return preferences
+    }
 }
 
 /// Takes what each Claude request used, so Settings can show what it cost.

@@ -15,19 +15,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installMainMenu()
         do {
             let database = try OmanDatabase.openDefault()
+            // One copy of the settings, in memory, that every part reads and changes.
+            let preferences = PreferencesStore(base: database)
             // In a build signed for iCloud, styles, actions, settings, dictations and meetings go through the sync,
             // which notes each change.
             let cloud = CloudSync.make(
-                styles: database, actions: database, settings: database, meetings: database, dictations: database
+                styles: database, actions: database, settings: preferences, meetings: database, dictations: database
             )
             let meetingStores: any MeetingStore & MeetingChatStore & MeetingPeopleStore = cloud?.meetingStores ?? database
-            let stores: any StyleStore & CustomActionStore & AppSettingsStore = cloud?.stores ?? database
+            let stores: any StyleStore & CustomActionStore = cloud?.stores ?? database
+            let settingsStore: any AppSettingsStore = cloud?.stores ?? preferences
             // One speech service writes dictations and meetings, so a model is loaded once for both.
             let speech = SpeechService()
             let services = AppServices(
                 writing: WritingRouter(usage: database),
                 styles: stores,
-                settings: stores,
+                settings: settingsStore,
                 apiKeys: KeychainAPIKeyStore(),
                 system: MacSystemBridge(),
                 updates: UpdaterController.makeIfConfigured(),

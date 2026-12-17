@@ -86,9 +86,21 @@ public final class SyncingStores: StyleStore, CustomActionStore, AppSettingsStor
     }
 
     public func setPreferences(_ preferences: AppPreferences) throws {
-        let before = (try? settings.preferences()).map { SharedSettings($0).fields() } ?? [:]
-        try settings.setPreferences(preferences)
-        let after = SharedSettings(preferences).fields()
+        try updatePreferences { $0 = preferences }
+    }
+
+    @discardableResult
+    public func updatePreferences(_ change: (inout AppPreferences) -> Void) throws -> AppPreferences {
+        var before: [String: Data] = [:]
+        let updated = try settings.updatePreferences { preferences in
+            before = SharedSettings(preferences).fields()
+            change(&preferences)
+        }
+        noteSettings(changedFrom: before, to: SharedSettings(updated).fields())
+        return updated
+    }
+
+    private func noteSettings(changedFrom before: [String: Data], to after: [String: Data]) {
         let date = now()
         var dates: [String: Date] = [:]
         for (name, value) in after where before[name] != value {

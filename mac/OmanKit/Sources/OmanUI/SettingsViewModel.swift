@@ -6,7 +6,7 @@ import OmanCore
 @Observable
 public final class SettingsViewModel {
     @ObservationIgnored private let services: AppServices
-    @ObservationIgnored private var chatModelObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var preferencesObserver: (any NSObjectProtocol)?
     @ObservationIgnored private(set) var tryTask: Task<Void, Never>?
     /// Google Calendar for meetings, in Settings › Meetings › Names, in builds that record meetings.
     @ObservationIgnored public weak var meetingCalendar: MeetingCalendarController?
@@ -104,11 +104,17 @@ public final class SettingsViewModel {
 
     public init(services: AppServices) {
         self.services = services
-        chatModelObserver = NotificationCenter.default.addObserver(
-            forName: MeetingChatModel.modelDidChange, object: nil, queue: .main
+        // A choice made elsewhere, such as the model in the dictation pill or in a meeting's chat, shows here at once.
+        preferencesObserver = NotificationCenter.default.addObserver(
+            forName: PreferencesStore.didChange, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.meetingChatModelChanged() }
+            MainActor.assumeIsolated { self?.preferencesChanged() }
         }
+    }
+
+    private func preferencesChanged() {
+        guard let stored = try? services.settings.preferences() else { return }
+        preferences = stored
     }
 
     public func reload() {
@@ -520,9 +526,10 @@ public final class SettingsViewModel {
             styles.removeAll { $0.id == id }
             selectStyle(styles.first?.id)
             styleError = nil
-            preferences.setCombo(nil, for: .style(id))
-            if preferences.defaultStyleID == id { preferences.defaultStyleID = nil }
-            savePreferences()
+            updatePreferences {
+                $0.setCombo(nil, for: .style(id))
+                if $0.defaultStyleID == id { $0.defaultStyleID = nil }
+            }
             registerShortcuts()
         } catch {
             styleError = error.localizedDescription
@@ -531,14 +538,10 @@ public final class SettingsViewModel {
 
     // MARK: Preferences
 
+    /// Changes the settings as they are now, not this window's copy, so a choice made elsewhere meanwhile stays.
     func updatePreferences(_ change: (inout AppPreferences) -> Void) {
-        change(&preferences)
-        savePreferences()
-    }
-
-    private func savePreferences() {
         do {
-            try services.settings.setPreferences(preferences)
+            preferences = try services.settings.updatePreferences(change)
             preferencesError = nil
         } catch {
             preferencesError = error.localizedDescription
@@ -549,7 +552,6 @@ public final class SettingsViewModel {
     func setHomeLayout(_ layout: HomeLayout) {
         guard layout != preferences.homeLayout else { return }
         updatePreferences { $0.homeLayout = layout }
-        NotificationCenter.default.post(name: HomeViewModel.layoutDidChange, object: nil)
     }
 
     /// A spoken change waits in the pill for Replace, or goes straight in.
@@ -766,14 +768,19 @@ public final class SettingsViewModel {
     }
 
     private func assign(_ combo: KeyCombo?, to action: ShortcutAction) {
-        if let combo,
-           let otherKey = preferences.shortcuts.first(where: { $0.value == combo && $0.key != action.storageKey })?.key,
-           let other = ShortcutAction(storageKey: otherKey) {
-            preferences.setCombo(nil, for: other)
-            shortcutNotice = "\(combo.displayString) moved here from \(title(for: other))."
+        var moved: ShortcutAction?
+        updatePreferences { preferences in
+            if let combo,
+               let otherKey = preferences.shortcuts.first(where: { $0.value == combo && $0.key != action.storageKey })?.key,
+               let other = ShortcutAction(storageKey: otherKey) {
+                preferences.setCombo(nil, for: other)
+                moved = other
+            }
+            preferences.setCombo(combo, for: action)
         }
-        preferences.setCombo(combo, for: action)
-        savePreferences()
+        if let combo, let moved {
+            shortcutNotice = "\(combo.displayString) moved here from \(title(for: moved))."
+        }
         registerShortcuts()
     }
 
@@ -838,8 +845,7 @@ public final class SettingsViewModel {
             if recordingAction == .custom(id) {
                 recordingAction = nil
             }
-            preferences.setCombo(nil, for: .custom(id))
-            savePreferences()
+            updatePreferences { $0.setCombo(nil, for: .custom(id)) }
             registerShortcuts()
         } catch {
             customActionError = error.localizedDescription
@@ -912,27 +918,17 @@ extension SettingsViewModel {
     /// What the meeting item in the menu bar shows, or Off for none. The item changes at once.
     func setMeetingMenuBar(_ display: MeetingMenuBarDisplay) {
         updatePreferences { $0.meetingMenuBar = display }
-        NotificationCenter.default.post(name: MeetingMenuBar.displayDidChange, object: nil)
     }
     #endif
 
     /// Chooses the model that answers questions about a meeting. An open meeting's chat shows it at once.
     func setMeetingChatModel(_ chosen: WritingModel) {
         updatePreferences { $0.meetingChatModel = chosen }
-        NotificationCenter.default.post(name: MeetingChatModel.modelDidChange, object: nil)
-    }
-
-    /// A model chosen in a meeting's chat: this window's copy of the settings takes it, so that a later change here
-    /// doesn't save the old model back.
-    private func meetingChatModelChanged() {
-        guard let stored = try? services.settings.preferences() else { return }
-        preferences.meetingChatModel = stored.meetingChatModel
     }
 
     /// Changes what is exported or where, and has the files written at once.
     func setMeetingExport(_ change: (inout AppPreferences) -> Void) {
         updatePreferences(change)
-        NotificationCenter.default.post(name: MeetingsController.exportSettingsDidChange, object: nil)
     }
 
     func exportsMeetingFolder(_ id: UUID) -> Bool {

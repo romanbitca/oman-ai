@@ -351,6 +351,19 @@ Acceptance:
 - A click lists today's calls with their times and apps, and clicking one joins it; Record Meeting, Stop Recording, Open Meetings and Meeting Settings… work from the same menu
 - Without a sign-in, the item is the calendar symbol alone, and its menu offers Sign In to Google Calendar…
 
+## W29: A faster window and clearer Settings [IN PROGRESS]
+
+The maintainer asked for a plan to make the app faster and Settings better, without over-engineering, then for all of it to be built (2026-12-17). See DECISIONS.md, 2026-12-17.
+
+Acceptance:
+- A choice made elsewhere while Settings is open, such as the model in the dictation pill, stays after the next change in Settings
+- Opening OmanAI's window reads nothing when nothing changed, and never reads every kept row on the main thread
+- Moving the pointer over the Dictations list, and typing in a search, doesn't stall the window with thousands of dictations kept
+- Settings › Meetings is in three parts, Dictation has a Tidy part, and the panel's switches are in Writing; each part fits the window
+- Each Settings row has a title and at most one line under it
+- A meeting's page and the recording page redraw only what changed
+- A long dictation with Parakeet Ultra reads only the end that is still changing, and the transcript of an hour-long call is written as fast as before or faster
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8 (DECISIONS.md, 2026-12-15). The iPhone half is in 0.4.16 (DECISIONS.md, 2026-12-16).

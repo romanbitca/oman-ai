@@ -56,15 +56,18 @@ final class MobileApp {
     init() {
         do {
             let database = try OmanDatabase.openDefault()
+            // One copy of the settings, in memory, that every part reads and changes.
+            let preferences = PreferencesStore(base: database)
             // Meetings come from the Mac through iCloud, to read and copy here.
             let cloud = CloudSync.make(
-                styles: database, actions: database, settings: database, meetings: database, dictations: database
+                styles: database, actions: database, settings: preferences, meetings: database, dictations: database
             )
-            let stores: any StyleStore & CustomActionStore & AppSettingsStore = cloud?.stores ?? database
+            let stores: any StyleStore & CustomActionStore = cloud?.stores ?? database
+            let settingsStore: any AppSettingsStore = cloud?.stores ?? preferences
             let services = AppServices(
                 writing: WritingRouter(usage: database),
                 styles: stores,
-                settings: stores,
+                settings: settingsStore,
                 apiKeys: KeychainAPIKeyStore(),
                 system: MobileSystemBridge(),
                 usage: database,

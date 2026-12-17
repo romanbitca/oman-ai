@@ -6,9 +6,6 @@ import OmanCore
 /// has run. A click on it lists today's calls, each joined with a click, beside Record. What it shows is worked out
 /// here, and the app draws it.
 public enum MeetingMenuBar {
-    /// Posted by Settings when what the item shows changes, so that it changes at once.
-    public static let displayDidChange = Notification.Name("OmanMeetingMenuBarDisplayDidChange")
-
     /// The widest a call's name may be in the menu bar, in points. A longer one is cut short with "…".
     public static let titleWidth: CGFloat = 120
 
