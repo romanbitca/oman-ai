@@ -37,13 +37,15 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ## 2026-12-17 — What a real six-person Meet call showed about names and pictures
 
-Read from the call's notes on the maintainer's Mac (OmanAI 0.4.19, extension 1.1.0 in a Chromium browser).
+Read from the call's notes on the maintainer's Mac (OmanAI 0.4.19 in a Chromium browser). The browser still ran extension 1.0.0: an extension loaded from a folder changes only when it is reloaded, and it never was after 0.4.16 brought 1.1.0.
 
 - **Meet moved the call into its picture-in-picture window.** From minute 4 to minute 12, while the maintainer was mostly in another tab, the notes have no speech at all, and a picture from minute 4 shows the tab's placeholder: "Your Meet call is in another window". Meet opens that window by itself when the person switches tabs, and in newer Meet when a share starts; the tab then has no tiles to read, even while it is in front. Each return made Meet redraw every tile at once for 0.5 to 1.5 s, which reads as everyone speaking. Extension 1.2.0 hears who speaks from the call's sound streams while the tab is hidden, the call is in that window or the tab shows no tiles (DECISIONS.md, 2026-12-17); not yet seen working in a real call
 - **Meet no longer marks the person's own tile** (`data-self-name`): their name came with `self: false`, and their "(Your presentation)" tile counted as a speaker
 - **The tiles show speech about half a second after it is said**
 - **The voice split placed few of the others' words** in a six-person call: most stayed "Others", and one voice took a name. Unchanged; the names now come from Meet word by word
-- **A browser keeps the helper it started:** one from a deleted test build ran for a day. It was older than the share messages and ignored them, so nothing was noted about shares: the call's window was pictured by its text, the people's tiles included, and the maintainer's own share never (while they shared, the pictures show Meet's own "You are presenting" page). A helper now ends once its file is replaced or deleted, but one started before that has to be ended once: reloading the extension or restarting the browser does it
+- **A browser keeps the extension and the helper it started.** Besides extension 1.0.0, which says nothing about shares, it ran a helper from a deleted test build for a day, too old for share messages. So nothing was noted about shares: the call's window was pictured by its text, the people's tiles included, and the maintainer's own share never (while they shared, the pictures show Meet's own "You are presenting" page). A helper now ends once its file is replaced or deleted. On the maintainer's Mac, one reload of the extension after 0.4.25, from Terminal with the browser's own command line tool, brought 1.2.0 and ended that helper
+- **An open Meet or Teams page holds back the extension's own reload.** Every such page, a Meet start page too, tells the extension each minute that it is open, so while one stays open an update waits for a browser restart or a reload by hand. A page opened before a reload keeps the old scripts, with no way to reach OmanAI, until it is reloaded itself
+- **An extension loaded from a folder is in one browser profile only.** The maintainer's browser had it in one of its four profiles; a call in another profile gets no names until the extension is loaded there too
 - **In Teams the extension still can't say that nobody shares,** so a Teams call's window is pictured whenever it shows 20 words or more, as without the extension
 
 ---

@@ -34,7 +34,7 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
-## 2026-12-17 — Names and screen pictures after a real Meet call (0.4.22)
+## 2026-12-17 — Names and screen pictures after a real Meet call (0.4.22, published in 0.4.25)
 
 - Branch `claude/project-thread-jos9za`, from `main` at 8c0fdd1 (0.4.20)
 - The maintainer's six-person Meet call left most of the others' lines as "Others" and pictured the people's tiles, not their own share. Read from the call's notes and pictures on their Mac: Meet had moved the call into its picture-in-picture window, which leaves the tab without tiles, redrew all of them on each return, no longer marks the person's own tile, and the browser ran a day-old helper from a deleted test build that ignored share messages (KNOWN_ISSUES.md, 2026-12-17)
@@ -42,6 +42,7 @@ Date-stamped log of what each work session accomplished.
 - Extension 1.2.0: audio-hook.js hears who speaks from the call's sound streams while the Meet tab is hidden, the call is in Meet's picture-in-picture window or the tab shows no tiles (`TileView`); presentation tiles never speak; the 1.5 s after the tab comes back are ignored; a Meet page that shows the call's tiles says "nobody shares"; the person's own share is pictured whatever it is; the extension reloads itself after an update while no Meet or Teams page is open
 - The app: in Meet, while the extension is heard, no word on shares means no pictures; the whole screen is pictured when shared. The browser's helper ends once its file is replaced or deleted (`FileStamp`)
 - Checked in the cloud only, the maintainer's Mac being asleep: OmanCore and the helper build in Swift 6 mode on Linux, where 21 name, share and helper tests pass; 18 extension tests pass under node; a simulated Meet page (jsdom) gives the right names through a hidden tab, a tab hidden from the start, the call in a picture-in-picture window with the tab in front, a slide change and a redraw. On GitHub's Mac (macOS 26) and then on the maintainer's (macOS 27), 1,116 tests pass and the app builds. The call's 36 pictures show no own share, and one shows the tab's placeholder for Meet's picture-in-picture window where the notes stop, which led to the last change. A real call is still to come
+- 0.4.22's tag was pushed, but its release run was stopped before it began: the maintainer had 0.4.21 to 0.4.25 go out as one release, 0.4.25. Once 0.4.25 was installed, the extension was reloaded on their Mac from Terminal with the browser's command line tool: the browser had been running 1.0.0 all along and now runs 1.2.0, the helper from the deleted test build ended, and the Meet start page opened before the reload was reloaded too. The extension is in one of the browser's four profiles (KNOWN_ISSUES.md, 2026-12-17)
 
 ---
 
