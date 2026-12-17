@@ -601,7 +601,23 @@ import Testing
         #expect(opened == 1)
     }
 
-    @Test func weekMonthAndAllTimeShowWithThePagesThatCountOverThem() throws {
+    /// In step 1's first build the labels were kept 38 points in from the ends, so Mon and Sun sat off their days,
+    /// and at 700 points Mon ran into Tue.
+    @Test func aDaysLabelSitsUnderItsDayAndALongOneAtAnEndReachesOnlyIntoTheMargin() {
+        // A week in a card 374 points wide: Mon's label, 24 wide, is centred under Mon.
+        let width: CGFloat = 374
+        let monday = HomeStepLabelsLayout.left(step: 0, of: 7, labelWidth: 24, width: width, overflow: 12)
+        #expect(abs(monday + 12 - width / 14) < 0.001)
+        let sunday = HomeStepLabelsLayout.left(step: 6, of: 7, labelWidth: 24, width: width, overflow: 12)
+        #expect(abs(sunday + 12 - width / 14 * 13) < 0.001)
+        // "This week", 56 wide, under the last of 52 weeks, stops 12 points past the chart's end.
+        let last = HomeStepLabelsLayout.left(step: 51, of: 52, labelWidth: 56, width: width, overflow: 12)
+        #expect(last == width + 12 - 56)
+        let first = HomeStepLabelsLayout.left(step: 0, of: 52, labelWidth: 56, width: width, overflow: 12)
+        #expect(first == -12)
+    }
+
+    @Test func weekMonthAndAllTimeShowWithThePagesThatCountOverThem() async throws {
         #expect(HomeWindowController.showsPeriod(.home))
         #expect(HomeWindowController.showsPeriod(.dictations))
         #expect(!HomeWindowController.showsPeriod(.meetings))
@@ -612,14 +628,16 @@ import Testing
         // Made, and never shown.
         let controller = HomeWindowController(model: home)
         let toolbar = try #require(controller.window?.toolbar)
+        // The toolbar follows the page from a task on the main actor, which runs while this test waits, not while a
+        // run loop spins inside it.
         home.page = .dictations
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        try await Task.sleep(for: .milliseconds(200))
         #expect(toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
         home.page = .meetings
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        try await Task.sleep(for: .milliseconds(200))
         #expect(!toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
         home.page = .home
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        try await Task.sleep(for: .milliseconds(200))
         #expect(toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
     }
 

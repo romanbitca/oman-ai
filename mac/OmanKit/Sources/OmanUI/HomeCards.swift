@@ -22,7 +22,7 @@ struct HomeCard<Content: View, Footer: View>: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             Rectangle().fill(HomePalette.line).frame(height: 1)
             HStack(spacing: 0) { footer }
-                .font(.system(size: 13.5))
+                .font(.system(size: 13))
                 .lineLimit(1)
                 .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity, minHeight: Self.footerHeight, maxHeight: Self.footerHeight, alignment: .leading)
@@ -241,23 +241,7 @@ struct HomeMeetingBars: View {
                         }
                     }
 
-                    ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
-                        let x = step * (CGFloat(label.step) + 0.5)
-                        Group {
-                            if label.isNow {
-                                Text(label.text).fontWeight(.bold).foregroundStyle(HomePalette.ink)
-                            } else {
-                                Text(label.text).foregroundStyle(HomePalette.soft)
-                            }
-                        }
-                        .font(.system(size: 11.5, weight: .medium))
-                        .fixedSize()
-                        // Kept inside the card at its two ends.
-                        .position(
-                            x: min(max(x, label.text.count > 4 ? 52 : 38), width - (label.text.count > 4 ? 52 : 38)),
-                            y: HomeVoice.height - 18
-                        )
-                    }
+                    HomeStepLabels(labels: labels, count: steps.count, width: width)
                 }
                 .accessibilityHidden(true)
 
@@ -345,15 +329,15 @@ struct HomeNextCall: View {
 
     private func line(_ event: CalendarEvent, detail: String?, now: Date) -> some View {
         let relative = MeetingsComingUp.relative(event, now: now)
-        return HStack(spacing: 8) {
-            Image(systemName: "calendar").foregroundStyle(HomePalette.dim)
+        return HStack(spacing: 0) {
+            Image(systemName: "calendar").foregroundStyle(HomePalette.dim).padding(.trailing, 7)
             Text(MeetingsComingUp.title(event))
                 .fontWeight(.semibold)
                 .foregroundStyle(HomePalette.ink)
             if let detail {
-                Text(detail).foregroundStyle(HomePalette.dim).monospacedDigit()
+                Text(detail).foregroundStyle(HomePalette.dim).padding(.leading, 6)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 12)
             Text(relative ?? MeetingsComingUp.day(event.start, now: now))
                 .fontWeight(relative == nil ? .regular : .semibold)
                 .foregroundStyle(relative == nil ? HomePalette.dim : HomePalette.accent)
@@ -376,6 +360,8 @@ struct HomeNextCall: View {
 struct HomeSmallTile: View {
     let symbol: String
     let title: String
+    /// For a tile too narrow for the title.
+    var shortTitle: String?
     let value: String
     /// Longest first.
     var units: [String] = []
@@ -388,7 +374,12 @@ struct HomeSmallTile: View {
     var body: some View {
         HomeTile(height: HomeMetrics.smallTileHeight) {
             VStack(alignment: .leading, spacing: 0) {
-                HomeLabel(symbol: symbol, title: title)
+                ViewThatFits(in: .horizontal) {
+                    HomeLabel(symbol: symbol, title: title).lineLimit(1)
+                    if let shortTitle {
+                        HomeLabel(symbol: symbol, title: shortTitle).lineLimit(1)
+                    }
+                }
                 ViewThatFits(in: .horizontal) {
                     ForEach(units, id: \.self) { unit in figure(unit) }
                     figure(nil)
@@ -440,7 +431,8 @@ extension HomeSmallTile {
     static func speed(_ summary: HomeSummary) -> HomeSmallTile {
         HomeSmallTile(
             symbol: "bolt", title: "Speed", value: summary.speed?.formatted() ?? "–",
-            units: ["words a minute", "a minute"], notes: HomeFormat.speedNotes(summary), isQuiet: summary.speed == nil,
+            units: summary.speed == nil ? [] : ["words a minute", "a minute"], notes: HomeFormat.speedNotes(summary),
+            isQuiet: summary.speed == nil,
             help: "Against typing at \(Int(HomeSummary.typingSpeed)) words a minute, the usual figure for an adult."
         )
     }
@@ -449,7 +441,7 @@ extension HomeSmallTile {
         let share = summary.meetings.yourShare
         return HomeSmallTile(
             symbol: "person", title: "You Spoke", value: share.map(HomeFormat.percent) ?? "–",
-            units: ["of the time"], notes: HomeFormat.youSpokeNotes(summary), isQuiet: share == nil,
+            units: share == nil ? [] : ["of the time"], notes: HomeFormat.youSpokeNotes(summary), isQuiet: share == nil,
             help: "How much of the talk in your meetings was yours, from their transcripts."
         )
     }
@@ -479,7 +471,7 @@ extension HomeSmallTile {
         let fixes = summary.fixes
         return HomeSmallTile(
             symbol: "checkmark", title: "Fixes", value: fixes.total.formatted(),
-            notes: [HomeFormat.fixesDetail(fixes, period: summary.period)], isQuiet: fixes.total == 0,
+            notes: HomeFormat.fixesNotes(fixes, period: summary.period), isQuiet: fixes.total == 0,
             help: "Texts OmanAI wrote that you put back into an app with Replace or Insert."
         )
     }
@@ -497,7 +489,7 @@ extension HomeSmallTile {
         let top = summary.apps.first
         return HomeSmallTile(
             symbol: "square.grid.2x2", title: summary.hero == .fixes ? "Where You Fix" : "Where You Dictate",
-            value: top?.name ?? "–", notes: HomeFormat.appNotes(summary), isQuiet: top == nil
+            shortTitle: "Apps", value: top?.name ?? "–", notes: HomeFormat.appNotes(summary), isQuiet: top == nil
         )
     }
 }

@@ -111,16 +111,20 @@ struct HomeVoice: View {
             let line = curve(drawn, width: width, reachesEnd: reachesEnd)
             let lineEnd = reachesEnd && reachesEdges ? width : (drawn.last?.x ?? 0)
             let lineStart = reachesEdges ? 0 : (drawn.first?.x ?? 0)
+            // On the Mac's card a stretch with nothing in it has no line: a flat one floated over the axis.
+            let showsLine = reachesEdges || values.contains { $0 > 0 }
             ZStack(alignment: .topLeading) {
                 Group {
-                    Path { path in
-                        path.addPath(line)
-                        path.addLine(to: CGPoint(x: lineEnd, y: Self.lineHeight))
-                        path.addLine(to: CGPoint(x: lineStart, y: Self.lineHeight))
-                        path.closeSubpath()
+                    if showsLine {
+                        Path { path in
+                            path.addPath(line)
+                            path.addLine(to: CGPoint(x: lineEnd, y: Self.lineHeight))
+                            path.addLine(to: CGPoint(x: lineStart, y: Self.lineHeight))
+                            path.closeSubpath()
+                        }
+                        .fill(LinearGradient(colors: [HomePalette.accent.opacity(0.14), HomePalette.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                        .frame(height: Self.lineHeight, alignment: .top)
                     }
-                    .fill(LinearGradient(colors: [HomePalette.accent.opacity(0.14), HomePalette.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    .frame(height: Self.lineHeight, alignment: .top)
 
                     Path { path in
                         path.move(to: CGPoint(x: 0, y: Self.lineHeight))
@@ -135,30 +139,28 @@ struct HomeVoice: View {
                         .stroke(HomePalette.soft.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [1.5, 4]))
                     }
 
-                    line.stroke(HomePalette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    if showsLine {
+                        line.stroke(HomePalette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
 
-                    ForEach(Array(drawn.enumerated()), id: \.offset) { index, point in
-                        if index == nowIndex {
-                            Circle().fill(HomePalette.accent.opacity(0.2)).frame(width: 20, height: 20).position(point)
-                            Circle().fill(HomePalette.accent).frame(width: 10, height: 10).position(point)
-                        } else if points.count <= 8 {
-                            Circle().fill(HomePalette.accent).frame(width: 6, height: 6).position(point)
+                        ForEach(Array(drawn.enumerated()), id: \.offset) { index, point in
+                            if index == nowIndex {
+                                Circle().fill(HomePalette.accent.opacity(0.2)).frame(width: 20, height: 20).position(point)
+                                Circle().fill(HomePalette.accent).frame(width: 10, height: 10).position(point)
+                            } else if points.count <= 8 {
+                                Circle().fill(HomePalette.accent).frame(width: 6, height: 6).position(point)
+                            }
                         }
                     }
 
-                    ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
-                        let x = width / CGFloat(max(values.count, 1)) * (CGFloat(label.step) + 0.5)
-                        Group {
-                            if label.isNow {
-                                Text(label.text).fontWeight(.bold).foregroundStyle(HomePalette.ink)
-                            } else {
-                                Text(label.text).foregroundStyle(HomePalette.soft)
-                            }
+                    if reachesEdges {
+                        ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
+                            let x = width / CGFloat(max(values.count, 1)) * (CGFloat(label.step) + 0.5)
+                            HomeStepLabel(label: label)
+                                // Kept inside the tile at its two ends.
+                                .position(x: min(max(x, label.text.count > 4 ? 52 : 38), width - (label.text.count > 4 ? 52 : 38)), y: Self.height - 18)
                         }
-                        .font(.system(size: 11.5, weight: .medium))
-                        .fixedSize()
-                        // Kept inside the tile at its two ends.
-                        .position(x: min(max(x, label.text.count > 4 ? 52 : 38), width - (label.text.count > 4 ? 52 : 38)), y: Self.height - 18)
+                    } else {
+                        HomeStepLabels(labels: labels, count: values.count, width: width)
                     }
                 }
                 .accessibilityHidden(true)
@@ -202,6 +204,68 @@ struct HomeVoice: View {
             }
         }
         .frame(height: Self.height)
+    }
+}
+
+/// A step's label under a chart: today's in bold, the others quieter.
+struct HomeStepLabel: View {
+    let label: (step: Int, text: String, isNow: Bool)
+
+    var body: some View {
+        Group {
+            if label.isNow {
+                Text(label.text).fontWeight(.bold).foregroundStyle(HomePalette.ink)
+            } else {
+                Text(label.text).foregroundStyle(HomePalette.soft)
+            }
+        }
+        .font(.system(size: 11.5, weight: .medium))
+        .fixedSize()
+    }
+}
+
+/// The labels under a chart on the Mac's cards, at the chart's foot, each centred under its step. A long label at
+/// either end may reach into the card's margin, but no further.
+struct HomeStepLabels: View {
+    let labels: [(step: Int, text: String, isNow: Bool)]
+    let count: Int
+    let width: CGFloat
+
+    var body: some View {
+        HomeStepLabelsLayout(steps: labels.map { $0.step }, count: count, overflow: 12) {
+            ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
+                HomeStepLabel(label: label)
+            }
+        }
+        .frame(width: width)
+        .position(x: width / 2, y: HomeVoice.height - 18)
+    }
+}
+
+/// Puts each label centred under its step of `count`, moved in only as far as keeps it within `overflow` of the ends.
+/// Its own size is the width it is given, so the labels never widen the chart.
+struct HomeStepLabelsLayout: Layout {
+    let steps: [Int]
+    let count: Int
+    let overflow: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: proposal.width ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, subview) in subviews.enumerated() where steps.indices.contains(index) {
+            let size = subview.sizeThatFits(.unspecified)
+            let left = Self.left(step: steps[index], of: count, labelWidth: size.width, width: bounds.width, overflow: overflow)
+            subview.place(at: CGPoint(x: bounds.minX + left, y: bounds.minY), proposal: .unspecified)
+        }
+    }
+
+    /// Where a label `labelWidth` wide starts, from the chart's left end.
+    static func left(step: Int, of count: Int, labelWidth: CGFloat, width: CGFloat, overflow: CGFloat) -> CGFloat {
+        let centre = width / CGFloat(max(count, 1)) * (CGFloat(step) + 0.5)
+        return min(max(centre - labelWidth / 2, -overflow), width + overflow - labelWidth)
     }
 }
 

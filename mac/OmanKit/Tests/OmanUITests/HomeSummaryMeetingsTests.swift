@@ -204,6 +204,12 @@ import Testing
         #expect(HomeFormat.dictationDetail(week.summary(.month)) == "Nothing dictated this month")
         #expect(HomeFormat.fixesDetail(HomeSummary.Fixes(proofread: 4, rewritten: 3), period: .week) == "4 proofread · 3 rewritten")
         #expect(HomeFormat.fixesDetail(HomeSummary.Fixes(), period: .all) == "None put back yet")
+        // A narrow tile has a shorter form when more than one kind was put back.
+        #expect(HomeFormat.fixesNotes(HomeSummary.Fixes(proofread: 1, rewritten: 1), period: .week)
+            == ["1 proofread · 1 rewritten", "1 proofread, 1 more"])
+        #expect(HomeFormat.fixesNotes(HomeSummary.Fixes(rewritten: 2, composed: 3), period: .week)
+            == ["2 rewritten · 3 composed", "2 rewritten, 3 more"])
+        #expect(HomeFormat.fixesNotes(HomeSummary.Fixes(proofread: 2), period: .week) == ["2 proofread"])
         #expect(HomeSummary.Period.allCases.map(\.pageTitle) == ["This Week", "This Month", "All Time"])
     }
 }
