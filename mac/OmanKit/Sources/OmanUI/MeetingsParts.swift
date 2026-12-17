@@ -541,14 +541,16 @@ extension View {
         modifier(MeetingNamingAlert(naming: naming, model: model))
     }
 
-    /// A white card, as the transcripts lie on.
+    /// A white card, as the transcripts lie on. Its shadow is the card's alone, and nothing on it is clipped: what lies
+    /// on it keeps clear of its corners. A clip and a shadow over a whole transcript made AppKit put each text view on
+    /// it in a layer as tall as the transcript, all drawn again for each step of a scroll (KNOWN_ISSUES.md, 2026-12-17).
     func meetingSheet() -> some View {
         let shape = RoundedRectangle(cornerRadius: HomeMetrics.tileRadius, style: .continuous)
         return frame(maxWidth: .infinity, alignment: .leading)
-            .background(HomePalette.card)
-            .clipShape(shape)
+            .background {
+                shape.fill(HomePalette.card).shadow(color: HomePalette.shadow, radius: 12, x: 0, y: 8)
+            }
             .overlay { shape.strokeBorder(HomePalette.edge, lineWidth: 1) }
-            .shadow(color: HomePalette.shadow, radius: 12, x: 0, y: 8)
     }
 }
 
