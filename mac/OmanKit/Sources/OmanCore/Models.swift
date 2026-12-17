@@ -457,6 +457,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var meetingCallStart = MeetingCallStart.ask
     /// The corner where the window that offers to record shows.
     public var meetingCardCorner = MeetingCardCorner.bottomRight
+    /// How soon a call's recording stops once the call ends.
+    public var meetingAutoStop = MeetingAutoStop.after10Seconds
     /// What the meeting item in the menu bar says about the next call, or Off for no item.
     public var meetingMenuBar = MeetingMenuBarDisplay.titleAndTime
     /// How the menu bar shows that a meeting is being recorded.
@@ -569,6 +571,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent(MeetingCallStart.self, forKey: .meetingCallStart)) ?? defaults.meetingCallStart
         meetingCardCorner =
             (try? values.decodeIfPresent(MeetingCardCorner.self, forKey: .meetingCardCorner)) ?? defaults.meetingCardCorner
+        meetingAutoStop =
+            (try? values.decodeIfPresent(MeetingAutoStop.self, forKey: .meetingAutoStop)) ?? defaults.meetingAutoStop
         meetingMenuBar =
             (try? values.decodeIfPresent(MeetingMenuBarDisplay.self, forKey: .meetingMenuBar)) ?? defaults.meetingMenuBar
         meetingRecordingLook = (try? values.decodeIfPresent(MeetingRecordingLook.self, forKey: .meetingRecordingLook))

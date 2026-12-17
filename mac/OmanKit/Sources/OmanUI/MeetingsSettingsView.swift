@@ -50,6 +50,14 @@ struct MeetingsSettingsView: View {
                 Text("Top Right is under the menu bar, where the panel opens.")
             }
             .disabled(model.preferences.meetingCallStart == .doNothing)
+            Picker(selection: model.preference(\.meetingAutoStop)) {
+                ForEach(MeetingAutoStop.allCases) { choice in
+                    Text(choice.displayName).tag(choice)
+                }
+            } label: {
+                Text("Stop when the call ends")
+                Text(autoStopDetail)
+            }
             Picker(selection: model.preference(\.meetingText)) {
                 ForEach(MeetingTextTiming.allCases) { timing in
                     Text(timing.displayName).tag(timing)
@@ -113,6 +121,13 @@ struct MeetingsSettingsView: View {
                 "Pictures never leave this Mac, but chat can send their text to Claude. When you share a window or "
                     + "tab in Meet or Teams, only that is pictured, never your whole screen."
             )
+        }
+    }
+
+    private var autoStopDetail: String {
+        switch model.preferences.meetingAutoStop {
+        case .never: "Stop it from the menu bar, the panel or OmanAI's window."
+        case .after10Seconds, .after30Seconds, .after1Minute: "Once the call's app stops using the microphone."
         }
     }
 

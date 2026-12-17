@@ -253,6 +253,54 @@ import Testing
         #expect(harness.recorder.stops == 1)
     }
 
+    /// On 17 December 2026 the maintainer asked for a call's recording to stop by itself soon after the call, such as
+    /// 10 seconds after. A recording started before OmanAI noticed the call takes it, so it stops too.
+    @Test func aRecordingStartedBeforeTheCallTakesItAndStopsWhenItEnds() async throws {
+        let harness = MeetingHarness()
+        try harness.setPreferences { $0.meetingCallStart = .doNothing }
+        let controller = harness.makeController()
+        controller.start()
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        let id = try #require(controller.recording?.id)
+        #expect(controller.recording?.call == nil)
+        #expect(try harness.store.meeting(id: id)?.title == "Meeting")
+
+        harness.watcher.report(Self.call)
+        #expect(controller.recording?.call == Self.call)
+        #expect(controller.recording?.app == .meet)
+        #expect(try harness.store.meeting(id: id)?.app == .meet)
+        #expect(try harness.store.meeting(id: id)?.title == "Sprint review")
+        #expect(controller.card == nil)
+        #expect(harness.recorder.started.count == 1)
+
+        harness.watcher.report(nil)
+        #expect(await eventually { !controller.isRecording })
+        #expect(harness.recorder.stops == 1)
+    }
+
+    @Test func settingsSaysHowSoonTheRecordingStopsOrThatItGoesOn() async throws {
+        let older = try JSONDecoder().decode(AppPreferences.self, from: Data("{}".utf8))
+        #expect(older.meetingAutoStop == .after10Seconds)
+        #expect(MeetingAutoStop.allCases.map(\.seconds) == [10, 30, 60, 30])
+        #expect(MeetingAutoStop.allCases.map(\.displayName) == ["After 10 Seconds", "After 30 Seconds", "After 1 Minute", "Never"])
+
+        let harness = MeetingHarness()
+        try harness.setPreferences {
+            $0.meetingCallStart = .recordRightAway
+            $0.meetingAutoStop = .never
+        }
+        let controller = harness.makeController()
+        controller.start()
+        harness.watcher.report(Self.call)
+        #expect(await eventually { controller.isRecording })
+        harness.watcher.report(nil)
+        #expect(await eventually { controller.call == nil })
+        #expect(controller.isRecording, "With Never it goes on until it is stopped")
+        #expect(harness.recorder.stops == 0)
+        await controller.stop()
+    }
+
     @Test func theLineShrinksToTheTimeAndStopThenGoes() async throws {
         let harness = MeetingHarness()
         let controller = harness.makeController()

@@ -36,8 +36,9 @@ public final class MeetingsController {
     public struct Recording: Equatable {
         public let id: UUID
         public let startedAt: Date
-        public let app: MeetingApp
-        /// The call OmanAI noticed, when it started for one: the recording stops when the call ends.
+        public var app: MeetingApp
+        /// The call OmanAI noticed, when it started for one or found one while it ran: the recording stops when the
+        /// call ends.
         public var call: DetectedCall?
         /// What was said so far, with Live text on.
         public var liveTurns: [MeetingTurn] = []
@@ -76,9 +77,9 @@ public final class MeetingsController {
     @ObservationIgnored private var exportRetry: Task<Void, Never>?
     /// How long a missing export folder, such as Google Drive's while Drive isn't running, waits to be tried again.
     @ObservationIgnored var exportRetryDelay: Duration = .seconds(300)
-    /// How long a call app may go without the microphone before its call counts as over: a call app that restarts
-    /// its sound, or a moment of trouble on the line, isn't the end. Tests make these short.
-    @ObservationIgnored var callEndDelay: Duration = .seconds(30)
+    /// How long a call app may go without the microphone before its call counts as over, when tests make it short.
+    /// Otherwise Settings says, as a call app that restarts its sound isn't the end.
+    @ObservationIgnored var callEndDelay: Duration?
     @ObservationIgnored var liveInterval: Duration = .seconds(10)
     /// Tests look at the window faster than Settings allows.
     @ObservationIgnored var pictureInterval: Duration?
@@ -147,7 +148,7 @@ public final class MeetingsController {
     func callChanged(_ found: DetectedCall?) {
         guard let found else {
             guard call != nil, callEndTask == nil else { return }
-            let delay = callEndDelay
+            let delay = callEndDelay ?? .seconds(preferences.meetingAutoStop.seconds)
             callEndTask = Task { [weak self] in
                 try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
@@ -161,6 +162,10 @@ public final class MeetingsController {
         call = found
         if let recording, let recorded = recording.call, recorded.app == found.app {
             nameRecording(after: found)
+            return
+        }
+        if recording != nil, recording?.call == nil {
+            adopt(found)
             return
         }
         if case .offer = card { show(.offer(found)) }
@@ -186,12 +191,27 @@ public final class MeetingsController {
         }
     }
 
+    /// A recording started before OmanAI noticed the call, or with no call going on, takes the call found while it
+    /// runs: it is named after the call, unless it has a name, and stops when the call ends.
+    private func adopt(_ found: DetectedCall) {
+        guard var active = recording, active.call == nil else { return }
+        let untitled = active.app.untitledCall
+        active.app = found.app
+        active.call = found
+        recording = active
+        change(active.id) { meeting in
+            meeting.app = found.app
+            if meeting.title == untitled { meeting.title = found.title ?? found.app.untitledCall }
+        }
+        nameFromCalendar(active.id, windowTitle: found.title)
+    }
+
     private func callEnded() async {
         callEndTask = nil
         call = nil
         if case .offer = card { hideCard() }
         if case .recording = card { hideCard() }
-        if recording?.call != nil {
+        if recording?.call != nil, preferences.meetingAutoStop != .never {
             await stop()
         }
     }

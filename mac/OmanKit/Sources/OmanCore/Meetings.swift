@@ -550,6 +550,37 @@ public enum MeetingMenuBarDisplay: String, Codable, CaseIterable, Sendable, Iden
     }
 }
 
+/// When a call's recording stops by itself, once the call's app no longer uses the microphone. A call app that restarts
+/// its sound takes a moment, so the call isn't over at once.
+public enum MeetingAutoStop: String, Codable, CaseIterable, Sendable, Identifiable {
+    case after10Seconds
+    case after30Seconds
+    case after1Minute
+    /// The recording goes on until it is stopped by hand.
+    case never
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .after10Seconds: "After 10 Seconds"
+        case .after30Seconds: "After 30 Seconds"
+        case .after1Minute: "After 1 Minute"
+        case .never: "Never"
+        }
+    }
+
+    /// How long the call's app goes without the microphone before the call counts as over. With Never the call
+    /// still ends, after 30 seconds, for the window that offered to record it.
+    public var seconds: Int {
+        switch self {
+        case .after10Seconds: 10
+        case .after30Seconds, .never: 30
+        case .after1Minute: 60
+        }
+    }
+}
+
 /// How the menu bar shows that a meeting is being recorded: in red beside OmanAI's icon, or on the icon itself when
 /// the meeting item is off or has no room.
 public enum MeetingRecordingLook: String, Codable, CaseIterable, Sendable, Identifiable {
