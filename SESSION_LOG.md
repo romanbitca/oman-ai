@@ -4,6 +4,17 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.18: a faster window and clearer Settings (W29)
+
+- Branch `claude/project-thread-2z6r7a`, from `main` at cf73c6a (0.4.17)
+- At the maintainer's request, a plan for speed, Settings and refactoring, then all of it built (DECISIONS.md, 2026-12-17): one copy of the settings that every part shares; the window reads its data only when it changed, away from the main thread, with signposts for launch, reloads and readings; Settings › Meetings in three parts, a Tidy part in Dictation, the panel's switches in Writing; one line under each row; a meeting's page worked out once, thumbnails drawn off the main thread, and only the level bars redrawn while recording; a long Parakeet dictation reads only its end; after a call the speaker split runs beside the reading
+- The first try at settling a long dictation never settled on the Mac: Parakeet's word times leave no gap between words. The pause is now found in the sound (KNOWN_ISSUES.md, 2026-12-17)
+- Measured on the maintainer's Mac (macOS 27.3): a 44-second dictation with Parakeet Ultra finished in 0.19 s, against 0.44 s for one reading of all of it; no reading passed 15 s of sound, and the text was word for word the same as one whole reading. After an 18-minute call, reading and the speaker split took 51 s one after the other and 37 s side by side, so about 2 minutes instead of 3 for an hour
+- Settings drawn off the screen there, with invented data: every row's text fits one line on all 15 pages and each part of Meetings fits the window; Dictation's Model, General, Writing and Shortcuts scroll
+- On the maintainer's Mac: 1,071 tests pass, 31 of them new, the live Parakeet tests pass, and the Mac and iPhone apps build. Not tried on screen: the window with thousands of dictations
+
+---
+
 ## 2026-12-17 — 0.4.17: what trying 0.4.16 on the maintainer's Mac found
 
 - Branch `claude/project-thread-x0o5xi`, from `main` at 024c765

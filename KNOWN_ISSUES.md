@@ -4,6 +4,14 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — Parakeet's word times leave no gap between words
+
+- Parakeet Ultra, through FluidAudio, times each word to start where the one before it ended, so two words' times show no gap even across a pause. In a 44-second take spoken by macOS's `say`, read on the maintainer's Mac, the pause after a sentence lay inside the last word's time ("Thursday." 4.88 to 5.60 s, silent from about 5.5 s) or the next word's ("I" 1.28 to 1.44 s, silent around 1.37 s). A rule on gaps between word times never finds a pause, so `Rereading` looks for it in the sound (DECISIONS.md, 2026-12-17)
+- The last seconds of a reading can still move: the same take read to 20 s and read whole agreed on every word up to about 4.5 s before the shorter reading's end, then its word times moved by up to 0.24 s
+- A titled SwiftUI `Section("…")` takes no `footer:`; a section with a footer takes its title as `header:`. OmanUI doesn't build on Linux, so a cloud session can't catch it
+
+---
+
 ## 2026-12-17 — Trying 0.4.16 in the real app on the maintainer's Mac: what was found
 
 Tried on the maintainer's Mac (macOS 27.3) at their request while they were away, in the installed app, updated from 0.4.10 to 0.4.15 and then to 0.4.16 through its own updater, which worked both times. With invented content: a recorded two-person meeting; selecting and deleting turns with real clicks (Shift-click selects a range, ⌘⌫ asks "Delete 3 turns?", Cancel and Delete work, the turns left keep their times and talk time is counted again); renaming both speakers and the meeting; a question to the meeting chat (Haiku 5.5: a right answer whose times jump to their turns); the Ask bar's microphone turning red and back. A solo Zoom call: the call line offered Record, showed "Recording 00:01" with Stop, hid itself, and after the call said "Transcript ready" with Copy; the window's toolbar showed Stop with the time. Export Data listed what it would save (Settings, 2 styles, 1 action, 276 dictations, 5 meetings in 1 folder, 1 chat, 3 screen pictures unticked, spending) and wrote a backup that Import Data opened again, saying 0 new for each, and was cancelled.

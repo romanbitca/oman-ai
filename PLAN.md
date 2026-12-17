@@ -351,7 +351,7 @@ Acceptance:
 - A click lists today's calls with their times and apps, and clicking one joins it; Record Meeting, Stop Recording, Open Meetings and Meeting Settings… work from the same menu
 - Without a sign-in, the item is the calendar symbol alone, and its menu offers Sign In to Google Calendar…
 
-## W29: A faster window and clearer Settings [IN PROGRESS]
+## W29: A faster window and clearer Settings [DONE 2026-12-17]
 
 The maintainer asked for a plan to make the app faster and Settings better, without over-engineering, then for all of it to be built (2026-12-17). See DECISIONS.md, 2026-12-17.
 
@@ -363,6 +363,8 @@ Acceptance:
 - Each Settings row has a title and at most one line under it
 - A meeting's page and the recording page redraw only what changed
 - A long dictation with Parakeet Ultra, TDT v2 or Redux reads only the end that is still changing, and the transcript of an hour-long call is written as fast as before or faster
+
+Checked on the maintainer's Mac with tests, timings and Settings drawn off the screen, in 0.4.18. The window hasn't been tried on screen with thousands of dictations.
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
