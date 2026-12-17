@@ -72,6 +72,112 @@ import Testing
         let speech = [Self.said("Ana", 9, 10.5)]
         #expect(MeetNames.apply(speech, to: Self.turns, startedAt: Self.start) == Self.turns)
     }
+
+    @Test func eachOthersTurnTakesThePersonShownSpeakingThroughIt() {
+        // Voices not told apart, so the page's showing names each turn: from a quarter second before it to a second
+        // after it, as the page lags the sound.
+        let turns = [
+            MeetingTurn(start: 0, end: 4, speaker: .you, text: "Shall we start?"),
+            MeetingTurn(start: 5, end: 10, speaker: .others, text: "Yes, the plan is ready."),
+            MeetingTurn(start: 11, end: 14, speaker: .others, text: "I have a question."),
+            MeetingTurn(start: 15, end: 16, speaker: .others, text: "Mm."),
+            MeetingTurn(start: 18, end: 24, speaker: .others, text: "Both at once."),
+        ]
+        let speech = [
+            Self.said("Ana", 5.4, 10.6), Self.said("Ben", 11.5, 14.2), Self.said("Ana", 18.2, 21), Self.said("Ben", 21, 24.5),
+        ]
+        let named = MeetNames.apply(speech, to: turns, startedAt: Self.start)
+        #expect(named.map(\.speaker.name) == ["You", "Ana", "Ben", "Others", "Others"])
+    }
+
+    @Test func thePersonAtThisMacIsFoundWhenTheirTileIsNotMarked() {
+        // The page showed the person at this Mac speaking through their own turns, under their name and unmarked,
+        // a little late, so their showing runs into the next turn.
+        let turns = [
+            MeetingTurn(start: 0, end: 6, speaker: .you, text: "Let me share my screen."),
+            MeetingTurn(start: 6.2, end: 7, speaker: .others, text: "Sure."),
+            MeetingTurn(start: 9, end: 15, speaker: .you, text: "Here it is."),
+        ]
+        let speech = [Self.said("Dana", 0.4, 7.4), Self.said("Ana", 6.6, 7.6), Self.said("Dana", 9.3, 15.2)]
+        let heard = HeardSpeakers(speech, startedAt: Self.start, you: turns.filter { $0.speaker == .you })
+        #expect(heard.mine == ["Dana"])
+        #expect(MeetNames.apply(speech, to: turns, startedAt: Self.start).map(\.speaker.name) == ["You", "Ana", "You"])
+    }
+
+    @Test func presentationTilesAndRedrawsAreNoSpeech() {
+        // The page came back to the front at 10 and redrew every tile; only Ben went on speaking.
+        let speech = [
+            Self.said("Ana", 10, 11), Self.said("Ana Lee (Presentation)", 10, 14), Self.said("Dana (Your presentation)", 10, 14),
+            Self.said("Ben", 10.1, 14.5), Self.said("Cleo", 10.1, 11.2),
+        ]
+        let heard = HeardSpeakers(speech, startedAt: Self.start, you: [])
+        #expect(heard.stretches == [HeardSpeakers.Stretch(name: "Ben", start: 11.5, end: 14.5)])
+        let turns = [MeetingTurn(start: 10, end: 14, speaker: .others, text: "Next slide, please.")]
+        #expect(MeetNames.apply(speech, to: turns, startedAt: Self.start).map(\.speaker.name) == ["Ben"])
+        #expect(MeetNames.isPresentation("Ana Lee (Presentation)"))
+        #expect(MeetNames.isPresentation("Dana (Your presentation)"))
+        #expect(!MeetNames.isPresentation("Ana Lee"))
+    }
+
+    @Test func aTurnTheSplitGaveTheWrongVoiceTakesThePersonShown() {
+        let turns = [
+            MeetingTurn(start: 0, end: 10, speaker: .speaker(1), text: "A long point."),
+            MeetingTurn(start: 12, end: 20, speaker: .speaker(1), text: "Another long point."),
+            MeetingTurn(start: 22, end: 26, speaker: .speaker(1), text: "A short reply."),
+        ]
+        let speech = [Self.said("Ana", 0.3, 10.5), Self.said("Ana", 12.4, 20.3), Self.said("Ben", 22.5, 26.4)]
+        #expect(MeetNames.apply(speech, to: turns, startedAt: Self.start).map(\.speaker.name) == ["Ana", "Ana", "Ben"])
+    }
+
+    @Test func turnsNamedBeforeStayAsTheyAre() {
+        let turns = [
+            MeetingTurn(start: 0, end: 5, speaker: MeetingSpeaker(rawValue: "Ben"), text: "Named by the person."),
+            MeetingTurn(start: 6, end: 9, speaker: .others, text: "Not yet named."),
+        ]
+        let speech = [Self.said("Ana", 0, 9.5)]
+        #expect(MeetNames.apply(speech, to: turns, startedAt: Self.start).map(\.speaker.name) == ["Ben", "Ana"])
+    }
+
+    @Test func wordsNoVoiceTookGoToThePeopleShown() {
+        // The split placed none of these words. Ana speaks, then Ben answers without a pause, and the page shows
+        // each a little late: "Sounds" falls between them and goes with the nearest word the page placed.
+        let others = [
+            TimedWord("So", start: 1, end: 1.2), TimedWord("the", start: 1.3, end: 1.4), TimedWord("plan.", start: 1.5, end: 2),
+            TimedWord("Sounds", start: 2.3, end: 2.6), TimedWord("good", start: 2.7, end: 3),
+            TimedWord("to", start: 3.1, end: 3.2), TimedWord("me.", start: 3.3, end: 3.8),
+            TimedWord("Unseen.", start: 9, end: 9.5),
+        ]
+        let speech = [Self.said("Ana", 1.5, 2.6), Self.said("Ben", 2.8, 4.3)]
+        let turns = MeetingTurns.build(you: [], others: others, speech: speech, startedAt: Self.start)
+        #expect(turns.map(\.speaker.name) == ["Ana", "Ben", "Others"])
+        #expect(turns.map(\.text) == ["So the plan.", "Sounds good to me.", "Unseen."])
+        #expect(MeetingTurns.build(you: [], others: others).map(\.speaker) == [.others, .others], "Without the page")
+    }
+
+    @Test func recentMeetingsTakeTheNamesTheyMissed() throws {
+        let store = FakeMeetingStore()
+        let now = Self.at(100_000)
+        let since = now.addingTimeInterval(-MeetSpeechLog.keep)
+        let turns = [
+            MeetingTurn(start: 0, end: 5, speaker: .others, text: "Hello, all."),
+            MeetingTurn(start: 6, end: 8, speaker: MeetingSpeaker(rawValue: "Ben"), text: "Hi."),
+        ]
+        let recent = Meeting(title: "Weekly", startedAt: Self.at(1000), endedAt: Self.at(1060), app: .meet)
+        let zoom = Meeting(title: "Zoom call", startedAt: Self.at(2000), endedAt: Self.at(2060), app: .zoom)
+        let old = Meeting(title: "Old", startedAt: Self.at(-8 * 86_400), endedAt: Self.at(-8 * 86_400 + 60), app: .meet)
+        for meeting in [recent, zoom, old] {
+            try store.saveMeeting(meeting)
+            try store.setTurns(turns, ofMeeting: meeting.id)
+        }
+        let source = FakeMeetNames(relative: [
+            MeetSpeech(name: "Ana", start: Date(timeIntervalSince1970: 0.3), end: Date(timeIntervalSince1970: 5.2)),
+        ])
+        #expect(MeetNames.nameAgain(in: store, from: source, since: since) == [recent.id])
+        #expect(try store.turns(ofMeeting: recent.id).map(\.speaker.name) == ["Ana", "Ben"])
+        #expect(try store.turns(ofMeeting: zoom.id) == turns)
+        #expect(try store.turns(ofMeeting: old.id) == turns)
+        #expect(MeetNames.nameAgain(in: store, from: source, since: since).isEmpty, "Once named, nothing changes")
+    }
 }
 
 @Suite struct MeetSpeechLogTests {

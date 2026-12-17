@@ -136,6 +136,7 @@ public final class MeetingsController {
         }
         exportMeetings()
         deleteOldPictures()
+        nameRecentMeetings()
         guard let parts, parts.recorder.canRecord else { return }
         parts.watcher?.onChange = { [weak self] call in self?.callChanged(call) }
         parts.watcher?.start()
@@ -527,10 +528,16 @@ public final class MeetingsController {
                 parts.recorder.deleteSound(of: id)
                 return
             }
-            var turns = MeetingTurns.build(you: you, others: others, voices: voices)
-            if let names = parts.names, let meeting = try parts.store.meeting(id: id) {
-                let end = meeting.startedAt.addingTimeInterval(sound.duration)
-                turns = MeetNames.apply(names.speech(from: meeting.startedAt, to: end), to: turns, startedAt: meeting.startedAt)
+            // Who the call's page showed speaking names the others: first the words no voice took, then the voices.
+            let meeting = try parts.store.meeting(id: id)
+            let speech = meeting.flatMap { meeting in
+                parts.names?.speech(from: meeting.startedAt, to: meeting.startedAt.addingTimeInterval(sound.duration))
+            } ?? []
+            var turns = MeetingTurns.build(
+                you: you, others: others, voices: voices, speech: speech, startedAt: meeting?.startedAt
+            )
+            if let meeting, !speech.isEmpty {
+                turns = MeetNames.apply(speech, to: turns, startedAt: meeting.startedAt)
             }
             try parts.store.setTurns(turns, ofMeeting: id)
             change(id) { meeting in
@@ -564,6 +571,22 @@ public final class MeetingsController {
     ) async -> [VoiceStretch] {
         guard let url, let splitter else { return [] }
         return (try? await splitter.voices(inFile: url)) ?? []
+    }
+
+    /// The meetings of the last week, while the extension's notes of who spoke are kept, take the names those notes
+    /// give and an earlier OmanAI didn't, off the main thread.
+    private func nameRecentMeetings() {
+        guard let parts, let names = parts.names else { return }
+        let store = parts.store
+        let since = now().addingTimeInterval(-MeetSpeechLog.keep)
+        Task { [weak self] in
+            let changed = await Task.detached(priority: .utility) {
+                MeetNames.nameAgain(in: store, from: names, since: since)
+            }.value
+            guard let self, !changed.isEmpty else { return }
+            self.onChange()
+            self.exportMeetings()
+        }
     }
 
     /// Meetings that were being recorded, or waited for their words, when OmanAI quit get their transcripts now.
