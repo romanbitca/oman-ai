@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.26: the meetings list after OmanAI starts
+
+- Branch `claude/project-thread-pf7r9j`, from `main` at 5cbe3ec (0.4.25)
+- After updating to 0.4.25 the maintainer saw "0 meetings" and no folders. A read-only copy of their database on their Mac held all 6 meetings, 112 turns and the folder, and the running app wrote the same file. The cause was in the window, since 0.4.18: its read never filled the meetings list; only a change to the meetings did. See KNOWN_ISSUES.md
+- Fix: the window's read reads the list too, until a change to the meetings has. New test `WindowReadingTests.theFirstReadListsTheMeetingsKept`
+- On the maintainer's Mac: 1,142 tests pass and the app builds. A copy of their database, read the way the window reads, lists the 6 meetings and the folder; with 0.4.25's code it listed none
+
+---
+
 ## 2026-12-17 — 0.4.25: the meetings list, suggested folders, and Your words in transcripts (W30 steps 4 to 6)
 
 - Branch `claude/project-thread-pf7r9j`, from `main` at bfaa6af (0.4.21), merged with 0.4.22 (0851995)

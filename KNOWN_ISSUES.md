@@ -4,6 +4,14 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — The window showed no meetings after OmanAI started (0.4.18 to 0.4.25, fixed in 0.4.26)
+
+- Since 0.4.18 the window reads off the main thread with `HomeViewModel.refresh()`, which reads the transcripts and Home's numbers but left the meetings list to `meetingsChanged()`, which only a change to the meetings starts. After OmanAI started, the Meetings page showed "0 meetings" and no folders, and Recent no meetings, until a meeting was recorded or changed. The maintainer saw it after updating to 0.4.25; their 6 meetings, turns and folder were in the database all along
+- The tests missed it because they build the window's model with `reload()`, which reads the list too. `WindowReadingTests.theFirstReadListsTheMeetingsKept` now reads the way the window does. A test of what the window shows should read with `refresh()` as well
+- Before 0.4.26, New Folder in the sidebar makes the list read them
+
+---
+
 ## 2026-12-17 — Pictures drawn off screen show some controls as in an inactive window
 
 - The temporary picture tests draw the window off screen in a borderless window that is never key. There, prominent buttons such as File N Suggested and switches that are on are grey, a selected sidebar row is a solid black bar, and glass isn't drawn. A thin vertical line also shows just outside each end of a meeting's Ask field, not yet looked for on screen. Look at these on screen before taking them for bugs
