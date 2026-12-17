@@ -25,6 +25,16 @@ import Testing
     }
 
     private static let english = "Please send the report to Anna before Friday. Thank you."
+    private static let longDictation = """
+        Good morning everyone. I wanted to share a quick update on the launch plan before our meeting on Thursday. \
+        The design team finished the new onboarding screens last night, and they look great on both the phone and \
+        the tablet. We still need final copy for the welcome email, so please send your notes to Maria by Wednesday \
+        afternoon. Engineering fixed the login bug that some customers reported last week, and the fix goes out with \
+        tomorrow's release. Support asked for a short guide to the new billing page, and I think we can write it \
+        together on Friday. The budget for the spring campaign is approved, but we have to cut the video project in \
+        half, so let's talk about which parts matter most. Finally, remember that the office is closed on Monday for \
+        the holiday. Thank you, and have a great week.
+        """
     private static let french = "Bonjour, je voudrais réserver une table pour deux personnes ce soir."
 
     private func timed<T>(_ label: String, _ body: () async throws -> T) async rethrows -> T {
@@ -121,7 +131,7 @@ import Testing
         }
         let url = try SpokenSample.make(Self.english + " " + Self.english)
         let (session, feeding) = try RereadingDictationSession.start(read: { samples in
-            try await engine.transcribe(samples)
+            try await engine.timedWords(in: samples)
         }, file: url)
         let started = Date()
         let collector = Task {
@@ -142,6 +152,85 @@ import Testing
         print("Parakeet Ultra first words after \(first.map { String(format: "%.2f", $0) } ?? "never") s; live:", seen)
         #expect(text.lowercased().contains("friday"))
         #expect((first ?? 99) < 3)
+    }
+
+    /// A long dictation with Parakeet Ultra reads only its end: its last reading is short, it finishes faster than
+    /// one reading of the whole take, and its words are those of the whole take read at once.
+    /// OMAN_LIVE_ONLY=parakeetLong runs this alone; it plays about a minute of speech in real time.
+    @Test func parakeetUltraReadsOnlyTheEndOfALongDictation() async throws {
+        guard Self.isOn("parakeetLong") else { return }
+        let engine = ParakeetEngine(model: .parakeet, version: .ultra, root: Self.modelsDirectory.appendingPathComponent("parakeet"))
+        if await !engine.isDownloaded {
+            try await timed("Parakeet Ultra download") { try await engine.download { _ in } }
+        }
+        let url = try SpokenSample.make(Self.longDictation)
+        let all = try SpeechAudio.samples(ofFile: url)
+        let readings = ReadLengths()
+        let (session, feeding) = try RereadingDictationSession.start(read: { samples in
+            await readings.add(samples.count)
+            return try await engine.timedWords(in: samples)
+        }, file: url)
+        let draining = Task { for await _ in session.updates {} }
+        await feeding.value
+        let finishing = Date()
+        let text = try await session.finish()
+        let finished = Date().timeIntervalSince(finishing)
+        await draining.value
+
+        let readingWhole = Date()
+        let whole = try await engine.timedWords(in: all).map(\.text).joined(separator: " ")
+        let wholeTook = Date().timeIntervalSince(readingWhole)
+        let lengths = await readings.lengths
+        let seconds = Double(all.count) / SpeechAudio.sampleRate
+        print(String(format: "Parakeet Ultra, a %.0f s take: finished in %.2f s; one reading of it all takes %.2f s",
+                     seconds, finished, wholeTook))
+        print("Readings, in seconds of sound:", lengths.map { String(format: "%.1f", Double($0) / SpeechAudio.sampleRate) })
+        print("Read in pieces:", text)
+        print("Read whole:", whole)
+        let likeness = WordLikeness.of(text, whole)
+        print(String(format: "Words alike: %.1f%%", likeness * 100))
+        #expect(Double(lengths.last ?? all.count) < Double(all.count) / 2, "The last reading reads only the end")
+        #expect(likeness >= 0.9)
+    }
+
+    /// Times the steps after a call as they run now, one after another, and with the speaker split beside the
+    /// reading, to choose between them. Needs Parakeet TDT v2, which it downloads; the speaker split's models
+    /// download too, 30 MB. OMAN_LIVE_ONLY=meetingSteps runs this alone.
+    @Test func meetingStepsOneAfterAnotherAndSideBySide() async throws {
+        guard Self.isOn("meetingSteps") else { return }
+        let service = SpeechService(modelsDirectory: Self.modelsDirectory)
+        let english = DictationLanguage(id: "en")
+        if await service.status(of: .parakeetEnglishV2, language: english) != .ready {
+            try await timed("Parakeet TDT v2 download") {
+                try await service.download(.parakeetEnglishV2, language: english) { _ in }
+            }
+        }
+        let splitter = VoiceSplitter(directory: Self.modelsDirectory.appendingPathComponent("speaker-split"))
+        let (you, others) = try CallSample.make(rounds: 8)
+        let callSamples = try SpeechAudio.samples(ofFile: others).count
+        print(String(format: "A call of %.0f s", Double(callSamples) / SpeechAudio.sampleRate))
+        // Each model reads once first, so neither order pays for loading it.
+        _ = try await service.words(inFile: you)
+        _ = try await splitter.voices(inFile: others)
+
+        for round in 1...2 {
+            let oneAfterAnother = try await timed("Round \(round), one after another") {
+                let yourWords = try await service.words(inFile: you)
+                let theirWords = try await service.words(inFile: others)
+                let voices = try await splitter.voices(inFile: others)
+                return (yourWords.count, theirWords.count, voices.count)
+            }
+            let sideBySide = try await timed("Round \(round), the speaker split beside the reading") {
+                async let voices = splitter.voices(inFile: others)
+                let yourWords = try await service.words(inFile: you)
+                let theirWords = try await service.words(inFile: others)
+                let voiceCount = try await voices.count
+                return (yourWords.count, theirWords.count, voiceCount)
+            }
+            print("Words and voices:", oneAfterAnother, sideBySide)
+            #expect(oneAfterAnother.1 > 0)
+            #expect(sideBySide.1 == oneAfterAnother.1)
+        }
     }
 
     @Test func whisperHearsEnglishAndShowsWordsOnTheWay() async throws {
@@ -250,5 +339,90 @@ import Testing
         started = Date()
         await engine.prepare(language: DictationLanguage(id: "en"))
         print("LOAD Parakeet Unified, already loaded: \(String(format: "%.3f", Date().timeIntervalSince(started))) s")
+    }
+}
+
+/// How many samples each reading of a dictation read.
+private actor ReadLengths {
+    private(set) var lengths: [Int] = []
+
+    func add(_ count: Int) {
+        lengths.append(count)
+    }
+}
+
+/// How alike two transcripts are, word by word: 1 when they are the same, less by each word added, dropped or
+/// changed. Case and punctuation aside.
+enum WordLikeness {
+    static func of(_ first: String, _ second: String) -> Double {
+        let one = words(in: first)
+        let other = words(in: second)
+        guard max(one.count, other.count) > 0 else { return 1 }
+        var previous = Array(0...other.count)
+        for (index, word) in one.enumerated() {
+            var current = [index + 1]
+            for (otherIndex, otherWord) in other.enumerated() {
+                current.append(min(
+                    previous[otherIndex + 1] + 1,
+                    current[otherIndex] + 1,
+                    previous[otherIndex] + (word == otherWord ? 0 : 1)
+                ))
+            }
+            previous = current
+        }
+        return 1 - Double(previous[other.count]) / Double(max(one.count, other.count))
+    }
+
+    private static func words(in text: String) -> [String] {
+        text.lowercased()
+            .split { !$0.isLetter && !$0.isNumber && $0 != "'" }
+            .map(String.init)
+    }
+}
+
+/// A call made of sentences spoken by macOS's voices: your side in one voice, the others' side in two, taking turns,
+/// with silence where the other side speaks. Written as a meeting's two WAV files.
+enum CallSample {
+    private static let yours = [
+        "Thanks for joining. Shall we start with the numbers from last month?",
+        "That makes sense. What would you need from us to move faster?",
+        "Good. I will send the summary after the call.",
+    ]
+    private static let theirs = [
+        "Sure. Sales went up by twelve percent, mostly from the new customers in Germany.",
+        "We would need the contract signed by the end of the week, and two more people on support.",
+        "Perfect, and let's meet again on Tuesday to check where we are.",
+    ]
+
+    static func make(rounds: Int) throws -> (you: URL, others: URL) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("oman-call-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let you = try MeetingAudioFile(creatingAt: folder.appendingPathComponent("you.wav"))
+        let others = try MeetingAudioFile(creatingAt: folder.appendingPathComponent("others.wav"))
+        let gap = [Float](repeating: 0, count: Int(SpeechAudio.sampleRate / 2))
+        let mine = try yours.map { try SpeechAudio.samples(ofFile: SpokenSample.make($0)) + gap }
+        let byVoice = try otherVoices().map { voice in
+            try theirs.map { try SpeechAudio.samples(ofFile: SpokenSample.make($0, voice: voice)) + gap }
+        }
+        for round in 0..<rounds {
+            for index in yours.indices {
+                you.append(mine[index])
+                others.appendSilence(mine[index].count)
+                let said = byVoice[(round + index) % byVoice.count][index]
+                others.append(said)
+                you.appendSilence(said.count)
+            }
+        }
+        you.close()
+        others.close()
+        return (you.url, others.url)
+    }
+
+    /// Two of macOS's English voices besides the default one, for the other side.
+    private static func otherVoices() throws -> [String] {
+        let candidates = ["Daniel", "Karen", "Moira", "Fred", "Ralph"]
+        let usable = candidates.filter { voice in (try? SpokenSample.make("Hello.", voice: voice)) != nil }
+        guard usable.count >= 2 else { throw DictationError.failed("Two more English voices are needed for the call") }
+        return Array(usable.prefix(2))
     }
 }

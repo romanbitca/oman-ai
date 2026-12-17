@@ -60,7 +60,7 @@ actor ParakeetEngine {
         return try RereadingDictationSession.start(
             needsLoading: manager == nil,
             load: { _ = try await self.loaded() },
-            read: { samples in try await self.transcribe(samples) }
+            read: { samples in try await self.timedWords(in: samples) }
         )
     }
 
@@ -108,28 +108,30 @@ actor ParakeetEngine {
     }
 }
 
-/// One dictation through a model that reads a whole recording at once: everything said so far is read again
-/// every second while the person speaks, and once more at the end. The last words of each reading are shown as a
-/// guess, since the next reading may change them.
+/// One dictation through a model that reads a whole recording at once: what was said since the last settled words
+/// is read again every second while the person speaks, and once more at the end. Words a while back, up to a
+/// pause, are settled and not read again (see `Rereading`), so a long dictation still finishes at once. The last
+/// words of each reading are shown as a guess, since the next reading may change them.
 final class RereadingDictationSession: DictationSession, @unchecked Sendable {
     static let readInterval = Duration.milliseconds(900)
-    /// Readings of a long dictation come less often, since each one reads more.
+    /// Readings of a long stretch come less often, since each one reads more.
     static let longDictation = 45 * Int(SpeechAudio.sampleRate)
     /// Quieter than this, as a root mean square, counts as silence, so nothing is read before anything is said.
     static let silence: Float = 0.006
 
     let updates: AsyncStream<DictationUpdate>
     private let updatesContinuation: AsyncStream<DictationUpdate>.Continuation
-    private let read: @Sendable ([Float]) async throws -> String
+    private let read: @Sendable ([Float]) async throws -> [TimedWord]
     private var capture: MicrophoneCapture?
     private let lock = NSLock()
     private var samples: [Float] = []
+    private var rereading = Rereading(sampleRate: SpeechAudio.sampleRate)
     private var readSamples = 0
     private var heardSpeech = false
     private var loadError: (any Error)?
     private var readTask: Task<Void, Never>?
 
-    private init(read: @escaping @Sendable ([Float]) async throws -> String) {
+    private init(read: @escaping @Sendable ([Float]) async throws -> [TimedWord]) {
         self.read = read
         (updates, updatesContinuation) = AsyncStream.makeStream(of: DictationUpdate.self)
     }
@@ -138,7 +140,7 @@ final class RereadingDictationSession: DictationSession, @unchecked Sendable {
     static func start(
         needsLoading: Bool = false,
         load: @escaping @Sendable () async throws -> Void = {},
-        read: @escaping @Sendable ([Float]) async throws -> String
+        read: @escaping @Sendable ([Float]) async throws -> [TimedWord]
     ) throws -> RereadingDictationSession {
         let session = RereadingDictationSession(read: read)
         let capture = MicrophoneCapture(
@@ -171,7 +173,7 @@ final class RereadingDictationSession: DictationSession, @unchecked Sendable {
 
     /// For the tests: plays a recording in, a tenth of a second at a time, as the microphone would, reading again
     /// as it goes.
-    static func start(read: @escaping @Sendable ([Float]) async throws -> String, file url: URL) throws
+    static func start(read: @escaping @Sendable ([Float]) async throws -> [TimedWord], file url: URL) throws
         -> (session: RereadingDictationSession, feeding: Task<Void, Never>) {
         let session = RereadingDictationSession(read: read)
         let all = try SpeechAudio.samples(ofFile: url)
@@ -201,33 +203,30 @@ final class RereadingDictationSession: DictationSession, @unchecked Sendable {
     }
 
     private func readAgain() async {
-        let (all, fresh, speech) = lock.withLock { (samples, samples.count - readSamples, heardSpeech) }
-        let needed = all.count > Self.longDictation ? Int(SpeechAudio.sampleRate) * 2 : Int(SpeechAudio.sampleRate) / 2
+        let (unsettled, offset, fresh, speech) = lock.withLock {
+            (Array(samples[rereading.start...]), rereading.start, samples.count - readSamples, heardSpeech)
+        }
+        let needed = unsettled.count > Self.longDictation
+            ? Int(SpeechAudio.sampleRate) * 2 : Int(SpeechAudio.sampleRate) / 2
         guard speech, fresh >= needed else { return }
-        lock.withLock { readSamples = all.count }
-        guard let text = try? await read(all), !Task.isCancelled else { return }
-        updatesContinuation.yield(.transcript(Self.split(text)))
-    }
-
-    /// The last three words as the guess, the rest as settled.
-    static func split(_ text: String) -> LiveTranscript {
-        let words = text.split(separator: " ")
-        let settledCount = max(words.count - 3, 0)
-        return LiveTranscript(
-            confirmed: words[..<settledCount].joined(separator: " "),
-            tentative: words[settledCount...].joined(separator: " ")
-        )
+        lock.withLock { readSamples = offset + unsettled.count }
+        guard let words = try? await read(unsettled), !Task.isCancelled else { return }
+        let live = lock.withLock { rereading.read(words, from: offset, length: unsettled.count) }
+        updatesContinuation.yield(.transcript(live))
     }
 
     func finish() async throws -> String {
         capture?.stop()
         readTask?.cancel()
         await readTask?.value
-        let (all, speech, loadError) = lock.withLock { (samples, heardSpeech, self.loadError) }
+        let (unsettled, rereading, speech, loadError) = lock.withLock {
+            (Array(samples[self.rereading.start...]), self.rereading, heardSpeech, self.loadError)
+        }
         updatesContinuation.finish()
         if let loadError { throw loadError }
-        guard speech, !all.isEmpty else { return "" }
-        return try await read(all)
+        guard speech else { return "" }
+        let words = unsettled.isEmpty ? [] : try await read(unsettled)
+        return rereading.text(endingWith: words)
     }
 
     func cancel() async {
