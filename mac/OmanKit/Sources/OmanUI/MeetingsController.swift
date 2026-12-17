@@ -511,17 +511,17 @@ public final class MeetingsController {
             guard let sound = parts.recorder.sound(of: id) else {
                 throw MeetingProblem("The recording's sound is gone, so its words can't be written.")
             }
+            // The speaker split runs beside the reading: they use different models, so neither waits for the other.
+            let call = sound.others
+            let splitter = parts.voices
+            async let split = Self.voices(in: call, by: splitter)
             var you: [TimedWord] = []
             if let url = sound.you { you = try await parts.transcriber.words(inFile: url) }
             var others: [TimedWord] = []
-            var voices: [VoiceStretch] = []
-            if let url = sound.others {
-                others = try await parts.transcriber.words(inFile: url)
-                // Without the speaker split, as when its model can't be downloaded, the others are one side.
-                if !others.isEmpty, let splitter = parts.voices {
-                    voices = (try? await splitter.voices(inFile: url)) ?? []
-                }
-            }
+            if let url = call { others = try await parts.transcriber.words(inFile: url) }
+            let found = await split
+            // Without the speaker split, as when its model can't be downloaded, the others are one side.
+            let voices = others.isEmpty ? [] : found
             // Deleted while its words were written: nothing is kept, sound included.
             guard try parts.store.meeting(id: id) != nil else {
                 parts.recorder.deleteSound(of: id)
@@ -556,6 +556,14 @@ public final class MeetingsController {
         }
         let delay = preferences.modelUnloadDelay.seconds
         Task { [services] in await services.speech?.unloadModels(after: delay) }
+    }
+
+    /// The voices in the call's side, or none without a split or when it fails.
+    nonisolated private static func voices(
+        in url: URL?, by splitter: (any MeetingVoiceSplitting)?
+    ) async -> [VoiceStretch] {
+        guard let url, let splitter else { return [] }
+        return (try? await splitter.voices(inFile: url)) ?? []
     }
 
     /// Meetings that were being recorded, or waited for their words, when OmanAI quit get their transcripts now.
