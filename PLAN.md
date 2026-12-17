@@ -362,7 +362,7 @@ Acceptance:
 - Settings › Meetings is in three parts, Dictation has a Tidy part, and the panel's switches are in Writing; each part of Meetings fits the window, and so does each part of Dictation but Model, whose list of speech models scrolls
 - Each Settings row has a title and at most one line under it
 - A meeting's page and the recording page redraw only what changed
-- A long dictation with Parakeet Ultra reads only the end that is still changing, and the transcript of an hour-long call is written as fast as before or faster
+- A long dictation with Parakeet Ultra, TDT v2 or Redux reads only the end that is still changing, and the transcript of an hour-long call is written as fast as before or faster
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
