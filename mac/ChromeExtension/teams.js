@@ -115,6 +115,11 @@
   });
 
   post({ type: "hello" });
+  // The page tells the extension it is open, so the extension never reloads itself under it.
+  if (isTop) {
+    setInterval(() => post({ type: "alive" }), 60 * 1000);
+    window.addEventListener("pagehide", () => post({ type: "bye" }));
+  }
 
   // Screen shares, from the page's top frame only: the person's own from share-hook.js, which runs in the page, and
   // someone else's only when a label on the page says so. Teams' stage isn't read otherwise, so without either the

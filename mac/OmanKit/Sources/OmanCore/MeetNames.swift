@@ -84,21 +84,25 @@ public enum MeetNames {
         return String(name.prefix(80))
     }
 
-    /// The turns, with each of the others' voices named after the person Meet showed speaking for most of its time,
-    /// when that person has at least half of it. A voice whose time no name clearly owns keeps its number. Two voices
-    /// can get the same name, when the speaker split heard one person as two.
+    /// Whether a name is a presentation's tile, such as "Ana Lee (Presentation)" or "Roman Bitca (Your presentation)":
+    /// it changes with the slides, not with anyone's voice.
+    public static func isPresentation(_ name: String) -> Bool {
+        let lower = name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        return lower.hasSuffix("presentation)") || lower.hasSuffix(" is presenting")
+    }
+
+    /// The turns with names from what the call's page showed. First each of the others' voices takes the person
+    /// shown speaking for most of its time, when that person has at least half of it, as one voice is mostly one
+    /// person. Then each turn still without a name, Others or a voice no name clearly owns, takes the person shown
+    /// speaking through it, when one clearly was; and a turn whose voice was named but that clearly showed someone
+    /// else, and not that voice's person, takes that someone. Turns already named, by the person or before, stay.
     public static func apply(_ speech: [MeetSpeech], to turns: [MeetingTurn], startedAt: Date) -> [MeetingTurn] {
-        let others = speech.filter { !$0.isSelf && $0.end > $0.start }
-        guard !others.isEmpty else { return turns }
+        let heard = HeardSpeakers(speech, startedAt: startedAt, you: turns.filter { $0.speaker == .you })
+        guard !heard.stretches.isEmpty else { return turns }
         var overlap: [MeetingSpeaker: [String: TimeInterval]] = [:]
-        for turn in turns where turn.speaker != .you && turn.end > turn.start {
-            let start = startedAt.addingTimeInterval(turn.start)
-            let end = startedAt.addingTimeInterval(turn.end)
-            for stretch in others where stretch.start < end && stretch.end > start {
-                let shared = min(stretch.end, end).timeIntervalSince(max(stretch.start, start))
-                let name = clean(stretch.name)
-                guard !name.isEmpty else { continue }
-                overlap[turn.speaker, default: [:]][name, default: 0] += shared
+        for turn in turns where !turn.speaker.isNamed && turn.speaker != .you && turn.end > turn.start {
+            for (name, seconds) in heard.shown(from: turn.start, to: turn.end, padded: false) {
+                overlap[turn.speaker, default: [:]][name, default: 0] += seconds
             }
         }
         var names: [MeetingSpeaker: MeetingSpeaker] = [:]
@@ -111,12 +115,193 @@ public enum MeetNames {
             else { continue }
             names[speaker] = named
         }
-        guard !names.isEmpty else { return turns }
         return turns.map { turn in
+            guard turn.speaker != .you, !turn.speaker.isNamed else { return turn }
             var turn = turn
-            if let named = names[turn.speaker] { turn.speaker = named }
+            if let named = names[turn.speaker] {
+                turn.speaker = named
+                if let other = heard.otherThan(named.name, from: turn.start, to: turn.end),
+                   let person = MeetingSpeaker.named(other) {
+                    turn.speaker = person
+                }
+            } else if let name = heard.speaker(from: turn.start, to: turn.end), let person = MeetingSpeaker.named(name) {
+                turn.speaker = person
+            }
             return turn
         }
+    }
+
+    /// Gives names to the meetings recorded since `since` that still have Others or Speaker 1, 2, 3, from what the
+    /// extension noted then, so a meeting written before a better match gets it too. Only what changes is saved.
+    /// Returns the meetings whose turns changed.
+    public static func nameAgain(in store: any MeetingStore, from source: any MeetNameSource, since: Date) -> [UUID] {
+        guard let meetings = try? store.meetings() else { return [] }
+        var changed: [UUID] = []
+        for meeting in meetings where meeting.state == .ready && meeting.startedAt >= since
+            && (meeting.app == .meet || meeting.app == .teams) {
+            guard let end = meeting.endedAt, let turns = try? store.turns(ofMeeting: meeting.id),
+                  turns.contains(where: { $0.speaker == .others || $0.speaker.number != nil })
+            else { continue }
+            let speech = source.speech(from: meeting.startedAt, to: end)
+            guard !speech.isEmpty else { continue }
+            let named = apply(speech, to: turns, startedAt: meeting.startedAt)
+            guard named != turns, (try? store.setTurns(named, ofMeeting: meeting.id)) != nil else { continue }
+            changed.append(meeting.id)
+        }
+        return changed
+    }
+}
+
+/// Who the call's page showed speaking, in seconds from the recording's start, made ready to match with the
+/// transcript. Left out: presentation tiles, which change with the slides; the moments the page redrew every tile at
+/// once, as it does when its tab comes back to the front; and the person at this Mac, whose words are already You.
+/// Meet doesn't always mark that person's own tile, so the name whose showing falls mostly on You's turns is taken
+/// for theirs.
+public struct HeardSpeakers: Sendable {
+    public struct Stretch: Equatable, Sendable {
+        public var name: String
+        public var start: TimeInterval
+        public var end: TimeInterval
+
+        public init(name: String, start: TimeInterval, end: TimeInterval) {
+            self.name = name
+            self.start = start
+            self.end = end
+        }
+    }
+
+    /// Everyone's but the person at this Mac, in the order they began.
+    public let stretches: [Stretch]
+    /// The names taken for the person at this Mac.
+    public let mine: Set<String>
+
+    /// This many tiles or more that begin "speaking" within `redrawSpan` of each other were redrawn, not heard.
+    static let redrawTiles = 3
+    static let redrawSpan: TimeInterval = 0.3
+    /// How long a redraw makes a tile look as if its person spoke.
+    static let redrawLength: TimeInterval = 1.5
+    /// Shorter than this is no speech, as the extension counts it.
+    static let shortest: TimeInterval = 0.4
+    /// The page shows someone speaking a little after the sound has them, so a stretch of sound is compared with
+    /// what the page showed from `lead` before it to `lag` after it.
+    static let lead: TimeInterval = 0.25
+    static let lag: TimeInterval = 1.0
+    /// Of the time the page showed anyone around a turn, one person must have this share to be its speaker.
+    static let clearShare = 2.0 / 3
+    /// The person at this Mac is the name with at least this much of its showing on You's turns, and this share of it.
+    static let mineLeast: TimeInterval = 3
+    static let mineShare = 0.5
+
+    public init(_ speech: [MeetSpeech], startedAt: Date, you: [MeetingTurn]) {
+        var all: [(stretch: Stretch, isSelf: Bool, isPresentation: Bool)] = speech.compactMap { item in
+            let name = MeetNames.clean(item.name)
+            guard !name.isEmpty, item.end > item.start else { return nil }
+            let stretch = Stretch(
+                name: name, start: item.start.timeIntervalSince(startedAt), end: item.end.timeIntervalSince(startedAt)
+            )
+            return (stretch, item.isSelf, MeetNames.isPresentation(item.name))
+        }
+        all.sort { $0.stretch.start < $1.stretch.start }
+        // A redraw: many tiles begin together. Each loses its first moments; a tile whose person really spoke goes on.
+        var first = 0
+        while first < all.count {
+            var last = first
+            while last + 1 < all.count, all[last + 1].stretch.start - all[first].stretch.start <= Self.redrawSpan {
+                last += 1
+            }
+            let tiles = Set(all[first...last].map { $0.stretch.name + ($0.isPresentation ? " (presentation)" : "") })
+            if tiles.count >= Self.redrawTiles {
+                let after = all[first].stretch.start + Self.redrawLength
+                for index in first...last { all[index].stretch.start = max(all[index].stretch.start, after) }
+            }
+            first = last + 1
+        }
+        let kept = all.filter { !$0.isPresentation && $0.stretch.end - $0.stretch.start >= Self.shortest }
+        var mine = Set(kept.filter(\.isSelf).map(\.stretch.name))
+        var mostWithYou: (name: String, seconds: TimeInterval)?
+        for name in Set(kept.map(\.stretch.name)).subtracting(mine) {
+            let own = kept.filter { $0.stretch.name == name }.map(\.stretch)
+            let total = own.reduce(0) { $0 + $1.end - $1.start }
+            let withYou = own.reduce(0) { sum, stretch in
+                sum + you.reduce(0) { $0 + max(0, min(stretch.end, $1.end) - max(stretch.start, $1.start)) }
+            }
+            guard withYou >= Self.mineLeast, withYou >= total * Self.mineShare,
+                  withYou > (mostWithYou?.seconds ?? 0) else { continue }
+            mostWithYou = (name, withYou)
+        }
+        if let mostWithYou { mine.insert(mostWithYou.name) }
+        self.mine = mine
+        stretches = kept.map(\.stretch).filter { !mine.contains($0.name) && MeetingSpeaker.named($0.name) != nil }
+    }
+
+    /// For how long each person was shown speaking during this stretch of sound, or around it when `padded`.
+    func shown(from start: TimeInterval, to end: TimeInterval, padded: Bool = true) -> [String: TimeInterval] {
+        let low = padded ? start - Self.lead : start
+        let high = padded ? end + Self.lag : end
+        var byName: [String: TimeInterval] = [:]
+        for stretch in stretches where stretch.start < high && stretch.end > low {
+            byName[stretch.name, default: 0] += min(stretch.end, high) - max(stretch.start, low)
+        }
+        return byName
+    }
+
+    /// The person the page clearly showed speaking through this stretch of sound: two thirds of the time it showed
+    /// anyone around it, and for at least `coverage` of its length, and at least `least` seconds.
+    public func speaker(
+        from start: TimeInterval, to end: TimeInterval, coverage: Double = 0.3, least: TimeInterval = 0.3
+    ) -> String? {
+        let byName = shown(from: start, to: end)
+        let total = byName.values.reduce(0, +)
+        guard let best = byName.max(by: { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }),
+              best.value >= total * Self.clearShare,
+              best.value >= max(least, coverage * (end - start))
+        else { return nil }
+        return best.key
+    }
+
+    /// Someone other than `name` whom the page clearly showed speaking through this turn, when it showed `name`
+    /// for hardly any of it: then the speaker split put this turn with the wrong voice.
+    func otherThan(_ name: String, from start: TimeInterval, to end: TimeInterval) -> String? {
+        guard (shown(from: start, to: end)[name] ?? 0) < 0.3,
+              let other = speaker(from: start, to: end, coverage: 0.5, least: 1), other != name
+        else { return nil }
+        return other
+    }
+
+    /// The others' words that no voice took, each given to the person the page showed speaking as it was said. A
+    /// word the page doesn't clearly place takes the person of the nearest placed word in the same run of speech, so
+    /// that the page's lag doesn't cut a sentence; a run with no placed word stays the Others'.
+    public func split(_ words: [TimedWord]) -> [(MeetingSpeaker, [TimedWord])] {
+        let sorted = words.sorted { $0.start < $1.start }
+        guard !sorted.isEmpty else { return [] }
+        var people: [MeetingSpeaker?] = sorted.map { word in
+            speaker(from: word.start, to: word.end, coverage: 0.5).flatMap(MeetingSpeaker.named)
+        }
+        var first = 0
+        while first < sorted.count {
+            var last = first
+            while last + 1 < sorted.count, sorted[last + 1].start - sorted[last].end < MeetingTurns.pause { last += 1 }
+            let placed = (first...last).filter { people[$0] != nil }
+            if !placed.isEmpty {
+                for index in first...last where people[index] == nil {
+                    let nearest = placed.min { Self.gap(sorted[index], sorted[$0]) < Self.gap(sorted[index], sorted[$1]) }
+                    people[index] = nearest.flatMap { people[$0] }
+                }
+            }
+            first = last + 1
+        }
+        var order: [MeetingSpeaker] = []
+        var byPerson: [MeetingSpeaker: [TimedWord]] = [:]
+        for (index, word) in sorted.enumerated() {
+            let person = people[index] ?? .others
+            if byPerson[person] == nil { order.append(person) }
+            byPerson[person, default: []].append(word)
+        }
+        return order.map { ($0, byPerson[$0] ?? []) }
+    }
+
+    private static func gap(_ one: TimedWord, _ other: TimedWord) -> TimeInterval {
+        max(0, max(one.start, other.start) - min(one.end, other.end))
     }
 }
 
@@ -337,8 +522,10 @@ public struct MeetHost: Sendable {
     /// Where the extension's word on screen shares is kept, beside the speech.
     public var shares: MeetShareLog { MeetShareLog(directory: log.directory) }
 
-    /// Reads messages from standard input until Chrome closes it, and writes the replies to standard output.
-    public func run() {
+    /// Reads messages from standard input until Chrome closes it, and writes the replies to standard output. Ends
+    /// sooner once `isCurrent` says this helper's file was replaced or deleted, as when OmanAI was updated: a browser
+    /// keeps the helper it started for as long as it runs, so the next message from the extension starts the new one.
+    public func run(isCurrent: () -> Bool = { true }) {
         var reader = NativeMessaging.Reader()
         let input = FileHandle.standardInput
         let output = FileHandle.standardOutput
@@ -348,7 +535,21 @@ public struct MeetHost: Sendable {
             for message in reader.append(bytes) {
                 if let reply = handle(message) { output.write(NativeMessaging.frame(reply)) }
             }
-            if reader.isBroken { return }
+            if reader.isBroken || !isCurrent() { return }
         }
+    }
+}
+
+/// Which file is at a path: its file number and when it was last written. A file replaced at the same path, as when
+/// OmanAI is updated, has another.
+public struct FileStamp: Equatable, Sendable {
+    let number: UInt64
+    let modified: Date?
+
+    /// Nil when nothing is at the path.
+    public static func of(_ path: String) -> FileStamp? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
+        let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
+        return FileStamp(number: number, modified: attributes[.modificationDate] as? Date)
     }
 }

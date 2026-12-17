@@ -137,6 +137,7 @@ public final class MeetingsController {
         }
         exportMeetings()
         deleteOldPictures()
+        nameRecentMeetings()
         guard let parts, parts.recorder.canRecord else { return }
         parts.watcher?.onChange = { [weak self] call in self?.callChanged(call) }
         parts.watcher?.start()
@@ -339,9 +340,8 @@ public final class MeetingsController {
 
     /// Looks at the call's window every few seconds while recording, and keeps the looks with something to read.
     /// In a Meet call with the browser extension, only while someone shares: the call's window while someone else
-    /// does, and the pictures the extension sends of the person's own shared window or tab. In Teams on the web the
-    /// extension tells only of the person's own share, so the others' shares are found by their text. Never the
-    /// whole screen.
+    /// does, and the pictures the extension sends of the person's own share, the whole screen too. In Teams on the
+    /// web the extension tells only of the person's own share, so the others' shares are found by their text.
     private func takePictures() {
         lastPictureText = nil
         lastOwnFrameAt = nil
@@ -381,13 +381,16 @@ public final class MeetingsController {
         var fewest = ScreenText.fewestWords
         switch currentShare(in: call) {
         case nil:
+            // In Meet the extension tells of every share once it reads the call's page, so while it is heard, no
+            // word on shares means it can't see one: nothing is pictured, rather than the people's tiles.
+            if call.app == .meet, extensionIsHeard() { return }
             look = try? await looker.look(at: call)
-        case .nobody?, .ownScreen?:
+        case .nobody?:
             return
         case .others?:
             look = try? await looker.look(at: call)
             fewest = 1
-        case .ownWindowOrTab?:
+        case .ownWindowOrTab?, .ownScreen?:
             guard let frame = parts?.shares?.ownShareFrame(after: lastOwnFrameAt, now: now()) else { return }
             lastOwnFrameAt = frame.at
             look = ScreenLook(jpeg: frame.jpeg, text: (try? await looker.text(inJPEG: frame.jpeg)) ?? "")
@@ -402,6 +405,15 @@ public final class MeetingsController {
         )
         guard (try? pictures.addPicture(picture, jpeg: look.jpeg)) != nil else { return }
         lastPictureText = look.text
+    }
+
+    /// How long after the extension's last message it still counts as running: its Meet pages say something every
+    /// few seconds during a call.
+    static let extensionQuiet: TimeInterval = 120
+
+    private func extensionIsHeard() -> Bool {
+        guard let heard = parts?.names?.lastHeard() else { return false }
+        return now().timeIntervalSince(heard) < Self.extensionQuiet
     }
 
     /// Deletes pictures older than Settings keeps them, leaving their text.
@@ -547,10 +559,16 @@ public final class MeetingsController {
                 parts.recorder.deleteSound(of: id)
                 return
             }
-            var turns = MeetingTurns.build(you: you, others: others, voices: voices)
-            if let names = parts.names, let meeting = try parts.store.meeting(id: id) {
-                let end = meeting.startedAt.addingTimeInterval(sound.duration)
-                turns = MeetNames.apply(names.speech(from: meeting.startedAt, to: end), to: turns, startedAt: meeting.startedAt)
+            // Who the call's page showed speaking names the others: first the words no voice took, then the voices.
+            let meeting = try parts.store.meeting(id: id)
+            let speech = meeting.flatMap { meeting in
+                parts.names?.speech(from: meeting.startedAt, to: meeting.startedAt.addingTimeInterval(sound.duration))
+            } ?? []
+            var turns = MeetingTurns.build(
+                you: you, others: others, voices: voices, speech: speech, startedAt: meeting?.startedAt
+            )
+            if let meeting, !speech.isEmpty {
+                turns = MeetNames.apply(speech, to: turns, startedAt: meeting.startedAt)
             }
             try parts.store.setTurns(turns, ofMeeting: id)
             change(id) { meeting in
@@ -584,6 +602,22 @@ public final class MeetingsController {
     ) async -> [VoiceStretch] {
         guard let url, let splitter else { return [] }
         return (try? await splitter.voices(inFile: url)) ?? []
+    }
+
+    /// The meetings of the last week, while the extension's notes of who spoke are kept, take the names those notes
+    /// give and an earlier OmanAI didn't, off the main thread.
+    private func nameRecentMeetings() {
+        guard let parts, let names = parts.names else { return }
+        let store = parts.store
+        let since = now().addingTimeInterval(-MeetSpeechLog.keep)
+        Task { [weak self] in
+            let changed = await Task.detached(priority: .utility) {
+                MeetNames.nameAgain(in: store, from: names, since: since)
+            }.value
+            guard let self, !changed.isEmpty else { return }
+            self.onChange()
+            self.exportMeetings()
+        }
     }
 
     /// Meetings that were being recorded, or waited for their words, when OmanAI quit get their transcripts now.

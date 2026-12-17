@@ -11,10 +11,6 @@ test("pictures of a share are at most 1,920 pixels on the long edge", () => {
   assert.equal(H.frameSize(0, 600, 1920), null);
 });
 
-test("only a shared window or tab is pictured, never the whole screen", () => {
-  assert.equal(H.picturable("window"), true);
-  assert.equal(H.picturable("browser"), true);
-  assert.equal(H.picturable("monitor"), false);
-  assert.equal(H.picturable(undefined), false);
+test("a picture stays below what OmanAI's helper takes", () => {
   assert.ok(H.LARGEST_BYTES <= 600000);
 });

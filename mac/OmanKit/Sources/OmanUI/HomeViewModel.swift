@@ -428,9 +428,13 @@ public final class HomeViewModel {
         }
     }
 
-    /// Waits for the read under way. For tests.
+    /// Waits for the read under way, and for the one that replaced it if a change, such as another window's on the
+    /// shared notification center, started a new read meanwhile: the replaced read shows nothing. For tests.
     func readingSettled() async {
-        await reading?.value
+        while let read = reading {
+            await read.value
+            if reading == read { return }
+        }
     }
 
     /// A dictation was kept, counted or deleted, or a text was written: an open window reads again, a closed one once

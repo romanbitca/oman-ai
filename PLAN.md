@@ -307,7 +307,7 @@ Acceptance (second part):
 
 Acceptance (third part):
 - In a Meet call with the extension, nothing is pictured while nobody shares, and slides are kept while someone else shares
-- While the person shares a window or a tab in Meet or Teams on the web, pictures of it are kept; while they share the whole screen, none
+- While the person shares a window, a tab or the whole screen in Meet or Teams on the web, pictures of it are kept (the whole screen since 2026-12-17)
 
 ## W26: Speakers and talk time [IN PROGRESS]
 
@@ -324,6 +324,7 @@ Acceptance (second part):
 Acceptance (third part):
 - With the extension loaded, Settings › Meetings › Chrome extension says when it was last heard from
 - In a recorded Meet call with two other people, the transcript names both with the names Meet shows; a voice no name matches keeps its number
+- In a recorded Meet call whose tab is in the background part of the time, the others' lines from then are named too
 
 Acceptance (fourth part):
 - Clicking a speaker's name on a meeting's page renames them in every turn, in talk time and in the exported file; another voice's name makes the two one

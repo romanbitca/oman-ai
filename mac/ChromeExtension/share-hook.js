@@ -1,8 +1,8 @@
 // Runs in the Meet or Teams page itself, before the page's own scripts, to see the person's own screen share: both
 // start it with getDisplayMedia. It tells OmanAI's content script (meet.js or teams.js) when a share starts and
-// stops, and what the browser shares: a window, a tab ("browser") or the whole screen ("monitor"). Only a shared
-// window or tab is ever pictured, when the content script asks, which it does only while OmanAI records. The whole
-// screen never is. Nothing here leaves the Mac.
+// stops, and what the browser shares: a window, a tab ("browser") or the whole screen ("monitor"). The share is
+// pictured, as the others in the call see it, when the content script asks, which it does only while OmanAI records.
+// Nothing here leaves the Mac.
 "use strict";
 
 (function () {
@@ -19,13 +19,9 @@
     return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
   }
 
-  function picturable(surface) {
-    return surface === "window" || surface === "browser";
-  }
-
   // Under node, for share-hook.test.js.
   if (typeof window === "undefined") {
-    if (typeof module !== "undefined") module.exports = { frameSize, picturable, LARGEST_BYTES };
+    if (typeof module !== "undefined") module.exports = { frameSize, LARGEST_BYTES };
     return;
   }
 
@@ -113,10 +109,10 @@
     return bitmap ? { source: bitmap, width: bitmap.width, height: bitmap.height } : null;
   }
 
-  // A picture of the shared window or tab, from the share itself, so it is what the others see even when the
-  // window is behind another.
+  // A picture of the shared window, tab or screen, from the share itself, so it is what the others see even when a
+  // shared window is behind another.
   async function grab() {
-    if (!isLive() || !picturable(shared.surface)) return "";
+    if (!isLive()) return "";
     const found = await frame();
     if (!found) return "";
     for (const attempt of TRIES) {
