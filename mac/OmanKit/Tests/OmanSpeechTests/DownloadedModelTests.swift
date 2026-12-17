@@ -193,9 +193,10 @@ import Testing
         #expect(likeness >= 0.9)
     }
 
-    /// Times the steps after a call as they run now, one after another, and with the speaker split beside the
-    /// reading, to choose between them. Needs Parakeet TDT v2, which it downloads; the speaker split's models
-    /// download too, 30 MB. OMAN_LIVE_ONLY=meetingSteps runs this alone.
+    /// Times the steps after a call of about 18 minutes as they run now, one after another, and with the speaker
+    /// split beside the reading, to choose between them, and works out what an hour would take. Needs Parakeet TDT
+    /// v2, which it downloads; the speaker split's models download too, 30 MB. OMAN_LIVE_ONLY=meetingSteps runs
+    /// this alone.
     @Test func meetingStepsOneAfterAnotherAndSideBySide() async throws {
         guard Self.isOn("meetingSteps") else { return }
         let service = SpeechService(modelsDirectory: Self.modelsDirectory)
@@ -206,30 +207,41 @@ import Testing
             }
         }
         let splitter = VoiceSplitter(directory: Self.modelsDirectory.appendingPathComponent("speaker-split"))
-        let (you, others) = try CallSample.make(rounds: 8)
-        let callSamples = try SpeechAudio.samples(ofFile: others).count
-        print(String(format: "A call of %.0f s", Double(callSamples) / SpeechAudio.sampleRate))
+        let (you, others) = try CallSample.make(rounds: 40)
+        let seconds = Double((MeetingAudioFile.fileSize(others) - MeetingAudioFile.headerSize) / 2) / SpeechAudio.sampleRate
+        print(String(format: "A call of %.1f minutes", seconds / 60))
         // Each model reads once first, so neither order pays for loading it.
         _ = try await service.words(inFile: you)
         _ = try await splitter.voices(inFile: others)
 
         for round in 1...2 {
-            let oneAfterAnother = try await timed("Round \(round), one after another") {
-                let yourWords = try await service.words(inFile: you)
-                let theirWords = try await service.words(inFile: others)
-                let voices = try await splitter.voices(inFile: others)
-                return (yourWords.count, theirWords.count, voices.count)
-            }
-            let sideBySide = try await timed("Round \(round), the speaker split beside the reading") {
-                async let voices = splitter.voices(inFile: others)
-                let yourWords = try await service.words(inFile: you)
-                let theirWords = try await service.words(inFile: others)
-                let voiceCount = try await voices.count
-                return (yourWords.count, theirWords.count, voiceCount)
-            }
-            print("Words and voices:", oneAfterAnother, sideBySide)
-            #expect(oneAfterAnother.1 > 0)
-            #expect(sideBySide.1 == oneAfterAnother.1)
+            var started = Date()
+            let yourWords = try await service.words(inFile: you)
+            let theirWords = try await service.words(inFile: others)
+            let reading = Date().timeIntervalSince(started)
+            started = Date()
+            let voices = try await splitter.voices(inFile: others)
+            let splitting = Date().timeIntervalSince(started)
+
+            started = Date()
+            async let voicesBeside = splitter.voices(inFile: others)
+            let yourWordsAgain = try await service.words(inFile: you)
+            let theirWordsAgain = try await service.words(inFile: others)
+            let voicesAgain = try await voicesBeside
+            let sideBySide = Date().timeIntervalSince(started)
+
+            let oneAfterAnother = reading + splitting
+            let hour = 3600 / seconds
+            print(String(
+                format: "Round %d: reading %.1f s, speaker split %.1f s; one after another %.1f s, side by side %.1f s. "
+                    + "For an hour: %.0f s one after another, %.0f s side by side",
+                round, reading, splitting, oneAfterAnother, sideBySide, oneAfterAnother * hour, sideBySide * hour
+            ))
+            print("Words, yours and theirs:", yourWords.count, theirWords.count, "voices:", Set(voices.map(\.voice)).count)
+            #expect(theirWords.count > 0)
+            #expect(yourWordsAgain.count == yourWords.count)
+            #expect(theirWordsAgain.count == theirWords.count)
+            #expect(Set(voicesAgain.map(\.voice)).count == Set(voices.map(\.voice)).count)
         }
     }
 

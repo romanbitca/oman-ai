@@ -4,6 +4,7 @@ import OmanCore
 import OmanSpeech
 import OmanStorage
 import OmanSync
+import OmanUI
 import SystemBridge
 
 @MainActor
@@ -12,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cloud: CloudSync?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let signpost = Signposts.begin(.launch)
+        defer { Signposts.end(.launch, signpost) }
         installMainMenu()
         do {
             let database = try OmanDatabase.openDefault()
