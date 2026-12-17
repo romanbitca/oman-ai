@@ -4,6 +4,17 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.23 to 0.4.25: the meetings list, suggested folders, and Your words in transcripts (W30 steps 4 to 6)
+
+- Branch `claude/project-thread-pf7r9j`, from `main` at bfaa6af (0.4.21), merged with 0.4.22 (0851995) before each release
+- Step 4 (0.4.23): a meeting's row has its name over who was there; Unfiled is a sidebar row and a chip; Select picks several meetings to move, copy or delete, and selected rows that touch join, among turns too; meetings drag onto a folder or Unfiled, and folders drag into order (`position` column, migration v14, an iCloud field); a search shows the first turn that says the words
+- Step 5 (0.4.24): `FolderSuggestions` finds the folder for a meeting in none from its calendar series (`calendar_series` column, migration v15, an iCloud field), its people, their company or its name, with no model. "Move to" where the folder would show; on Unfiled each meeting's reason, a folder pop-up and Move, and File N Suggested; Settings › Meetings › Transcripts › Suggest folders
+- Step 6 (0.4.25): a meeting's transcript writes Your words the person's way, in everyone's turns, off the main thread. Close spellings are found without working out every edit distance: the same results on 20,000 made-up texts, and an hour of talk with 50 words took 1.8 s instead of 33 s in a debug build
+- Checked on GitHub's Mac (macOS 26) at step 6: 1,141 tests pass and the app builds. On the maintainer's Mac (macOS 27): 1,144 tests pass and the Mac and iPhone apps build. 37 pictures drawn off screen with invented meetings showed the rows, Select, Unfiled, the suggestions with their reasons, a meeting's page and Settings as designed. They also showed a long folder name running the chips off the edge with tabs, a meeting's folder pop-up as wide as the longest folder name, which cut the meeting's date and length, and a search keeping the shelf's full count. Fixed in 0.4.23 and drawn again: a long folder name ends in "…" at 170 points with the chips after it in reach, the pop-up is 180 points wide and the whole date line shows, and a search counts the meetings it found. The 1,144 tests pass again and the app builds
+- Not tried on screen: dragging meetings and folders, and suggestions from a real calendar
+
+---
+
 ## 2026-12-17 — Names and screen pictures after a real Meet call (0.4.22)
 
 - Branch `claude/project-thread-jos9za`, from `main` at 8c0fdd1 (0.4.20)

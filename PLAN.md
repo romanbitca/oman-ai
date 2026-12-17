@@ -367,7 +367,7 @@ Acceptance:
 
 Checked on the maintainer's Mac with tests, timings and Settings drawn off the screen, in 0.4.18. The window hasn't been tried on screen with thousands of dictations.
 
-## W30: Dictation and meetings together [IN PROGRESS]
+## W30: Dictation and meetings together [DONE 2026-12-17]
 
 The maintainer asked for the app to show how dictation and meetings work together, with a place to proofread and explain a text, a better meetings list and folders, and a folder proposed for each meeting (2026-12-17). They approved the drawings and picked the recommended option of each choice. Built in six steps, each released on its own. See DECISIONS.md, 2026-12-17.
 

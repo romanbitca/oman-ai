@@ -4,6 +4,12 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — Pictures drawn off screen show some controls as in an inactive window
+
+- The temporary picture tests draw the window off screen in a borderless window that is never key. There, prominent buttons such as File N Suggested and switches that are on are grey, a selected sidebar row is a solid black bar, and glass isn't drawn. A thin vertical line also shows just outside each end of a meeting's Ask field, not yet looked for on screen. Look at these on screen before taking them for bugs
+
+---
+
 ## 2026-12-17 — A test waiting for Home's read can be cut short by another test
 
 - A `HomeViewModel` made without an `activity` center of its own listens on `NotificationCenter.default`, where every database in the tests running alongside says it changed. Such a notice starts a new read and cancels the one a test was waiting for, which then shows nothing: on GitHub's Mac, with all 1,116 tests starting at once, `homeCountsTheMeetingsAndReadsThemAgainWhenOneMoves` saw no top folder. `readingSettled()` now waits for the read that replaced it too
