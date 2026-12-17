@@ -2,6 +2,7 @@
 import AppKit
 import Observation
 import OmanCore
+import os
 import SwiftUI
 
 /// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again. Its pages, Home,
@@ -259,14 +260,35 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
 
     // MARK: Showing
 
-    /// Brings the window to the front. Nothing in it starts with the keyboard: left to AppKit, the search field
-    /// would take it, and show its ring, every time the window opens.
+    /// Brings the window to the front, with what it read before while it reads again off the main thread, if anything
+    /// changed. The first time, it opens once it has read, so that it never opens empty. Nothing in it starts with the
+    /// keyboard: left to AppKit, the search field would take it, and show its ring, every time the window opens.
     public func show() {
+        let signpost = Signposts.begin(.windowOpen)
+        model.isShown = true
         model.showFirstTranscripts()
         followChosenLayout()
         NSApp.activate()
+        let read = model.refresh()
+        guard let read, !model.hasRead else {
+            bringToFront(signpost)
+            return
+        }
+        Task { [weak self] in
+            await read.value
+            self?.bringToFront(signpost)
+        }
+    }
+
+    private func bringToFront(_ signpost: OSSignpostIntervalState) {
         window?.makeKeyAndOrderFront(nil)
         restFocus()
+        Signposts.end(.windowOpen, signpost)
+    }
+
+    /// A closed window reads nothing until it opens again; a change meanwhile is only noted.
+    public func windowWillClose(_ notification: Notification) {
+        model.isShown = false
     }
 
     /// Picks up what changed elsewhere while the window was behind, such as how many transcripts to show, chosen in

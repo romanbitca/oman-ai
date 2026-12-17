@@ -469,7 +469,7 @@ import Testing
         #expect(home.meetingsTitle == "All Meetings")
     }
 
-    @Test func searchFindsMeetingsByNameAppOrWhatWasSaid() throws {
+    @Test func searchFindsMeetingsByNameAppOrWhatWasSaid() async throws {
         let harness = MeetingHarness()
         let pricing = meeting("Pricing review", at: 5_000)
         let standUp = meeting("Stand-up", at: 1_000, app: .meet)
@@ -479,15 +479,20 @@ import Testing
             [MeetingTurn(start: 2, end: 4, speaker: .others, text: "The invoice went out.")], ofMeeting: standUp.id
         )
         let home = HomeViewModel(services: harness.services)
+        home.searchDelay = .zero
         home.reload()
         home.showMeetings(in: nil)
         home.search = "invoice"
+        await home.searchSettled()
         #expect(home.shownMeetings.map(\.id) == [standUp.id])
         home.search = "zoom"
+        await home.searchSettled()
         #expect(home.shownMeetings.map(\.id) == [pricing.id])
         home.search = "pricing"
+        await home.searchSettled()
         #expect(home.shownMeetings.map(\.id) == [pricing.id])
         home.search = "nothing like it"
+        await home.searchSettled()
         #expect(home.shownMeetings.isEmpty)
     }
 

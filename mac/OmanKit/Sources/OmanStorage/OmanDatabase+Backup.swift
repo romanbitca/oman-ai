@@ -185,7 +185,10 @@ extension OmanDatabase: DataBackingUp {
         _ data: Data, parts: Set<BackupPart>,
         styles: any StyleStore, actions: any CustomActionStore, settings: any AppSettingsStore
     ) throws -> [BackupPart: BackupCount] {
-        try apply(BackupFile.decode(data), parts: parts, stores: (styles, actions, settings))
+        let counts = try apply(BackupFile.decode(data), parts: parts, stores: (styles, actions, settings))
+        // Dictations and their counts may have come with it.
+        ActivityChanges.announce(from: self)
+        return counts
     }
 
     /// Counts what each part would add and, given stores, adds it. Parts the file doesn't hold are left out.

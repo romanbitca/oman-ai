@@ -143,7 +143,6 @@ public final class SettingsViewModel {
             customActions = []
             customActionError = error.localizedDescription
         }
-        reloadSpending()
     }
 
     /// Reads again what syncing can change: the styles, the actions and the settings. A key being typed, and the

@@ -84,6 +84,9 @@ final class MobileApp {
             dictation.panel = panel
             router.panel = panel
             let home = HomeViewModel(services: services)
+            // Read before Home first shows, off the main thread, so that it doesn't open empty.
+            home.isShown = true
+            home.refresh()
             let settings = SettingsViewModel(services: services)
             let meetings = MobileMeetingsModel(store: database, people: database, system: services.system)
             shell = Shell(
@@ -93,7 +96,7 @@ final class MobileApp {
                 panel.reloadChoices()
                 settings.reloadSyncedData()
                 meetings.reload()
-                home.reload()
+                home.savedDataChanged()
             }
             cloud?.start()
             self.cloud = cloud

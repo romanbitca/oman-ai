@@ -26,7 +26,7 @@ struct MeetingsPage: View {
         .background(HomePalette.page)
         .meetingNaming($naming, model: model)
         .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in
-            model.reload()
+            model.refresh()
         }
         .withoutSystemWritingTools()
     }
@@ -80,7 +80,7 @@ private struct MeetingsList: View {
 
     /// Coming Up shows over All Meetings, not over a folder or a search.
     private var showsComingUp: Bool {
-        model.meetingFolder == nil && model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        model.meetingFolder == nil && model.appliedSearch.isEmpty
     }
 
     private var countText: String {
@@ -163,6 +163,7 @@ private struct MeetingsList: View {
                         open: { model.showMeeting(meeting.id) },
                         copy: { model.copyMeeting(meeting) }
                     )
+                    .equatable()
                     .onHover { inside in
                         if inside { hovered = meeting.id } else if hovered == meeting.id { hovered = nil }
                     }
@@ -185,7 +186,7 @@ private struct MeetingsList: View {
             return "No meetings yet. Press Record, or join a call in Google Meet, Microsoft Teams or Zoom, and OmanAI "
                 + "offers to record it. Only the text is kept."
         }
-        if !model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if !model.appliedSearch.isEmpty {
             return "No meeting has those words."
         }
         return "No meetings in this folder yet. A meeting's page or its menu moves it here."
@@ -193,8 +194,8 @@ private struct MeetingsList: View {
 }
 
 /// One meeting in the list: when it started, its app, its name, its folder, and how long it ran, with Copy under
-/// the pointer.
-private struct MeetingRow: View {
+/// the pointer. It is drawn again only when one of these changed, not each time the pointer moves along the list.
+private struct MeetingRow: View, Equatable {
     let meeting: Meeting
     let folderName: String?
     let timeWidth: CGFloat
@@ -223,6 +224,13 @@ private struct MeetingRow: View {
     }
 
     private var canCopy: Bool { meeting.state == .ready && !isRecording }
+
+    /// What the row shows. Its actions are left out: they act on the same meeting.
+    nonisolated static func == (lhs: MeetingRow, rhs: MeetingRow) -> Bool {
+        lhs.meeting == rhs.meeting && lhs.folderName == rhs.folderName && lhs.timeWidth == rhs.timeWidth
+            && lhs.isRecording == rhs.isRecording && lhs.isHovered == rhs.isHovered && lhs.isCopied == rhs.isCopied
+            && lhs.showsLine == rhs.showsLine
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {

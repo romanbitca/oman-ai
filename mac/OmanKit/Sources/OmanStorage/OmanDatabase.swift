@@ -538,12 +538,14 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 ]
             )
         }
+        ActivityChanges.announce(from: self)
     }
 
     public func markActionApplied(id: UUID) throws {
         try writer.write { db in
             try db.execute(sql: "UPDATE writing_actions SET applied = 1 WHERE id = ?", arguments: [id.uuidString])
         }
+        ActivityChanges.announce(from: self)
     }
 
     public func actions(since date: Date) throws -> [WritingAction] {
@@ -580,6 +582,7 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 arguments: [count.id.uuidString, count.date.timeIntervalSince1970, count.words, count.duration, count.appName]
             )
         }
+        ActivityChanges.announce(from: self)
     }
 
     public func dictationCounts(since date: Date) throws -> [DictationCount] {
@@ -616,6 +619,7 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 ]
             )
         }
+        ActivityChanges.announce(from: self)
     }
 
     public func savedDictations() throws -> [SavedDictation] {
@@ -658,12 +662,14 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
         try writer.write { db in
             try db.execute(sql: "DELETE FROM dictations WHERE id = ?", arguments: [id.uuidString])
         }
+        ActivityChanges.announce(from: self)
     }
 
     public func deleteAllDictations() throws {
         try writer.write { db in
             try db.execute(sql: "DELETE FROM dictations")
         }
+        ActivityChanges.announce(from: self)
     }
 
     public func trimDictations(keepingNewest count: Int) throws {
@@ -677,5 +683,6 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 arguments: [max(count, 0)]
             )
         }
+        ActivityChanges.announce(from: self)
     }
 }

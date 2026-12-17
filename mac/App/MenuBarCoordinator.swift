@@ -363,7 +363,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         settingsModel?.reloadSyncedData()
         // A meeting from iCloud can bring the people invited to it.
         meetings?.calendar?.peopleMayHaveChanged()
-        homeModel?.reload()
+        homeModel?.savedDataChanged()
     }
 
     /// Settings turned the meeting item on or off, or changed what it says: while a meeting is recorded, the time
@@ -395,7 +395,6 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         // Before the window is made: its toolbar has Record only when meetings can be recorded.
         model.meetingsController = meetings
         homeModel = model
-        model.reload()
         if homeWindow == nil {
             homeWindow = HomeWindowController(model: model)
         }
@@ -524,6 +523,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     }
 
     private func openSettings(onMeetings: Bool) {
+        let signpost = Signposts.begin(.settingsOpen)
+        defer { Signposts.end(.settingsOpen, signpost) }
         dismissPanel()
         let model = settingsModel ?? SettingsViewModel(services: services)
         model.meetingCalendar = meetings?.calendar

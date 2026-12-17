@@ -45,7 +45,7 @@ public struct MobileRootView: View {
         .tint(MobilePalette.accent)
         .onChange(of: router.tab) { _, tab in
             switch tab {
-            case .home: home.reload()
+            case .home: home.refresh()
             case .meetings: meetings.reload()
             case .settings: settings.reload()
             case .write: panel.reloadChoices()

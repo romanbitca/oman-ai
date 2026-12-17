@@ -98,7 +98,7 @@ struct HomeView: View {
         .foregroundStyle(HomePalette.ink)
         .background(HomePalette.page)
         .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in
-            model.reload()
+            model.refresh()
         }
         .withoutSystemWritingTools()
     }

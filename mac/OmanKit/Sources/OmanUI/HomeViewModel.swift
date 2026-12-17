@@ -48,8 +48,6 @@ public final class HomeViewModel {
 
     @ObservationIgnored let services: AppServices
     @ObservationIgnored var copiedTask: Task<Void, Never>?
-    @ObservationIgnored private var counts: [DictationCount] = []
-    @ObservationIgnored private var actions: [WritingAction] = []
     @ObservationIgnored private var appURLs: [String: URL?] = [:]
     @ObservationIgnored var now = Date()
     @ObservationIgnored var calendar = Calendar.current
@@ -59,6 +57,17 @@ public final class HomeViewModel {
     @ObservationIgnored public weak var meetingsController: MeetingsController?
     /// A recording asked for from the window opens in it once it starts.
     @ObservationIgnored var opensNextRecording = false
+    /// Whether the window is on show. Until it is, and once it closes, a change is only noted, and read when it shows.
+    @ObservationIgnored public var isShown = false
+    /// Whether what the window shows changed since it was read, as it has before the first read.
+    @ObservationIgnored private var isStale = true
+    /// Whether the window has read what it shows, so that it can open at once with that while it reads again.
+    @ObservationIgnored public private(set) var hasRead = false
+    /// The read under way off the main thread. A newer read, or one on the main thread, drops what it finds.
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    /// Each stretch's summary, made with every read, so that choosing another stretch shows it at once.
+    @ObservationIgnored private var summaries: [HomeSummary.Period: HomeSummary] = [:]
+    @ObservationIgnored private var activityObserver: (any NSObjectProtocol)?
 
     /// The page on show. Each page starts without a search.
     public var page = Page.home {
@@ -68,14 +77,24 @@ public final class HomeViewModel {
     public private(set) var layout = HomeLayout.sidebar
     private(set) var summary = HomeSummary()
     private(set) var transcripts: [SavedDictation] = []
+    /// The transcripts that match the search, in their words or their app's name.
+    private(set) var shownTranscripts: [SavedDictation] = []
+    /// Every transcript that matches the search, day by day, for the Dictations page.
+    private(set) var allDays: [Day] = []
     private(set) var history: DictationHistory = .all
     private(set) var error: String?
     private(set) var copiedID: UUID?
     /// The meetings kept, newest first, and their folders, in the order they were made.
     private(set) var meetings: [Meeting] = []
     private(set) var folders: [MeetingFolder] = []
+    /// The meetings on show: the chosen folder's, and of those, the ones whose name, app or words hold the search.
+    private(set) var shownMeetings: [Meeting] = []
+    /// The meetings on show day by day, newest first.
+    private(set) var meetingDays: [MeetingDay] = []
     /// The Meetings page lists one folder's meetings, or all of them with nil.
-    var meetingFolder: UUID?
+    var meetingFolder: UUID? {
+        didSet { if meetingFolder != oldValue { listMeetings() } }
+    }
     /// The meeting open on the Meetings page, or nil for the list.
     var openMeetingID: UUID? {
         didSet { if openMeetingID != oldValue { openMeetingChanged() } }
@@ -115,27 +134,36 @@ public final class HomeViewModel {
     private(set) var dictationKeys: String?
     /// Transcripts shown in full.
     var expanded: Set<UUID> = []
+    /// What is typed in the page's search field. The lists follow it once typing pauses.
     var search = "" {
-        didSet {
-            guard search != oldValue else { return }
-            shownCount = pageSize
-            findMeetingsSaying()
-        }
+        didSet { if search != oldValue { searchChanged() } }
     }
+    /// The words the lists are filtered by: the search, once typing paused and the meetings' words were looked through.
+    private(set) var appliedSearch = ""
+    /// How long the search waits for typing to pause before it looks. Tests set it to zero.
+    @ObservationIgnored var searchDelay: Duration = .milliseconds(200)
+    /// The search waiting for typing to pause, or looking through the meetings' words off the main thread.
+    @ObservationIgnored private var searching: Task<Void, Never>?
     /// How many transcripts show at first and how many more each Show More adds, as chosen in Settings.
     private(set) var pageSize = AppPreferences.homeTranscriptChoices[0]
     /// How many of the matching transcripts are drawn. Only these are laid out, so hundreds kept don't slow the window.
     private(set) var shownCount = AppPreferences.homeTranscriptChoices[0]
     var period = HomeSummary.Period.week {
-        didSet { if period != oldValue { summarize() } }
+        didSet { if period != oldValue, let made = summaries[period] { summary = made } }
     }
 
-    public init(services: AppServices) {
+    /// `activity` is where the database says what changed; tests give each window one of its own.
+    public init(services: AppServices, activity: NotificationCenter = .default) {
         self.services = services
         preferencesObserver = NotificationCenter.default.addObserver(
             forName: PreferencesStore.didChange, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.preferencesChanged() }
+        }
+        activityObserver = activity.addObserver(
+            forName: ActivityChanges.didChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.activityChanged() }
         }
     }
 
@@ -153,15 +181,6 @@ public final class HomeViewModel {
         dictationKeys = (preferences.dictationHoldKey ?? preferences.dictationLongKey)?.displayName
             ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString
         meetingChat?.preferencesChanged()
-    }
-
-    /// The transcripts that match the search, in their words or their app's name.
-    var shownTranscripts: [SavedDictation] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return transcripts }
-        return transcripts.filter {
-            $0.text.localizedCaseInsensitiveContains(query) || ($0.appName?.localizedCaseInsensitiveContains(query) ?? false)
-        }
     }
 
     /// How many matching transcripts Show More would still reveal.
@@ -190,11 +209,17 @@ public final class HomeViewModel {
         shownCount = size
     }
 
-    /// The drawn transcripts day by day, newest first.
-    var days: [Day] { days(of: shownTranscripts.prefix(shownCount)) }
-
-    /// Every transcript that matches the search, day by day, for the Dictations page.
-    var allDays: [Day] { days(of: shownTranscripts[...]) }
+    /// The drawn transcripts day by day, newest first: the first of `allDays`, without writing a heading again.
+    var days: [Day] {
+        var left = shownCount
+        var days: [Day] = []
+        for day in allDays where left > 0 {
+            let items = Array(day.items.prefix(left))
+            days.append(Day(title: day.title, items: items))
+            left -= items.count
+        }
+        return days
+    }
 
     /// The days the stretch on show covers, such as "14 – 20 December", or since when it counts for All time.
     var periodRange: String? {
@@ -211,42 +236,124 @@ public final class HomeViewModel {
         return (interval.start..<last).formatted(.interval.day().month(.wide))
     }
 
-    private func days(of transcripts: ArraySlice<SavedDictation>) -> [Day] {
-        var days: [Day] = []
-        var title = ""
-        var items: [SavedDictation] = []
-        for dictation in transcripts {
-            let heading = HomeFormat.day(dictation.date, now: now, calendar: calendar)
-            if heading != title, !items.isEmpty {
-                days.append(Day(title: title, items: items))
-                items = []
+    /// Items, newest first, under their days' headings. A day's heading is written once, not for each item.
+    static func byDay<Item>(
+        _ items: [Item], date: (Item) -> Date, now: Date, calendar: Calendar
+    ) -> [(title: String, items: [Item])] {
+        var days: [(title: String, items: [Item])] = []
+        var day: DateInterval?
+        for item in items {
+            let when = date(item)
+            if let day, when >= day.start, when < day.end, !days.isEmpty {
+                days[days.count - 1].items.append(item)
+                continue
             }
-            title = heading
-            items.append(dictation)
+            day = calendar.dateInterval(of: .day, for: when)
+            let title = HomeFormat.day(when, now: now, calendar: calendar)
+            if title == days.last?.title {
+                days[days.count - 1].items.append(item)
+            } else {
+                days.append((title, [item]))
+            }
         }
-        if !items.isEmpty { days.append(Day(title: title, items: items)) }
         return days
     }
 
+    /// Filters the transcripts by the search and puts them under their days. Done when either changes, never while
+    /// the list is drawn.
+    private func listTranscripts() {
+        let query = appliedSearch
+        let shown = query.isEmpty ? transcripts : transcripts.filter {
+            $0.text.localizedCaseInsensitiveContains(query) || ($0.appName?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+        let days = Self.byDay(shown, date: \.date, now: now, calendar: calendar).map { Day(title: $0.title, items: $0.items) }
+        if shown != shownTranscripts { shownTranscripts = shown }
+        if days != allDays { allDays = days }
+    }
+
+    // MARK: Reading
+
+    /// Reads what the window shows again, off the main thread, when something changed since it was read or the day
+    /// did, and only while the window is open. Returns the read, or nil when there was nothing to read.
+    @discardableResult
+    public func refresh(now: Date = Date(), calendar: Calendar = .current) -> Task<Void, Never>? {
+        let isNewDay = !calendar.isDate(now, inSameDayAs: self.now)
+        guard isShown, isStale || isNewDay else { return nil }
+        isStale = false
+        reading?.cancel()
+        let dictations = services.dictations
+        let actions = services.actions
+        let signpost = Signposts.begin(.windowRead)
+        let read = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try HomeData.read(dictations: dictations, actions: actions, now: now, calendar: calendar) }
+            }.value
+            Signposts.end(.windowRead, signpost)
+            guard !Task.isCancelled, let self else { return }
+            self.reading = nil
+            switch result {
+            case .success(let data):
+                self.show(data, now: now, calendar: calendar)
+                self.error = nil
+            case .failure(let error):
+                self.error = error.localizedDescription
+                self.isStale = true
+            }
+        }
+        reading = read
+        return read
+    }
+
+    /// Reads everything the window shows here and now, on the main thread, meetings too. The window itself reads with
+    /// `refresh()`.
     public func reload(now: Date = Date(), calendar: Calendar = .current) {
-        self.now = now
-        self.calendar = calendar
+        reading?.cancel()
+        reading = nil
+        isStale = false
         do {
-            transcripts = try services.dictations?.savedDictations() ?? []
-            counts = try services.dictations?.dictationCounts(since: .distantPast) ?? []
-            actions = try services.actions?.actions(since: .distantPast) ?? []
-            apply((try? services.settings.preferences()) ?? AppPreferences())
-            expanded.formIntersection(transcripts.map(\.id))
+            let data = try HomeData.read(dictations: services.dictations, actions: services.actions, now: now, calendar: calendar)
+            show(data, now: now, calendar: calendar)
             try reloadMeetings()
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
-        summarize()
     }
 
-    private func summarize() {
-        summary = HomeSummary.make(counts: counts, actions: actions, period: period, now: now, calendar: calendar)
+    /// Waits for the read under way. For tests.
+    func readingSettled() async {
+        await reading?.value
+    }
+
+    /// A dictation was kept, counted or deleted, or a text was written: an open window reads again, a closed one once
+    /// it opens.
+    private func activityChanged() {
+        isStale = true
+        refresh()
+    }
+
+    /// Data came from iCloud or a backup: the meetings are read again at once, the rest off the main thread.
+    public func savedDataChanged() {
+        isStale = true
+        refresh()
+        meetingsChanged()
+    }
+
+    /// Puts what was read on show.
+    private func show(_ data: HomeData, now: Date, calendar: Calendar) {
+        let isNewDay = !calendar.isDate(now, inSameDayAs: self.now)
+        self.now = now
+        self.calendar = calendar
+        hasRead = true
+        if data.transcripts != transcripts { transcripts = data.transcripts }
+        summaries = data.summaries
+        let made = data.summaries[period] ?? HomeSummary()
+        if made != summary { summary = made }
+        apply((try? services.settings.preferences()) ?? AppPreferences())
+        expanded.formIntersection(transcripts.map(\.id))
+        listTranscripts()
+        // From a new day, the meetings' days are headed Today and Yesterday afresh.
+        if isNewDay { listMeetings() }
     }
 
     /// Where the app a dictation went into is, for its icon. Looked up once for each name.
@@ -274,11 +381,11 @@ public final class HomeViewModel {
     }
 
     func delete(id: UUID) {
-        change { try services.dictations?.deleteDictation(id: id) }
+        changeTranscripts({ try services.dictations?.deleteDictation(id: id) }) { $0.filter { $0.id != id } }
     }
 
     func deleteAll() {
-        change { try services.dictations?.deleteAllDictations() }
+        changeTranscripts({ try services.dictations?.deleteAllDictations() }) { _ in [] }
     }
 
     /// How many transcripts the choice would delete now. None keeps the old ones and only stops keeping more.
@@ -296,17 +403,115 @@ public final class HomeViewModel {
             return
         }
         guard transcriptsDeleted(by: history) > 0, let limit = history.limit else { return }
-        change { try services.dictations?.trimDictations(keepingNewest: limit) }
+        // The newest come first.
+        changeTranscripts({ try services.dictations?.trimDictations(keepingNewest: limit) }) { Array($0.prefix(limit)) }
     }
 
-    private func change(_ body: () throws -> Void) {
+    /// Deletes transcripts, then lists those left without reading them all again. The numbers are counted apart from
+    /// the transcripts, so they stay.
+    private func changeTranscripts(_ body: () throws -> Void, leaving left: ([SavedDictation]) -> [SavedDictation]) {
+        do {
+            try body()
+            transcripts = left(transcripts)
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+        expanded.formIntersection(transcripts.map(\.id))
+        listTranscripts()
+    }
+
+    /// Changes the meetings or their folders, then reads them again. The transcripts and the numbers stay as read.
+    private func changeMeetings(_ body: () throws -> Void) {
         do {
             try body()
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
-        reload(now: now, calendar: calendar)
+        meetingsChanged()
+    }
+
+    // MARK: Searching
+
+    /// Typing waits for a pause before the lists follow. A search cleared, as on a new page, clears them at once.
+    private func searchChanged() {
+        searching?.cancel()
+        searching = nil
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            applySearch("", saying: [])
+            return
+        }
+        let delay = searchDelay
+        searching = Task { [weak self] in
+            if delay > .zero {
+                try? await Task.sleep(for: delay)
+            }
+            guard !Task.isCancelled, let self else { return }
+            let found = await self.meetingIDs(saying: query)
+            guard !Task.isCancelled else { return }
+            self.applySearch(query, saying: found)
+        }
+    }
+
+    /// Waits for the search typed to be applied. For tests.
+    func searchSettled() async {
+        await searching?.value
+    }
+
+    /// The meetings whose transcripts hold the words, found off the main thread. Only the Meetings page looks.
+    private func meetingIDs(saying query: String) async -> Set<UUID> {
+        guard page == .meetings, !query.isEmpty, let store = services.meetings?.store else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            (try? store.meetingIDs(saying: query)) ?? []
+        }.value
+    }
+
+    /// Filters both lists by the words, the meetings also by what was found said in them, in one step.
+    private func applySearch(_ query: String, saying found: Set<UUID>) {
+        if query != appliedSearch {
+            appliedSearch = query
+            shownCount = pageSize
+            listTranscripts()
+        }
+        if found != meetingsSaying { meetingsSaying = found }
+        listMeetings()
+    }
+
+    /// Looks for the search's words again after the meetings changed. While typing goes on, the search under way
+    /// looks once it pauses.
+    private func searchMeetingsAgain() {
+        let query = appliedSearch
+        guard page == .meetings, !query.isEmpty,
+              search.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
+        searching?.cancel()
+        searching = Task { [weak self] in
+            guard let self else { return }
+            let found = await self.meetingIDs(saying: query)
+            guard !Task.isCancelled else { return }
+            self.applySearch(query, saying: found)
+        }
+    }
+}
+
+/// What the window reads from the database, read and summed up off the main thread.
+struct HomeData: Sendable {
+    var transcripts: [SavedDictation] = []
+    var summaries: [HomeSummary.Period: HomeSummary] = [:]
+
+    /// The transcripts kept, and every stretch's summary of everything counted.
+    static func read(
+        dictations: (any DictationStore)?, actions: (any ActionStore)?, now: Date, calendar: Calendar
+    ) throws -> HomeData {
+        let transcripts = try dictations?.savedDictations() ?? []
+        let counts = try dictations?.dictationCounts(since: .distantPast) ?? []
+        let written = try actions?.actions(since: .distantPast) ?? []
+        var summaries: [HomeSummary.Period: HomeSummary] = [:]
+        for period in HomeSummary.Period.allCases {
+            summaries[period] = HomeSummary.make(counts: counts, actions: written, period: period, now: now, calendar: calendar)
+        }
+        return HomeData(transcripts: transcripts, summaries: summaries)
     }
 }
 
@@ -365,34 +570,21 @@ extension HomeViewModel {
         return meetings.first { $0.id == openMeetingID }
     }
 
-    /// The meetings on show: the chosen folder's, and of those, the ones whose name, app or words hold the search.
-    var shownMeetings: [Meeting] {
+    /// Lists the chosen folder's meetings that hold the search, under their days. Done when any of those changes,
+    /// never while the list is drawn.
+    func listMeetings() {
         let inFolder = meetingFolder.map { folder in meetings.filter { $0.folderID == folder } } ?? meetings
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return inFolder }
-        return inFolder.filter { meeting in
+        let query = appliedSearch
+        let shown = query.isEmpty ? inFolder : inFolder.filter { meeting in
             meeting.title.localizedCaseInsensitiveContains(query)
                 || (meeting.app?.name.localizedCaseInsensitiveContains(query) ?? false)
                 || meetingsSaying.contains(meeting.id)
         }
-    }
-
-    /// The meetings on show day by day, newest first.
-    var meetingDays: [MeetingDay] {
-        var days: [MeetingDay] = []
-        var title = ""
-        var items: [Meeting] = []
-        for meeting in shownMeetings {
-            let heading = HomeFormat.day(meeting.startedAt, now: now, calendar: calendar)
-            if heading != title, !items.isEmpty {
-                days.append(MeetingDay(title: title, items: items))
-                items = []
-            }
-            title = heading
-            items.append(meeting)
+        let days = Self.byDay(shown, date: \.startedAt, now: now, calendar: calendar).map {
+            MeetingDay(title: $0.title, items: $0.items)
         }
-        if !items.isEmpty { days.append(MeetingDay(title: title, items: items)) }
-        return days
+        if shown != shownMeetings { shownMeetings = shown }
+        if days != meetingDays { meetingDays = days }
     }
 
     /// How many meetings a folder holds, or how many there are in all with nil.
@@ -453,7 +645,8 @@ extension HomeViewModel {
         if let id = openMeetingID {
             if meetings.contains(where: { $0.id == id }) { readOpenMeeting() } else { openMeetingID = nil }
         }
-        findMeetingsSaying()
+        listMeetings()
+        searchMeetingsAgain()
         // A recording asked for from the window opens in it once it starts, or not at all when it couldn't.
         if opensNextRecording, let controller = meetingsController {
             if let recording = controller.recording {
@@ -530,16 +723,6 @@ extension HomeViewModel {
         }
     }
 
-    /// Finds the meetings whose transcripts hold the search's words. Only the Meetings page searches them.
-    func findMeetingsSaying() {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard page == .meetings, !query.isEmpty, let store = services.meetings?.store else {
-            if !meetingsSaying.isEmpty { meetingsSaying = [] }
-            return
-        }
-        meetingsSaying = (try? store.meetingIDs(saying: query)) ?? []
-    }
-
     // MARK: Recording
 
     /// Record, from the window: the call going on, or with none, the microphone and everything the Mac plays. The
@@ -575,7 +758,7 @@ extension HomeViewModel {
     /// Deletes a meeting, its transcript and any sound kept of it. The one being recorded is stopped first, by Stop.
     func deleteMeeting(_ id: UUID) {
         guard let parts = services.meetings, meetingsController?.recording?.id != id else { return }
-        change { try parts.store.deleteMeeting(id: id) }
+        changeMeetings { try parts.store.deleteMeeting(id: id) }
         // A transcript being written deletes the sound itself once it finds the meeting gone.
         if meetingsController?.writing.contains(id) != true {
             parts.recorder.deleteSound(of: id)
@@ -585,7 +768,7 @@ extension HomeViewModel {
     /// Reads the meeting as saved now, so a change the recording made meanwhile is kept, changes it and saves it.
     private func changeMeeting(_ id: UUID, _ body: (inout Meeting) -> Void) {
         guard let store = services.meetings?.store else { return }
-        change {
+        changeMeetings {
             guard var meeting = try store.meeting(id: id) else { return }
             body(&meeting)
             try store.saveMeeting(meeting)
@@ -642,7 +825,7 @@ extension HomeViewModel {
         guard !doomed.isEmpty else { return }
         let pictures = Set(picturesOfSelectedTurns.map(\.id))
         let kept = turns.indices.filter { !doomed.contains($0) }.map { turns[$0] }
-        change {
+        changeMeetings {
             // A transcript that changed meanwhile, as from another Mac, isn't overwritten: the page shows it instead.
             guard try parts.store.turns(ofMeeting: id) == turns else { return }
             // The pictures go first, so iCloud never sends the shorter transcript with them.
@@ -661,7 +844,7 @@ extension HomeViewModel {
     func renameSpeaker(_ speaker: MeetingSpeaker, to text: String) {
         guard speaker != .you, let id = openMeetingID, let store = services.meetings?.store,
               openMeeting?.state == .ready, let name = MeetingSpeaker.typed(text), name != speaker else { return }
-        change {
+        changeMeetings {
             let turns = try store.turns(ofMeeting: id)
             guard turns.contains(where: { $0.speaker == speaker }) else { return }
             try store.setTurns(MeetingTurns.renaming(speaker, to: name, in: turns), ofMeeting: id)
@@ -683,7 +866,7 @@ extension HomeViewModel {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let store = services.meetings?.store else { return nil }
         let folder = MeetingFolder(name: name, createdAt: Date())
-        change { try store.saveMeetingFolder(folder) }
+        changeMeetings { try store.saveMeetingFolder(folder) }
         return folders.contains { $0.id == folder.id } ? folder.id : nil
     }
 
@@ -691,7 +874,7 @@ extension HomeViewModel {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let store = services.meetings?.store, var folder = folder(id) else { return }
         folder.name = name
-        change { try store.saveMeetingFolder(folder) }
+        changeMeetings { try store.saveMeetingFolder(folder) }
         meetingsController?.exportMeetings()
     }
 
@@ -699,7 +882,7 @@ extension HomeViewModel {
     func deleteFolder(_ id: UUID) {
         guard let store = services.meetings?.store else { return }
         if meetingFolder == id { meetingFolder = nil }
-        change { try store.deleteMeetingFolder(id: id) }
+        changeMeetings { try store.deleteMeetingFolder(id: id) }
         meetingsController?.exportMeetings()
     }
 

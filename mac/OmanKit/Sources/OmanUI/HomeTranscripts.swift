@@ -137,6 +137,7 @@ struct HomeTranscripts: View {
                     toggle: { model.toggleExpanded(dictation.id) },
                     delete: { model.delete(id: dictation.id) }
                 )
+                .equatable()
                 .onHover { inside in
                     if inside { hovered = dictation.id } else if hovered == dictation.id { hovered = nil }
                 }
@@ -246,7 +247,8 @@ struct HomeTranscripts: View {
     }
 }
 
-private struct HomeTranscriptRow: View {
+/// One transcript. It is drawn again only when what it shows changed, not each time the pointer moves along the list.
+private struct HomeTranscriptRow: View, Equatable {
     let dictation: SavedDictation
     let timeWidth: CGFloat
     let appURL: URL?
@@ -264,6 +266,13 @@ private struct HomeTranscriptRow: View {
     private static let iconSize: CGFloat = 20
     /// Half the height of a line of the words, at 14 points.
     private static let firstLineMiddle: CGFloat = 9
+
+    /// What the row shows. Its actions are left out: they act on the same transcript.
+    nonisolated static func == (lhs: HomeTranscriptRow, rhs: HomeTranscriptRow) -> Bool {
+        lhs.dictation == rhs.dictation && lhs.timeWidth == rhs.timeWidth && lhs.appURL == rhs.appURL
+            && lhs.isHovered == rhs.isHovered && lhs.isCopied == rhs.isCopied && lhs.isExpanded == rhs.isExpanded
+            && lhs.showsLine == rhs.showsLine
+    }
 
     private var detail: String {
         var parts: [String] = []

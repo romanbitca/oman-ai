@@ -80,9 +80,13 @@ struct MobileHomeScreen: View {
         }
         .foregroundStyle(HomePalette.ink)
         .background(HomePalette.page)
-        .onAppear { model.reload() }
+        .onAppear {
+            model.isShown = true
+            model.refresh()
+        }
+        .onDisappear { model.isShown = false }
         .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in
-            model.reload()
+            model.refresh()
         }
     }
 

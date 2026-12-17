@@ -83,6 +83,8 @@ public final class DictationController {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var session: (any DictationSession)?
     @ObservationIgnored private(set) var startTask: Task<Void, Never>?
+    /// From the key going down to the microphone listening, for Instruments.
+    @ObservationIgnored private var startSignpost: OSSignpostIntervalState?
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
     @ObservationIgnored private(set) var finishTask: Task<Void, Never>?
     @ObservationIgnored var noticeTask: Task<Void, Never>?
@@ -395,6 +397,9 @@ public final class DictationController {
     private func start(
         _ mode: DictationMode, into field: PanelField?, purpose: DictationPurpose = .words, key: DictationKey? = nil
     ) {
+        // A start that never got to listen ends its mark here.
+        if let startSignpost { Signposts.end(.keyToListening, startSignpost) }
+        startSignpost = Signposts.begin(.keyToListening)
         // Words still waiting for a field are copied, so a new dictation never loses them.
         let wasHolding = phase == .holding
         if wasHolding, let heldText {
@@ -531,6 +536,10 @@ public final class DictationController {
             startedAt = now()
             listeningSince = startedAt
             phase = .listening
+            if let startSignpost {
+                Signposts.end(.keyToListening, startSignpost)
+                self.startSignpost = nil
+            }
             if preferences.playsDictationSounds {
                 services.system.playSound(.start)
             }

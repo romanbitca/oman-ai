@@ -370,18 +370,21 @@ import Testing
         SavedDictation(date: Date(timeIntervalSince1970: seconds), text: text, duration: 2, model: "apple", language: nil, appName: app)
     }
 
-    @Test func transcriptsCanBeFoundCopiedAndDeleted() {
+    @Test func transcriptsCanBeFoundCopiedAndDeleted() async {
         let harness = Harness()
         let older = dictation(1, "Older words", app: "Mail")
         let newer = dictation(2, "Newer words")
         harness.dictations.seed([older, newer])
         let home = HomeViewModel(services: harness.services)
+        home.searchDelay = .zero
         home.reload()
         #expect(home.transcripts.map(\.text) == ["Newer words", "Older words"])
 
         home.search = "mail"
+        await home.searchSettled()
         #expect(home.shownTranscripts.map(\.text) == ["Older words"])
         home.search = "words"
+        await home.searchSettled()
         #expect(home.shownTranscripts.count == 2)
         home.search = ""
 
@@ -428,12 +431,13 @@ import Testing
         #expect(home.transcripts.count == 10)
     }
 
-    @Test func onlyTheFirstFewTranscriptsAreDrawnAndShowMoreAddsAsManyAgain() throws {
+    @Test func onlyTheFirstFewTranscriptsAreDrawnAndShowMoreAddsAsManyAgain() async throws {
         let harness = Harness()
         // Twelve a minute apart, so they fall on one day whatever the time zone.
         let said = (0..<12).map { dictation(TimeInterval(60 * $0), "Said \($0)") }
         harness.dictations.seed(said)
         let home = HomeViewModel(services: harness.services)
+        home.searchDelay = .zero
         home.reload()
 
         #expect(home.pageSize == 5)
@@ -448,9 +452,11 @@ import Testing
 
         // A search looks through every transcript, and starts again from the first few of what it finds.
         home.search = "Said 1"
+        await home.searchSettled()
         #expect(home.shownTranscripts.count == 3)
         #expect(home.days.flatMap(\.items).count == 3)
         home.search = "Said"
+        await home.searchSettled()
         #expect(home.days.flatMap(\.items).count == 5)
         home.search = ""
 
@@ -469,16 +475,18 @@ import Testing
         #expect(home.hiddenCount == 0)
     }
 
-    @Test func theDictationsPageListsEveryMatchingTranscriptAndAPageStartsWithoutASearch() throws {
+    @Test func theDictationsPageListsEveryMatchingTranscriptAndAPageStartsWithoutASearch() async throws {
         let harness = Harness()
         let said = (0..<12).map { dictation(TimeInterval(60 * $0), "Said \($0)") }
         harness.dictations.seed(said)
         let home = HomeViewModel(services: harness.services)
+        home.searchDelay = .zero
         home.reload()
 
         #expect(home.days.flatMap(\.items).count == 5)
         #expect(home.allDays.flatMap(\.items).map(\.text) == (0...11).reversed().map { "Said \($0)" })
         home.search = "Said 1"
+        await home.searchSettled()
         #expect(home.allDays.flatMap(\.items).count == 3)
 
         home.page = .dictations
@@ -518,7 +526,7 @@ import Testing
         #expect(old.homeTranscripts == 5)
     }
 
-    @Test func transcriptsAreShownDayByDayAndTheStretchChangesTheNumbers() throws {
+    @Test func transcriptsAreShownDayByDayAndTheStretchChangesTheNumbers() async throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Chisinau"))
         calendar.firstWeekday = 2
@@ -536,12 +544,14 @@ import Testing
         harness.dictations.seed(said)
         harness.dictations.seedCounts(said.map { DictationCount(id: $0.id, date: $0.date, words: 2, duration: 4, appName: $0.appName) })
         let home = HomeViewModel(services: harness.services)
+        home.searchDelay = .zero
         home.reload(now: now, calendar: calendar)
 
         #expect(home.days.map(\.title).prefix(2) == ["Today", "Yesterday"])
         #expect(home.days.count == 3)
         #expect(home.days.first?.items.map(\.text) == ["This afternoon", "This morning"])
         home.search = "night"
+        await home.searchSettled()
         #expect(home.days.map(\.title) == ["Yesterday"])
         home.search = ""
 
