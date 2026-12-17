@@ -43,7 +43,8 @@ struct MeetingPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 MeetingPageBar(model: model, layout: layout) {
                     if hasTurns {
-                        HomeSearchField(text: $model.transcriptSearch, width: 180)
+                        // Narrower while selecting, so the selection's four buttons fit beside it in a narrow window.
+                        HomeSearchField(text: $model.transcriptSearch, width: model.isSelectingTurns ? 140 : 180)
                             .help("Find words in this transcript")
                     }
                     if model.isSelectingTurns {
@@ -112,7 +113,7 @@ struct MeetingPage: View {
         .help("Copies the transcript with its name, date and times. The arrow copies it without times, or only the words.")
     }
 
-    /// In place of the page's buttons while turns are selected: how many, Delete and Done.
+    /// In place of the page's buttons while turns are selected: how many, Open in Write, Delete and Done.
     @ViewBuilder private var selectingButtons: some View {
         let count = model.selectedTurns.count
         Text(count == 0 ? "No turns selected" : count == 1 ? "1 turn selected" : "\(count.formatted()) turns selected")
@@ -121,6 +122,10 @@ struct MeetingPage: View {
             .foregroundStyle(HomePalette.soft)
             .lineLimit(1)
             .fixedSize()
+        Button("Open in Write") { model.openSelectedTurnsInWrite() }
+            .buttonStyle(.bordered)
+            .disabled(count == 0)
+            .help("Proofread, rewrite or explain what was said in the selected turns, on the Write page")
         Button {
             MeetingsUI.confirmDeleteSelectedTurns(model: model)
         } label: {

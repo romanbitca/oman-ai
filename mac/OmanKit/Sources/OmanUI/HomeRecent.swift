@@ -91,7 +91,8 @@ struct HomeRecent: View {
                 showsLine: showsLine,
                 copy: { model.copy(dictation) },
                 toggle: { model.toggleExpanded(dictation.id) },
-                delete: { model.delete(id: dictation.id) }
+                delete: { model.delete(id: dictation.id) },
+                openInWrite: { model.openWrite(with: dictation.text) }
             )
             .equatable()
         case .meeting(let meeting):

@@ -1102,6 +1102,25 @@ Step 2, Recent for both:
 - **Every meeting's people and named speakers are read in one query each** when the meetings are read, not one meeting at a time.
 - **The Dictation page's rows are the same rows on the Mac,** one line until clicked. The iPhone's rows don't change.
 
+Step 3, Write:
+- **Write is a page over the page it was opened from,** from the toolbar's Write button, left of Record. The sidebar or the tabs keep the page it was opened from, and a link at the top left, "‹ Home" or the page's name, goes back to it, as System Settings does from a pane inside a pane; so does choosing another page. The period chooser hides while Write shows. Closing the window leaves Write.
+- **The page runs on the menu bar panel's own writing,** a panel model of its own that keeps every result on the page instead of putting it into an app. So it needs no Accessibility and shows no setup steps; without a key, a result fails with Open Settings, as the panel's does.
+- **Proofread, Rewrite and Explain are one switch beside the title,** with Actions ▾ after them when the person has actions of their own. Picking one runs it on the text at once; picking the one on show again runs it only if the text changed since. Nothing runs while typing. The style menu sits at the title row's right: a new style writes the result on show again, unless it is an explanation or an action whose answer is only read.
+- **Your Text is on the left and the Result on the right.** Your Text has Dictate, Paste and Clear under it; Dictate turns into Stop with a red square, red level bars and the time while it listens, and its words go in after what is there. Paste puts the clipboard's text in place of what is there. The Result says "The result shows here" until there is one, then shows it with Copy, Replace, Try Again and Show Original; an explanation, or an action's answer that is only read, offers Copy alone. A proofread always shows its marks on Write, with "N changes" over them. Replace makes the result the text, ready for another pass. Stop, while a result is written, leaves no result.
+- **Describe your change, in a floating glass bar under both sides, has a microphone and Send.** It changes the result on show; with none yet, it rewrites the text as described; with no text, it writes new text from the description.
+- **Open in Write shows beside Copy on a dictation's row,** in Recent and on the Dictation page, over the end of the row's words, which fade out before it; it is also in the row's menu. It opens Write with the dictation's words and no result.
+- **Selected turns of a meeting open in Write too,** from Open in Write beside Delete while selecting. The turns of one voice go in as their words alone; those of several voices as "Name: words", a turn a line. The meeting's search narrows while selecting, so the buttons fit.
+- **The iPhone's Write tab doesn't change.**
+
+## 2026-12-17 — How a recording shows in the menu bar, and when it stops
+
+During a call, the maintainer asked to choose how the red recording sign in the menu bar looks: without the time, with the time alone, or not at all, picked from small pictures. Right after the call they asked for the recording to stop by itself once the call ends, "for example, after 10 seconds". The details below are the assistant's.
+
+- **Settings › Meetings › Recording has While recording, under Menu bar,** with four small pictures of a menu bar: Dot and Time (as before, the default), Dot Only, Time Only and Off. Dot Only is a red circle with the white dot. On OmanAI's icon, where the recording shows when Next meeting in the menu bar is off, the icon's wave stands in for the dot.
+- **Off leaves the menu bar as it is while recording:** the next meeting item keeps its next call, and the icon stays plain. The recording still shows in the panel and on the meeting's page, and macOS still shows its own microphone sign.
+- **A call's recording stops 10 seconds after the call ends, instead of 30.** Settings › Meetings › Recording has Stop when the call ends: After 10 Seconds, After 30 Seconds, After 1 Minute or Never. The call ends when its app, or the browser it runs in, stops using the microphone; with Never, the recording goes on until it is stopped by hand.
+- **A recording started before OmanAI noticed the call takes the call found while it runs.** Such a recording, started by hand from the menu bar or the window, recorded everything the Mac played but never stopped by itself, because it had no call to end. Now it takes the app and the name of the call found while it runs, unless it was renamed, and stops when that call ends.
+
 ## 2026-12-17 — Names and screen pictures after a real Meet call
 
 The maintainer recorded a six-person Google Meet call in a Chromium browser with the extension installed. Most of the others' lines came out as "Others", and the screen pictures showed the people's tiles while nobody shared but nothing of what the maintainer shared. They asked for the names, for pictures only while someone shares, and to see what they shared. The details below are the assistant's.

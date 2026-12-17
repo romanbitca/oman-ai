@@ -33,14 +33,15 @@ private func measure(_ text: String) -> CGFloat {
 @Suite struct MeetingMenuBarTests {
     private func label(
         _ display: MeetingMenuBarDisplay = .titleAndTime,
+        look: MeetingRecordingLook = .dotAndTime,
         canRecord: Bool = true,
         signedIn: Bool? = true,
         upcoming: [CalendarEvent]? = [],
         recordingSince: Date? = nil
     ) -> MeetingMenuBar.Label {
         MeetingMenuBar.label(
-            display: display, canRecord: canRecord, calendarSignedIn: signedIn, upcoming: upcoming,
-            recordingSince: recordingSince, now: ten, calendar: utc
+            display: display, recordingLook: look, canRecord: canRecord, calendarSignedIn: signedIn,
+            upcoming: upcoming, recordingSince: recordingSince, now: ten, calendar: utc
         )
     }
 
@@ -102,10 +103,45 @@ private func measure(_ text: String) -> CGFloat {
         #expect(label(.off, upcoming: [sync]) == .hidden)
         let since = ten.addingTimeInterval(-(12 * 60 + 48))
         #expect(label(.off, upcoming: [sync], recordingSince: since) == .hidden)
-        #expect(label(upcoming: [sync], recordingSince: since) == .recording(clock: "12:48"))
-        #expect(label(.timeOnly, signedIn: false, recordingSince: since) == .recording(clock: "12:48"))
-        #expect(MeetingMenuBar.text(of: .recording(clock: "12:48"), measure: measure) == nil)
-        #expect(MeetingMenuBar.spoken(.recording(clock: "12:48")) == "Recording a meeting, 12:48")
+        #expect(label(upcoming: [sync], recordingSince: since) == .recording(clock: "12:48", look: .dotAndTime))
+        #expect(label(.timeOnly, signedIn: false, recordingSince: since) == .recording(clock: "12:48", look: .dotAndTime))
+        #expect(MeetingMenuBar.text(of: .recording(clock: "12:48", look: .dotAndTime), measure: measure) == nil)
+        #expect(MeetingMenuBar.spoken(.recording(clock: "12:48", look: .dotAndTime)) == "Recording a meeting, 12:48")
+    }
+
+    /// On 17 December 2026 the maintainer asked to choose how the red sign looks: without the time, the time alone,
+    /// or nothing at all.
+    @Test func aRecordingShowsInTheLookSettingsHasOrNotAtAll() {
+        let sync = call("sync", "Design sync", from: -2, to: 28)
+        let since = ten.addingTimeInterval(-(5 * 60 + 7))
+        for look in [MeetingRecordingLook.dotAndTime, .dotOnly, .timeOnly] {
+            #expect(label(look: look, upcoming: [sync], recordingSince: since) == .recording(clock: "05:07", look: look))
+        }
+        // Off: the item says what it says when nothing is recorded, and Off for the item still hides it.
+        #expect(label(look: .off, upcoming: [sync], recordingSince: since) == .next(sync, when: .now, showsTitle: true))
+        #expect(label(look: .off, signedIn: false, recordingSince: since) == .symbolOnly)
+        #expect(label(.off, look: .off, upcoming: [sync], recordingSince: since) == .hidden)
+        // The time is still said to VoiceOver when the sign has only the dot.
+        #expect(MeetingMenuBar.spoken(.recording(clock: "05:07", look: .dotOnly)) == "Recording a meeting, 05:07")
+    }
+
+    @Test func theSignIsACircleWithTheDotAloneAndAsWideAsTheTimeWithIt() throws {
+        let item = { (look: MeetingRecordingLook) in MeetingRecordingSign.layout(look, onIcon: false, clockWidth: 33.2) }
+        let icon = { (look: MeetingRecordingLook) in MeetingRecordingSign.layout(look, onIcon: true, clockWidth: 33.2) }
+        // The item's dot and time are drawn where they were before the choice.
+        #expect(item(.dotAndTime) == .init(width: 61, mark: CGRect(x: 7, y: 5.5, width: 7, height: 7), clockX: 19))
+        #expect(item(.dotOnly) == .init(width: 18, mark: CGRect(x: 5.5, y: 5.5, width: 7, height: 7), clockX: nil))
+        #expect(item(.timeOnly) == .init(width: 50, mark: nil, clockX: 8))
+        // On the icon the wave stands for the dot, as the icon showed it before.
+        #expect(icon(.dotAndTime) == .init(width: 66, mark: CGRect(x: 7, y: 2.5, width: 13, height: 13), clockX: 24))
+        #expect(icon(.dotOnly) == .init(width: 27, mark: CGRect(x: 7, y: 2.5, width: 13, height: 13), clockX: nil))
+        #expect(icon(.timeOnly) == item(.timeOnly))
+        #expect(MeetingRecordingSign.image(clock: "05:07", look: .off, onIcon: false) == nil)
+        let dot = try #require(MeetingRecordingSign.image(clock: "05:07", look: .dotOnly, onIcon: false))
+        #expect(dot.size == CGSize(width: 18, height: 18))
+        let both = try #require(MeetingRecordingSign.image(clock: "05:07", look: .dotAndTime, onIcon: true))
+        #expect(both.size.height == 18)
+        #expect(both.size.width > dot.size.width)
     }
 
     @Test func aLongNameIsCutShortAndKeptWholeInTheHelpTag() {
@@ -137,7 +173,7 @@ private func measure(_ text: String) -> CGFloat {
         let next = call("a", "Design sync with the platform team", from: 25, to: 55)
         let named = MeetingMenuBar.Label.next(next, when: .inMinutes(25), showsTitle: true)
         let unnamed = MeetingMenuBar.Label.next(next, when: .inMinutes(25), showsTitle: false)
-        let recording = MeetingMenuBar.Label.recording(clock: "12:48")
+        let recording = MeetingMenuBar.Label.recording(clock: "12:48", look: .dotAndTime)
         let width: (MeetingMenuBar.Label) -> CGFloat = { label in
             switch label {
             case .next(_, _, true): 190
@@ -187,6 +223,20 @@ private func measure(_ text: String) -> CGFloat {
         #expect(MeetingMenuBarDisplay.allCases.map(\.displayName) == ["Title and Time", "Time Only", "Off"])
     }
 
+    @Test func settingsFromBeforeShowTheDotAndTheTime() throws {
+        let older = try JSONDecoder().decode(AppPreferences.self, from: Data("{}".utf8))
+        #expect(older.meetingRecordingLook == .dotAndTime)
+        var chosen = AppPreferences()
+        chosen.meetingRecordingLook = .dotOnly
+        let read = try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(chosen))
+        #expect(read.meetingRecordingLook == .dotOnly)
+        let unknown = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"meetingRecordingLook":"glow"}"#.utf8))
+        #expect(unknown.meetingRecordingLook == .dotAndTime)
+        #expect(MeetingRecordingLook.allCases.map(\.displayName) == ["Dot and Time", "Dot Only", "Time Only", "Off"])
+        #expect(MeetingRecordingLook.allCases.filter(\.showsDot) == [.dotAndTime, .dotOnly])
+        #expect(MeetingRecordingLook.allCases.filter(\.showsTime) == [.dotAndTime, .timeOnly])
+    }
+
     @Test @MainActor func settingsKeepsTheChoice() throws {
         let harness = MeetingHarness()
         let settings = SettingsViewModel(services: harness.services)
@@ -195,6 +245,10 @@ private func measure(_ text: String) -> CGFloat {
         settings.setMeetingMenuBar(.off)
         #expect(try harness.base.settings.preferences().meetingMenuBar == .off)
         #expect(settings.preferences.meetingMenuBar == .off)
+        #expect(settings.preferences.meetingRecordingLook == .dotAndTime)
+        settings.setMeetingRecordingLook(.timeOnly)
+        #expect(try harness.base.settings.preferences().meetingRecordingLook == .timeOnly)
+        #expect(settings.preferences.meetingRecordingLook == .timeOnly)
     }
 
     @Test @MainActor func theCallsAreKnownOnceTheCalendarIsRead() async throws {

@@ -177,7 +177,9 @@ struct PanelResultView: View {
 extension TextChanges {
     /// The corrected text with each new word tinted. With `showingOldWords`, the words they replaced are struck
     /// through just before them. Spacing that changed is shown as it is now, since it is not counted as a change.
-    func marked(showingOldWords: Bool, underliningNewWords: Bool) -> AttributedString {
+    func marked(
+        showingOldWords: Bool, underliningNewWords: Bool, newWordTint: Color = Color.green.opacity(0.3)
+    ) -> AttributedString {
         var marked = AttributedString()
         var followsOldWords = false
         for piece in pieces {
@@ -199,7 +201,7 @@ extension TextChanges {
                 }
                 var new = AttributedString(text)
                 if piece.hasText {
-                    new.swiftUI.backgroundColor = Color.green.opacity(0.3)
+                    new.swiftUI.backgroundColor = newWordTint
                     if underliningNewWords {
                         new.swiftUI.underlineStyle = .single
                     }

@@ -3,17 +3,21 @@ import AppKit
 import OmanCore
 import SwiftUI
 
-/// The page on show in OmanAI's window, whichever layout holds it.
+/// The page on show in OmanAI's window, whichever layout holds it, or Write over it.
 struct HomePages: View {
     @Bindable var model: HomeViewModel
     let layout: HomeLayout
 
     var body: some View {
         Group {
-            switch model.page {
-            case .home: HomeView(model: model, showsPeriodChips: layout == .tabs)
-            case .dictations: HomeDictationsPage(model: model, showsPeriodChips: layout == .tabs)
-            case .meetings: MeetingsPage(model: model, layout: layout)
+            if model.isWriting, let write = model.write {
+                WritePage(model: model, write: write, layout: layout)
+            } else {
+                switch model.page {
+                case .home: HomeView(model: model, showsPeriodChips: layout == .tabs)
+                case .dictations: HomeDictationsPage(model: model, showsPeriodChips: layout == .tabs)
+                case .meetings: MeetingsPage(model: model, layout: layout)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

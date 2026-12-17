@@ -35,8 +35,9 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     private var meetingCard: MeetingCardWindow?
     /// The next call today, or how long a recording has run, beside the icon. Settings can turn it off.
     private var meetingItem: MeetingMenuBarItem?
-    /// What Settings had the meeting item show when it was last drawn.
+    /// What Settings had the meeting item show, and how a recording looks, when they were last drawn.
     private var shownMeetingItem = MeetingMenuBarDisplay.titleAndTime
+    private var shownRecordingLook = MeetingRecordingLook.dotAndTime
     /// When the meeting being recorded started, for the menu bar icon's clock.
     private var meetingStartedAt: Date?
     private var outsideClickMonitor: Any?
@@ -102,7 +103,9 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         NotificationCenter.default.addObserver(
             self, selector: #selector(dataWasImported), name: HomeViewModel.dataDidImport, object: nil
         )
-        shownMeetingItem = (try? services.settings.preferences().meetingMenuBar) ?? .titleAndTime
+        let preferences = try? services.settings.preferences()
+        shownMeetingItem = preferences?.meetingMenuBar ?? .titleAndTime
+        shownRecordingLook = preferences?.meetingRecordingLook ?? .dotAndTime
         NotificationCenter.default.addObserver(
             self, selector: #selector(preferencesChanged), name: PreferencesStore.didChange, object: nil
         )
@@ -366,12 +369,15 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         homeModel?.savedDataChanged()
     }
 
-    /// Settings turned the meeting item on or off, or changed what it says: while a meeting is recorded, the time
-    /// moves between it and the icon. Any other change leaves both alone.
+    /// Settings turned the meeting item on or off, changed what it says, or changed how a recording looks: while a
+    /// meeting is recorded, the sign moves between the item and the icon. Any other change leaves both alone.
     @objc private func preferencesChanged() {
-        let display = (try? services.settings.preferences().meetingMenuBar) ?? .titleAndTime
-        guard display != shownMeetingItem else { return }
+        let preferences = try? services.settings.preferences()
+        let display = preferences?.meetingMenuBar ?? .titleAndTime
+        let look = preferences?.meetingRecordingLook ?? .dotAndTime
+        guard display != shownMeetingItem || look != shownRecordingLook else { return }
         shownMeetingItem = display
+        shownRecordingLook = look
         meetingItem?.refresh()
         guard dictation?.isActive != true else { return }
         showRestingIcon()
@@ -678,9 +684,10 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         let isChange = changeStatus != .idle
         switch status {
         case .idle:
-            // While a meeting is recorded, the icon is a red clock, unless the meeting item beside it shows the time.
-            if let started = meetingStartedAt, meetingItem?.showsRecording != true {
-                showMeetingIcon(since: started)
+            // While a meeting is recorded, the icon is red, unless the meeting item beside it shows the recording or
+            // Settings turned the look off.
+            if let started = meetingStartedAt, shownRecordingLook != .off, meetingItem?.showsRecording != true {
+                showMeetingIcon(since: started, look: shownRecordingLook)
                 return
             }
             button.image = NSImage(named: "MenuBarIcon")
@@ -802,47 +809,18 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         }
     }
 
-    /// The icon while a meeting is recorded: the wave and how long, in white on red, ticking each second.
-    private func showMeetingIcon(since started: Date) {
+    /// The icon while a meeting is recorded, in white on red: the wave, how long, or both, ticking each second.
+    private func showMeetingIcon(since started: Date, look: MeetingRecordingLook) {
         statusItem.length = NSStatusItem.variableLength
         iconTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                self.statusItem.button?.image = Self.meetingIcon(elapsed: Date().timeIntervalSince(started))
+                let clock = MeetingFormat.clock(Date().timeIntervalSince(started))
+                let image = MeetingRecordingSign.image(clock: clock, look: look, onIcon: true)
+                image?.accessibilityDescription = "OmanAI, recording a meeting, \(clock)"
+                self.statusItem.button?.image = image
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-    }
-
-    private static func meetingIcon(elapsed: TimeInterval) -> NSImage {
-        let clock = MeetingFormat.clock(elapsed)
-        let textSize = Self.clockText(clock).size()
-        let height: CGFloat = 18
-        let wave: CGFloat = 13
-        let width = (7 + wave + 4 + textSize.width + 8).rounded(.up)
-        let image = NSImage(size: NSSize(width: width, height: height), flipped: true) { rect in
-            NSColor.systemRed.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: height / 2, yRadius: height / 2).fill()
-            let waveRect = NSRect(x: 7, y: (height - wave) / 2, width: wave, height: wave)
-            let path = NSBezierPath(cgPath: DictationWave.cgPath(in: waveRect, amplitude: 1))
-            path.lineWidth = 1.8
-            path.lineCapStyle = .round
-            path.lineJoinStyle = .round
-            NSColor.white.setStroke()
-            path.stroke()
-            // Made again here, as the drawing may run on another thread: only the string and the sizes cross.
-            Self.clockText(clock).draw(at: NSPoint(x: 7 + wave + 4, y: (height - textSize.height) / 2))
-            return true
-        }
-        image.isTemplate = false
-        image.accessibilityDescription = "OmanAI, recording a meeting, \(clock)"
-        return image
-    }
-
-    nonisolated private static func clockText(_ clock: String) -> NSAttributedString {
-        NSAttributedString(string: clock, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: NSColor.white,
-        ])
     }
 }

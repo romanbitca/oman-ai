@@ -50,6 +50,14 @@ struct MeetingsSettingsView: View {
                 Text("Top Right is under the menu bar, where the panel opens.")
             }
             .disabled(model.preferences.meetingCallStart == .doNothing)
+            Picker(selection: model.preference(\.meetingAutoStop)) {
+                ForEach(MeetingAutoStop.allCases) { choice in
+                    Text(choice.displayName).tag(choice)
+                }
+            } label: {
+                Text("Stop when the call ends")
+                Text(autoStopDetail)
+            }
             Picker(selection: model.preference(\.meetingText)) {
                 ForEach(MeetingTextTiming.allCases) { timing in
                     Text(timing.displayName).tag(timing)
@@ -72,6 +80,12 @@ struct MeetingsSettingsView: View {
                     + "apps. Parakeet writes the text on this Mac, in English, after a 465 MB download. The sound is "
                     + "deleted once its text is saved."
             )
+        }
+
+        Section {
+            MeetingRecordingLookChoice(model: model)
+        } header: {
+            Text("Menu bar")
         }
 
         Section {
@@ -107,6 +121,13 @@ struct MeetingsSettingsView: View {
                 "Pictures never leave this Mac, but chat can send their text to Claude. When you share in Meet or "
                     + "Teams, what you share is pictured, your whole screen too."
             )
+        }
+    }
+
+    private var autoStopDetail: String {
+        switch model.preferences.meetingAutoStop {
+        case .never: "Stop it from the menu bar, the panel or OmanAI's window."
+        case .after10Seconds, .after30Seconds, .after1Minute: "Once the call's app stops using the microphone."
         }
     }
 
@@ -152,9 +173,11 @@ struct MeetingsSettingsView: View {
     }
 
     private var menuBarDetail: String {
-        switch model.preferences.meetingMenuBar {
-        case .titleAndTime, .timeOnly: "Beside OmanAI's icon: when your next call today starts."
-        case .off: "While a meeting is recorded, OmanAI's icon shows for how long."
+        switch (model.preferences.meetingMenuBar, model.preferences.meetingRecordingLook) {
+        case (.titleAndTime, _), (.timeOnly, _): "Beside OmanAI's icon: when your next call today starts."
+        case (.off, .off): "Nothing shows beside OmanAI's icon."
+        case (.off, .dotOnly): "While a meeting is recorded, OmanAI's icon turns red."
+        case (.off, .dotAndTime), (.off, .timeOnly): "While a meeting is recorded, OmanAI's icon shows for how long."
         }
     }
 

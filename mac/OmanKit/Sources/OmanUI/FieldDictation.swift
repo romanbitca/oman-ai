@@ -21,6 +21,8 @@ public final class FieldDictation {
     public private(set) var level: Float = 0
     /// Why the microphone stopped or didn't start, as a sentence for the person, until the next start.
     public private(set) var problem: String?
+    /// When the microphone began to listen, for a field that shows how long it has.
+    public private(set) var listeningSince: Date?
 
     /// The field's text, read when listening starts.
     @ObservationIgnored public var read: @MainActor () -> String = { "" }
@@ -151,6 +153,7 @@ public final class FieldDictation {
             }
             self.session = session
             phase = .listening
+            listeningSince = Date()
             if preferences.playsDictationSounds { services.system.playSound(.start) }
             updatesTask = Task { [weak self] in
                 for await update in session.updates {
@@ -199,6 +202,7 @@ public final class FieldDictation {
     private func end() {
         phase = .idle
         level = 0
+        listeningSince = nil
         session = nil
         updatesTask?.cancel()
         updatesTask = nil

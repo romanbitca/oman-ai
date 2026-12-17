@@ -315,6 +315,17 @@ extension HomeViewModel {
         selectionAnchor = index
     }
 
+    /// The selected turns on the Write page, in the order they were said: their words alone when one voice said them
+    /// all, and each with who said it otherwise. Selecting stops.
+    func openSelectedTurnsInWrite() {
+        let turns = selectedTurns.sorted().compactMap { openTurns.indices.contains($0) ? openTurns[$0] : nil }
+        guard !turns.isEmpty else { return }
+        let voices = Set(turns.map(\.speaker))
+        let text = MeetingTranscript.text(of: turns, style: voices.count > 1 ? .withoutTimes : .textOnly)
+        stopSelectingTurns()
+        openWrite(with: text)
+    }
+
     /// The screen pictures shown under the selected turns, which are deleted with them.
     var picturesOfSelectedTurns: [MeetingPicture] {
         let byTurn = picturesByTurn

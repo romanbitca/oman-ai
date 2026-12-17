@@ -14,6 +14,12 @@ extension SettingsViewModel {
     func setMeetingMenuBar(_ display: MeetingMenuBarDisplay) {
         updatePreferences { $0.meetingMenuBar = display }
     }
+
+    /// How the menu bar shows that a meeting is being recorded. A recording going on changes at once.
+    func setMeetingRecordingLook(_ look: MeetingRecordingLook) {
+        guard look != preferences.meetingRecordingLook else { return }
+        updatePreferences { $0.meetingRecordingLook = look }
+    }
     #endif
 
     /// Chooses the model that answers questions about a meeting. An open meeting's chat shows it at once.

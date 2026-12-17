@@ -379,7 +379,7 @@ Steps:
 5. A suggested folder for a meeting, from its calendar series, its people or its name, only ever suggested; Settings › Meetings can turn it off
 6. Your words correct meeting transcripts as they correct dictations
 
-Step 1 is in 0.4.19, step 2 in 0.4.20.
+Step 1 is in 0.4.19, step 2 in 0.4.20, step 3 in 0.4.21.
 
 Acceptance (step 1):
 - Home shows the stretch's words and time in meetings side by side, with the next call from Google Calendar
@@ -392,6 +392,12 @@ Acceptance (step 2):
 - A meeting's row says how long it ran and who was there, and shows its folder; a click opens it
 - Copy shows in the same place on every row, and nothing moves when it does
 - Home has no search
+
+Acceptance (step 3):
+- Write opens from the toolbar over the page it was opened from, and goes back to it
+- Proofread, Rewrite, Explain and the person's actions run as soon as one is picked, and not while typing
+- The result can be copied, made the text, tried again, or changed by a description, typed or said
+- A dictation's row and a meeting's selected turns open in Write with their words
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
