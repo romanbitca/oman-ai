@@ -72,6 +72,32 @@ import Testing
         #expect(home.transcripts.map(\.text) == ["Second", "First"])
     }
 
+    /// OmanAI opened with meetings kept, and nothing has changed them since: the window's first read lists them and
+    /// their folders, as a change to the meetings would.
+    @Test func theFirstReadListsTheMeetingsKept() async throws {
+        let harness = MeetingHarness()
+        let folder = MeetingFolder(name: "Clients")
+        try harness.store.saveMeetingFolder(folder)
+        let start = Date().addingTimeInterval(-7_200)
+        let review = Meeting(
+            title: "Design review", startedAt: start, endedAt: start.addingTimeInterval(1_800), app: .teams,
+            folderID: folder.id
+        )
+        let standUp = Meeting(title: "Stand-up", startedAt: start.addingTimeInterval(-86_400), app: .teams)
+        try harness.store.saveMeeting(review)
+        try harness.store.saveMeeting(standUp)
+        let home = HomeViewModel(services: harness.services, activity: activity)
+
+        home.isShown = true
+        home.refresh()
+        await home.readingSettled()
+        #expect(home.meetings.map(\.id) == [review.id, standUp.id])
+        #expect(home.folders.map(\.id) == [folder.id])
+        #expect(home.meetingCount(.all) == 2)
+        #expect(home.meetingCount(.folder(folder.id)) == 1)
+        #expect(home.meetingCount(.unfiled) == 1)
+    }
+
     @Test func aClosedWindowNotesAChangeAndReadsItWhenItOpens() async throws {
         let harness = Harness()
         let store = CountingDictations()

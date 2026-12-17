@@ -67,6 +67,9 @@ public final class HomeViewModel {
     @ObservationIgnored private var isStale = true
     /// Whether the window has read what it shows, so that it can open at once with that while it reads again.
     @ObservationIgnored public private(set) var hasRead = false
+    /// Whether the meetings list has been read. Each change to the meetings reads it again; until one comes, the
+    /// window's read reads it.
+    @ObservationIgnored var hasReadMeetings = false
     /// The read under way off the main thread. A newer read, or one on the main thread, drops what it finds.
     @ObservationIgnored private var reading: Task<Void, Never>?
     /// Each stretch's summary, made with every read, so that choosing another stretch shows it at once.
@@ -400,6 +403,14 @@ public final class HomeViewModel {
             case .success(let data):
                 self.show(data, now: now, calendar: calendar)
                 self.error = nil
+                // After OmanAI opens, no change to the meetings has read their list yet.
+                if !self.hasReadMeetings {
+                    do {
+                        try self.reloadMeetings()
+                    } catch {
+                        self.error = error.localizedDescription
+                    }
+                }
             case .failure(let error):
                 self.error = error.localizedDescription
                 self.isStale = true

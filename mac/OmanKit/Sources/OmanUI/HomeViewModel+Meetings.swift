@@ -153,6 +153,7 @@ extension HomeViewModel {
         guard let store = services.meetings?.store else { return }
         meetings = try store.meetings()
         folders = try store.meetingFolders()
+        hasReadMeetings = true
         let invited = (try? services.calendar?.people.peopleByMeeting()) ?? [:]
         let speakers = (try? store.speakerNamesByMeeting()) ?? [:]
         let people = HomeRecentList.people(invited: invited, speakers: speakers)
