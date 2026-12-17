@@ -212,7 +212,7 @@ extension SettingsViewModel {
         )
     }
 
-    /// Why nothing tidies, for the Words page.
+    /// Why nothing tidies, for Settings › Dictation › Tidy.
     var tidyUnavailableReason: String? {
         DictationTidy.unavailableReason(
             engine: preferences.tidyEngine,
@@ -225,7 +225,7 @@ extension SettingsViewModel {
     var tidyPrivacyLine: String {
         switch tidyModel {
         case .appleOnDevice: "Apple's model tidies your words on this Mac. Nothing leaves it."
-        case .some: "Your words, never the sound, are sent to Claude to be tidied, as text from the panel is."
+        case .some: "Your words, never the sound, go to Claude to be tidied."
         case nil: "Nothing tidies your words yet."
         }
     }

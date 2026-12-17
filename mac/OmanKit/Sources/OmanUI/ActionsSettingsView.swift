@@ -36,7 +36,7 @@ struct ActionsSettingsView: View {
             } header: {
                 Text("Your actions")
             } footer: {
-                Text("An action is an instruction you write once, such as “Make it shorter” or “Turn into bullet points”. It runs on the text you select, from the panel or from its shortcut.")
+                Text("An instruction you write once, such as “Make it shorter”. It runs on the text you select, from the panel or its shortcut.")
             }
         }
         .sheet(isPresented: Binding(get: { editedAction != nil }, set: { if !$0 { editedID = nil } })) {
@@ -71,8 +71,8 @@ struct ActionEditorView: View {
 
     private var outputDetail: String {
         switch action.output {
-        case .paste: "Replace puts the result over your selection, as with Rewrite. It is written with your template and context."
-        case .read: "The answer is only shown in the panel, to read and copy, as with Explain. It uses your context but not your template."
+        case .paste: "Puts the result over your selection, as Rewrite does."
+        case .read: "Shows the answer in the panel to read and copy, as Explain does."
         }
     }
 

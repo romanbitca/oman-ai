@@ -89,7 +89,7 @@ enum DictationTidy {
         }
     }
 
-    /// Why nothing can tidy, for the Words page, or nil when something can.
+    /// Why nothing can tidy, for Settings › Dictation › Tidy, or nil when something can.
     static func unavailableReason(engine: TidyEngine, appleUnavailable: String?, hasAPIKey: Bool) -> String? {
         guard model(engine: engine, appleUnavailable: appleUnavailable, hasAPIKey: hasAPIKey) == nil else { return nil }
         switch engine {

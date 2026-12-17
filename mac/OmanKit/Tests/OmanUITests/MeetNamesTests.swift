@@ -343,13 +343,11 @@ import Testing
         let heard = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(ChromeExtensionState.of(isSetUp: false, lastHeard: heard) == .installed(lastHeard: heard))
         #expect(ChromeExtensionState.notInstalled.button == "Add to Chrome…")
-        #expect(
-            ChromeExtensionState.notInstalled.detail()
-                == "Not installed. It puts names on Speaker 1, 2, 3 in Google Meet and Teams on the web, and tells "
-                + "OmanAI when a screen is shared."
-        )
+        #expect(ChromeExtensionState.notInstalled.detail() == "Not installed.")
         let detail = ChromeExtensionState.installed(lastHeard: heard).detail(now: heard.addingTimeInterval(120))
-        #expect(detail.hasPrefix("Installed, last heard from 2 minutes ago."))
+        #expect(detail == "Installed, last heard from 2 minutes ago.")
+        #expect(ChromeExtensionState.notInstalled.footer.hasSuffix("Nothing leaves this Mac."))
+        #expect(ChromeExtensionState.waitingToLoad.footer.hasPrefix("To finish, open the browser's Extensions page"))
     }
 }
 #endif

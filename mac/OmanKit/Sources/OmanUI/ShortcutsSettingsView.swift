@@ -18,7 +18,7 @@ struct ShortcutsSettingsView: View {
             } header: {
                 Text("Anywhere on your Mac")
             } footer: {
-                Text("Select text in any app, then press the shortcut. The result opens in the panel, unless Quick fix puts a proofread straight back.")
+                Text("Select text in any app, then press the shortcut.")
             }
 
             Section {
@@ -31,7 +31,7 @@ struct ShortcutsSettingsView: View {
                             set: { model.setHoldToDictateSaysChange($0) }
                         )) {
                             Text("With text selected, Hold to dictate says a change")
-                            Text("What you say then changes the selected text, as Say a change does, instead of replacing it.")
+                            Text("What you say changes the selection instead of replacing it.")
                         }
                     }
                 }
@@ -41,7 +41,7 @@ struct ShortcutsSettingsView: View {
             } header: {
                 Text("Dictation")
             } footer: {
-                Text("Hold the first while you speak, and let go to put the words in. For a longer dictation, press the second to start and again to finish. Keys on their own, such as Right ⌥ or Right ⌥ with Right ⌘, still work in shortcuts such as ⌥E. With the same keys for both, a tap starts a long dictation and holding them dictates until you let go.")
+                Text("With the same keys for both, a tap starts a long dictation and a hold dictates until you let go. Keys on their own, such as Right ⌥, still work in shortcuts such as ⌥E.")
             }
 
             if model.offersDictation {
@@ -58,12 +58,12 @@ struct ShortcutsSettingsView: View {
                     set: { model.setShowsChangeBeforeApplying($0) }
                 )) {
                     Text("Show the change before it goes in")
-                    Text("The change waits in the pill for Replace or another tap of the key. Off, it goes straight in, and ⌘Z in the app brings back what you wrote.")
+                    Text("It waits in the pill for Replace. Off, it goes straight in and ⌘Z undoes it.")
                 }
             } header: {
                 Text("Say a change")
             } footer: {
-                Text("Select text in any app, hold the shortcut and say what to change, such as \u{201C}shorter\u{201D} or \u{201C}change 5 to 6\u{201D}, then let go. Name Proofread, Rewrite, Explain or one of your actions to run it. Hold it again to change the result further. With nothing selected, say what to write at the cursor.")
+                Text("Select text, hold the shortcut and say what to change, such as \u{201C}shorter\u{201D} or \u{201C}Proofread\u{201D}. With nothing selected, say what to write.")
             }
 
             Section("While a result is showing") {
@@ -101,9 +101,9 @@ struct MoreDictationKeys: View {
 
     private var footer: String {
         if model.readyDictationModels.isEmpty {
-            return "Download a model in Settings, Dictation, to give a key its own language and model."
+            return "Download a model under Dictation to give a key its own language and model."
         }
-        return "Each key dictates in its own language with its own model, whatever Hold to dictate uses: hold it while you speak, or tap it to start and again to finish. Write it in has the tidy write your words in another language, with the model under Dictation, Words."
+        return "Each key dictates in its own language with its own model: hold it while you speak, or tap it to start and again to finish. Write it in uses the tidy's model, under Dictation, Tidy."
     }
 }
 
@@ -162,7 +162,7 @@ struct DictationKeyRows: View {
         } label: {
             Text("Write it in")
             if key.writesIn != nil {
-                Text("What you say is written in this language. The pill's tag says so while you speak.")
+                Text("What you say is written in this language.")
             }
         }
     }
@@ -227,7 +227,7 @@ struct QuickFixRow: View {
             set: { model.setProofreadQuickFix($0) }
         )) {
             Text("Quick fix")
-            Text("The shortcut puts the corrections straight back, without the panel. The menu bar icon shows how it goes, and ⌘Z in the app brings back what you wrote.")
+            Text("Puts the corrections straight back, without the panel. ⌘Z undoes it.")
         }
     }
 }
@@ -279,7 +279,7 @@ struct ModifierKeyRow: View {
         } label: {
             Text(keysLabel)
             if isRecording {
-                Text("Hold Control, Option or Command, one or more together, then let go. Esc stops.")
+                Text("Hold Control, Option or Command, then let go. Esc stops.")
             }
         }
     }

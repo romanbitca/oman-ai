@@ -46,7 +46,7 @@ struct AccessSettingsView: View {
                 }
                 permissionRow(
                     title: "Screen Recording",
-                    detail: "Only needed when you include the screen.",
+                    detail: "Only needed to include the screen and for meeting pictures.",
                     isGranted: model.isScreenCaptureGranted
                 ) {
                     model.requestScreenCapture()
@@ -54,7 +54,7 @@ struct AccessSettingsView: View {
                 permissionRow(
                     title: "Microphone",
                     detail: model.microphoneAccess == .denied
-                        ? "Turn on OmanAI in System Settings, under Privacy & Security, then Microphone."
+                        ? "Turn it on in System Settings, Privacy & Security, Microphone."
                         : "Only needed when you dictate or record a meeting.",
                     isGranted: model.microphoneAccess == .granted
                 ) {
@@ -69,7 +69,7 @@ struct AccessSettingsView: View {
                     }
                 } label: {
                     Text("System Audio Recording")
-                    Text("Records the call's side of a meeting. macOS asks at the first recording; it's under Screen & System Audio Recording.")
+                    Text("Records the call's side of a meeting. macOS asks the first time.")
                 }
             }
         }

@@ -56,16 +56,22 @@ struct MeetingsSettingsView: View {
                 }
             } label: {
                 Text("Transcribe")
-                Text(
-                    "Live shows the text during the call and uses more of the Mac's power. The sound is deleted "
-                        + "once the text is saved."
-                )
+                Text("Live shows the text during the call and uses more power.")
+            }
+            if !Self.canRecord {
+                SettingsError(text: "Recording meetings needs macOS 14.4 or later.")
             }
             if let error = model.preferencesError {
                 SettingsError(text: error)
             }
         } header: {
             partPicker
+        } footer: {
+            Text(
+                "Works in Google Meet and Teams in the browser, and in the Zoom, Teams, Slack, FaceTime and Webex "
+                    + "apps. Parakeet writes the text on this Mac, in English, after a 465 MB download. The sound is "
+                    + "deleted once its text is saved."
+            )
         }
 
         Section("Screen pictures") {
@@ -74,13 +80,8 @@ struct MeetingsSettingsView: View {
                     Text(timing.displayName).tag(timing)
                 }
             } label: {
-                Text("Screen pictures")
-                Text(
-                    "Pictures of the call's window while something with text is on it, such as slides. With the "
-                        + "browser extension, in Google Meet only while a screen is shared; when you share a window "
-                        + "or tab in Meet or Teams, that window or tab, never your whole screen. Their text is read "
-                        + "on this Mac, and chat and Claude Code can use it."
-                )
+                Text("Take pictures")
+                Text("Slides and shared screens, read as text on this Mac.")
             }
             Picker(selection: model.preference(\.meetingPictureKeeping)) {
                 ForEach(MeetingPictureKeeping.allCases) { keeping in
@@ -88,7 +89,7 @@ struct MeetingsSettingsView: View {
                 }
             } label: {
                 Text("Keep pictures")
-                Text("Older pictures are deleted and their text stays. Pictures never leave this Mac.")
+                Text("Older pictures are deleted. Their text stays.")
             }
             .disabled(model.preferences.meetingPictures == .off)
             if model.preferences.meetingPictures != .off, !model.isScreenCaptureGranted {
@@ -96,31 +97,21 @@ struct MeetingsSettingsView: View {
                     Button("Allow…") { model.requestScreenCapture() }
                 } label: {
                     Text("Screen Recording")
-                    Text("Pictures need Screen Recording, which the Screen chip also uses.")
+                    Text("Pictures need it, as the Screen chip does.")
                 }
             }
-        }
-
-        Section {
-            if !Self.canRecord {
-                SettingsError(text: "Recording meetings needs macOS 14.4 or later.")
-            }
+        } footer: {
             Text(
-                "OmanAI notices calls in Google Meet and Microsoft Teams in the browser, and in the Zoom, Teams, "
-                    + "Slack, FaceTime and Webex apps. Parakeet writes what was said on this Mac, in English: a "
-                    + "465 MB download for the first meeting. The first recording asks macOS to let OmanAI record "
-                    + "the call's sound. Only the text is kept."
+                "Pictures never leave this Mac, but chat can send their text to Claude. When you share a window or "
+                    + "tab in Meet or Teams, only that is pictured, never your whole screen."
             )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var callStartDetail: String {
         switch model.preferences.meetingCallStart {
-        case .ask: "A small window in the corner offers to record. It goes away when the call ends."
-        case .recordRightAway: "Recording starts by itself and stops when the call ends. A small window says so."
+        case .ask: "A small window in the corner offers to record."
+        case .recordRightAway: "Recording starts by itself. A small window says so."
         case .doNothing: "Record from the panel or OmanAI's window when you want to."
         }
     }
@@ -149,20 +140,19 @@ struct MeetingsSettingsView: View {
             }
         } header: {
             partPicker
+        } footer: {
+            if model.meetingCalendar != nil {
+                Text("Meeting names, guests and Coming Up come from your calendar.")
+            }
         }
 
-        Section("Who is speaking") {
-            ChromeExtensionRow()
-        }
+        ChromeExtensionSection()
     }
 
     private var menuBarDetail: String {
         switch model.preferences.meetingMenuBar {
-        case .titleAndTime, .timeOnly:
-            "An item beside OmanAI's icon says when your next call today starts, from Google Calendar, and how long a "
-                + "recording has run. Click it for today's calls and Record."
-        case .off:
-            "No item beside OmanAI's icon. While a meeting is recorded, OmanAI's icon shows for how long."
+        case .titleAndTime, .timeOnly: "Beside OmanAI's icon: when your next call today starts."
+        case .off: "While a meeting is recorded, OmanAI's icon shows for how long."
         }
     }
 
@@ -180,10 +170,7 @@ struct MeetingsSettingsView: View {
                 }
             } label: {
                 Text("Chat model")
-                Text(
-                    "Answers questions about one meeting from its transcript, through your Anthropic API key. "
-                        + "A question about an hour-long meeting costs about a fifth of a cent on Haiku."
-                )
+                Text("Answers questions about one meeting, through your API key.")
             }
             if let error = model.preferencesError {
                 SettingsError(text: error)
@@ -193,9 +180,11 @@ struct MeetingsSettingsView: View {
                 partPicker
                 Text("Chat")
             }
+        } footer: {
+            Text("A question about an hour-long meeting costs about a fifth of a cent on Haiku.")
         }
 
-        Section("Export") {
+        Section {
             Picker(selection: Binding(
                 get: { model.preferences.meetingExport },
                 set: { scope in model.setMeetingExport { $0.meetingExport = scope } }
@@ -205,11 +194,7 @@ struct MeetingsSettingsView: View {
                 }
             } label: {
                 Text("Export transcripts")
-                Text(
-                    "Each transcript is written as a Markdown file once it's ready, without its chat. A folder of "
-                        + "OmanAI's becomes a folder there. To have them in Google Drive, choose the folder Google "
-                        + "Drive keeps on this Mac."
-                )
+                Text("A Markdown file for each transcript, once it's ready.")
             }
             if model.preferences.meetingExport != .off {
                 LabeledContent("Folder") {
@@ -239,16 +224,18 @@ struct MeetingsSettingsView: View {
                     ))
                 }
             }
+        } header: {
+            Text("Export")
+        } footer: {
+            if model.preferences.meetingExport != .off {
+                Text("For Google Drive, choose the folder Google Drive keeps on this Mac.")
+            }
         }
 
-        Section("Claude Code access") {
+        Section {
             Toggle(isOn: model.preference(\.meetingClaudeAccess)) {
                 Text("Let Claude Code read meetings")
-                Text(
-                    "Claude Code can list, search and read your transcripts, to summarize them or answer about "
-                        + "them. It can't change or delete anything, and nothing leaves this Mac but what Claude Code "
-                        + "sends to Claude."
-                )
+                Text("It can list, search and read transcripts. It can't change anything.")
             }
             if model.preferences.meetingClaudeAccess {
                 LabeledContent("Add it to Claude Code") {
@@ -274,6 +261,10 @@ struct MeetingsSettingsView: View {
                     }
                 }
             }
+        } header: {
+            Text("Claude Code access")
+        } footer: {
+            Text("Nothing leaves this Mac but what Claude Code sends to Claude.")
         }
     }
 

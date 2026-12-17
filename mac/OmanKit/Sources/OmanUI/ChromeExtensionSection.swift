@@ -18,17 +18,22 @@ enum ChromeExtensionState: Equatable {
 
     func detail(now: Date = Date()) -> String {
         switch self {
-        case .notInstalled:
-            "Not installed. It puts names on Speaker 1, 2, 3 in Google Meet and Teams on the web, and tells OmanAI "
-                + "when a screen is shared."
+        case .notInstalled: "Not installed."
+        case .waitingToLoad: "Set up. The browser still has to load it."
+        case .installed(let lastHeard): "Installed, last heard from \(Self.relative(lastHeard, now: now))."
+        }
+    }
+
+    /// Under the row: what the extension does, or how to finish loading it.
+    var footer: String {
+        switch self {
+        case .notInstalled, .installed:
+            "Puts names on Speaker 1, 2, 3 in Google Meet and Teams on the web, and tells OmanAI when a screen is "
+                + "shared. Nothing leaves this Mac."
         case .waitingToLoad:
             "To finish, open the browser's Extensions page, turn on Developer mode, click Load unpacked and choose "
                 + "the Chrome Extension folder Finder shows. In Firefox, open about:debugging, This Firefox, Load "
                 + "Temporary Add-on, and choose manifest.json in the Firefox Extension folder."
-        case .installed(let lastHeard):
-            "Installed, last heard from \(Self.relative(lastHeard, now: now)). It puts names on Speaker 1, 2, 3 in "
-                + "Google Meet and Teams on the web, and tells OmanAI when a screen is shared. Nothing leaves this "
-                + "Mac."
         }
     }
 
@@ -48,9 +53,10 @@ enum ChromeExtensionState: Equatable {
     }
 }
 
-/// Settings › Meetings › Chrome extension: writes the helper's manifest for the Chromium browsers on this Mac, copies
-/// the extension where it can be loaded by hand, and shows it in Finder beside the browser's Extensions page.
-struct ChromeExtensionRow: View {
+/// Settings › Meetings › Calendar & Names › Who is speaking: writes the helper's manifest for the Chromium
+/// browsers on this Mac, copies the extension where it can be loaded by hand, and shows it in Finder beside the
+/// browser's Extensions page.
+struct ChromeExtensionSection: View {
     @State private var state = ChromeExtensionState.notInstalled
     @State private var problem: String?
 
@@ -58,21 +64,28 @@ struct ChromeExtensionRow: View {
     private let log = MeetSpeechLog.standard
 
     var body: some View {
-        LabeledContent {
-            Button(state.button) { act() }
-        } label: {
-            Text("Chrome extension")
-            Text(state.detail())
-        }
-        .task {
-            // The extension says hello as soon as it's loaded, so the row turns to Installed while Settings is open.
-            while !Task.isCancelled {
-                state = .of(isSetUp: setup.isSetUp, lastHeard: log.lastHeard())
-                try? await Task.sleep(for: .seconds(2))
+        Section {
+            LabeledContent {
+                Button(state.button) { act() }
+            } label: {
+                Text("Chrome extension")
+                Text(state.detail())
             }
-        }
-        if let problem {
-            SettingsError(text: problem)
+            .task {
+                // The extension says hello as soon as it's loaded, so the row turns to Installed while Settings
+                // is open.
+                while !Task.isCancelled {
+                    state = .of(isSetUp: setup.isSetUp, lastHeard: log.lastHeard())
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            }
+            if let problem {
+                SettingsError(text: problem)
+            }
+        } header: {
+            Text("Who is speaking")
+        } footer: {
+            Text(state.footer)
         }
     }
 

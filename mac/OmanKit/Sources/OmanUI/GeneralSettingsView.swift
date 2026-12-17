@@ -82,7 +82,7 @@ struct GeneralSettingsView: View {
                     }
                 } label: {
                     Text("OmanAI")
-                    Text("\(version). Open source, free to use and change under the MIT license.")
+                    Text("\(version). Open source under the MIT license.")
                 }
                 LabeledContent {
                     Button("Quit") { NSApp.terminate(nil) }

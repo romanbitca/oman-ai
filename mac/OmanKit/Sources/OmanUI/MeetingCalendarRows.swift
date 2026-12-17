@@ -2,8 +2,8 @@
 import OmanCore
 import SwiftUI
 
-/// The Google Calendar rows of Settings › Meetings › Calendar & Names, board 8: Google Calendar names recordings after
-/// their events, keeps who was invited and lists the calls coming up. Signing in opens Google's page.
+/// The Google Calendar rows of Settings › Meetings › Calendar & Names: Google Calendar names recordings after their
+/// events, keeps who was invited and lists the calls coming up. Signing in opens Google's page.
 struct MeetingCalendarRows: View {
     let model: SettingsViewModel
     let calendar: MeetingCalendarController
@@ -39,12 +39,9 @@ struct MeetingCalendarRows: View {
 
     private var detail: String {
         if calendar.isSigningIn { return "Finish signing in on Google's page." }
-        guard let account = calendar.account else {
-            return "Sign in to name recordings after their events, keep who was invited, and see the calls coming up. "
-                + "OmanAI only reads your calendar."
-        }
+        guard let account = calendar.account else { return "Not signed in. OmanAI only reads your calendar." }
         let who = account.email.map { "Signed in as \($0)." } ?? "Signed in."
-        return who + " Names, guests and Coming Up come from here."
+        return who + " OmanAI only reads it."
     }
 
     private var chosenIDs: Set<String> {

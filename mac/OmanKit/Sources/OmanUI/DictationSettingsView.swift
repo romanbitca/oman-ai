@@ -59,7 +59,7 @@ struct DictationSettingsView: View {
                     Text("Every language").tag(false)
                 } label: {
                     Text("Automatic listens for")
-                    Text("Your languages are the ones in Language & Region, in System Settings. Whisper settles on one of them in the first seconds.")
+                    Text("Your languages are set in System Settings, Language & Region.")
                 }
             }
             if chosen == .apple, case .needsDownload = model.dictationStatus {
@@ -80,11 +80,11 @@ struct DictationSettingsView: View {
                 }
             } label: {
                 Text("Free the memory")
-                Text("A model kept in memory starts at once. macOS looks after Apple's itself.")
+                Text("A model kept in memory starts at once. Apple's is up to macOS.")
             }
             Toggle(isOn: model.preference(\.showsModelSwitch)) {
                 Text("Switch models and languages from the pill")
-                Text("A chip after the seconds shows the model and the language listening. Click it to listen in another language, or with another model you have downloaded. For a minute after the words go in, another model can hear them again.")
+                Text("A chip in the pill shows the model and language. Click it to switch.")
             }
             if let error = model.dictationError {
                 SettingsError(text: error)
@@ -173,7 +173,7 @@ struct DictationSettingsView: View {
                 }
             }
         } footer: {
-            Text("Words a model may not know. When it hears something close, it writes them your way. Add several at once with commas between them. A book marks a word learned from a fix; point at a word to see what was heard.")
+            Text("When a model hears something close, it writes these your way. Separate several with commas.")
         }
         Section {
             Picker(selection: model.preference(\.learnsFromFixes)) {
@@ -182,20 +182,22 @@ struct DictationSettingsView: View {
                 }
             } label: {
                 Text("Learn from my fixes")
-                Text("For a minute after your words go in, OmanAI reads the field around them. Change a word there to a close spelling, such as Tony to Toni, and the pill offers to learn it. Nothing is kept or sent.")
+                Text("Fix a word right after dictating, and the pill offers to learn it.")
             }
             Toggle(isOn: model.preference(\.writingKeepsYourWords)) {
                 Text("Proofread, Rewrite and Tidy keep these spellings")
-                Text("Your words that are in a text are named to the model, which never corrects them.")
+                Text("Your words in the text are named to the model, so it keeps them.")
             }
             LabeledContent {
                 Button("Paste a List\u{2026}") { pastesList = true }
             } label: {
                 Text("Add many words")
-                Text("From another app: one to a line, or what a model hears and how to write it.")
+                Text("One to a line, from another app.")
             }
         } header: {
             Text("Learning")
+        } footer: {
+            Text("To see a fix, OmanAI reads the field for a minute after your words go in. Nothing is kept or sent.")
         }
         .sheet(isPresented: $pastesList) {
             PasteWordList(model: model) { pastesList = false }
@@ -209,7 +211,7 @@ struct DictationSettingsView: View {
         Section {
             Toggle(isOn: model.preference(\.tidiesDictation)) {
                 Text("Tidy what I say")
-                Text("Takes out false starts, keeps what you meant when you correct yourself, follows \u{201C}new paragraph\u{201D}, makes spoken lists into lists and punctuates, in the style the panel uses in each app. Your wording stays.")
+                Text("Takes out false starts, punctuates, and makes spoken lists into lists.")
             }
             if model.preferences.tidiesDictation {
                 Picker(selection: model.preference(\.tidyEngine)) {
@@ -222,7 +224,7 @@ struct DictationSettingsView: View {
                 }
                 Toggle(isOn: model.preference(\.showsTidyBeforeInsert)) {
                     Text("Show the tidy before it goes in")
-                    Text("The tidied words wait in the pill, with what changed marked, for Put in or As said.")
+                    Text("It waits in the pill for Put in or As said.")
                 }
             }
         } header: {
@@ -231,7 +233,7 @@ struct DictationSettingsView: View {
             if model.preferences.tidiesDictation, let reason = model.tidyUnavailableReason {
                 Text(reason)
             } else {
-                Text("Over your words in the pill, choose As said, As written or one of your styles. Each app keeps its choice, and terminals start on As said. For a few seconds after the words go in, As said puts back exactly what you said.")
+                Text("Over your words in the pill, choose As said, As written or one of your styles. Each app keeps its choice.")
             }
         }
         Section {
@@ -241,7 +243,7 @@ struct DictationSettingsView: View {
             }
             Toggle(isOn: model.preference(\.addsSpaceAfterDictation)) {
                 Text("Add a space after")
-                Text("So the next words you type or say don't run into these.")
+                Text("So the next words don't run into these.")
             }
             Picker(selection: model.preference(\.dictationSubmit)) {
                 ForEach(DictationSubmit.allCases) { submit in
@@ -249,7 +251,7 @@ struct DictationSettingsView: View {
                 }
             } label: {
                 Text("Then press")
-                Text("Sends a message in apps where Return or ⌘Return sends, once your words are in.")
+                Text("Sends a message in apps where Return sends.")
             }
         } header: {
             Text("When your words go in")
@@ -272,7 +274,7 @@ struct DictationSettingsView: View {
                 }
             } label: {
                 Text("Microphone")
-                Text("While the one chosen here isn't connected, the one in System Settings listens.")
+                Text("When it isn't connected, the one in System Settings listens.")
             }
             if model.microphoneAccess != .granted {
                 LabeledContent {
@@ -293,7 +295,7 @@ struct DictationSettingsView: View {
             }
             Toggle(isOn: model.preference(\.mutesAudioWhileDictating)) {
                 Text("Mute the Mac while you dictate")
-                Text("Music and videos go quiet while you speak, and come back when you finish.")
+                Text("Music and videos go quiet while you speak.")
             }
         }
     }

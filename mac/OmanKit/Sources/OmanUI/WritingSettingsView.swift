@@ -32,11 +32,9 @@ struct WritingSettingsView: View {
                 }
             } footer: {
                 if model.selectedModel.isLocal {
-                    Text(
-                        "Apple's model runs on this Mac for free. It can't see the screen, only a few of your style messages fit, and it may not match your voice as closely as Claude."
-                    )
+                    Text("Runs on this Mac for free. It can't see the screen and may not match your voice as closely as Claude.")
                 } else {
-                    Text("Proofread, Describe your change and your own actions always take the time to think, whatever is chosen here.")
+                    Text("Proofread, Describe your change and your own actions always take time to think.")
                 }
             }
 

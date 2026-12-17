@@ -27,10 +27,9 @@ struct SpendingSettingsView: View {
     }
 
     private var note: String {
-        let counted = "A fix is a text OmanAI wrote that you put back into an app with Replace or Insert, with any "
-            + "model. Fixes are counted from version 0.4.1 on. Money is estimated from the tokens Anthropic reports "
-            + "for each Claude request, at list prices; Apple's on-device model is free. Only OmanAI on this "
-            + "\(Platform.deviceName) is counted, and never the text itself."
+        let counted = "A fix is a text OmanAI wrote that you put back with Replace or Insert. Money is estimated at "
+            + "list prices from the tokens Anthropic reports; Apple's model is free. Only this \(Platform.deviceName) "
+            + "is counted, never the text itself."
         return model.spending.hasEntries ? counted : "Nothing yet. " + counted
     }
 

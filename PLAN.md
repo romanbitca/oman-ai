@@ -359,7 +359,7 @@ Acceptance:
 - A choice made elsewhere while Settings is open, such as the model in the dictation pill, stays after the next change in Settings
 - Opening OmanAI's window reads nothing when nothing changed, and never reads every kept row on the main thread
 - Moving the pointer over the Dictations list, and typing in a search, doesn't stall the window with thousands of dictations kept
-- Settings › Meetings is in three parts, Dictation has a Tidy part, and the panel's switches are in Writing; each part fits the window
+- Settings › Meetings is in three parts, Dictation has a Tidy part, and the panel's switches are in Writing; each part of Meetings fits the window, and so does each part of Dictation but Model, whose list of speech models scrolls
 - Each Settings row has a title and at most one line under it
 - A meeting's page and the recording page redraw only what changed
 - A long dictation with Parakeet Ultra reads only the end that is still changing, and the transcript of an hour-long call is written as fast as before or faster

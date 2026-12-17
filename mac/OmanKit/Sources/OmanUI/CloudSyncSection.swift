@@ -10,12 +10,7 @@ struct CloudSyncSection: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { sync.isOn }, set: { sync.setOn($0) })) {
-                Text("Sync with iCloud")
-                #if os(macOS)
-                Text(Self.explanation)
-                #endif
-            }
+            Toggle("Sync with iCloud", isOn: Binding(get: { sync.isOn }, set: { sync.setOn($0) }))
             if sync.isOn {
                 LabeledContent {
                     Button("Sync Now") { sync.syncNow() }
@@ -27,9 +22,7 @@ struct CloudSyncSection: View {
         } header: {
             Text("iCloud")
         } footer: {
-            #if os(iOS)
             Text(Self.explanation)
-            #endif
         }
     }
 }

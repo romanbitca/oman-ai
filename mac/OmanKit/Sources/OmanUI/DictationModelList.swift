@@ -38,7 +38,7 @@ struct DictationModelList: View {
                 }
             } footer: {
                 if group == DictationModel.Group.allCases.last {
-                    Text("Every model runs on this Mac, so what you say never leaves it. Your transcripts are in OmanAI's window: right-click the wave in the menu bar and choose Open OmanAI.")
+                    Text("Every model runs on this Mac, so what you say never leaves it.")
                 }
             }
         }

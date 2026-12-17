@@ -97,7 +97,7 @@ struct MobileSettingsScreen: View {
                     }
                 }
             } footer: {
-                Text("\(model.preferences.quality.detail) Proofread, Describe your change and your own actions always take the time to think, whatever is chosen here.")
+                Text("\(model.preferences.quality.detail) Proofread, Describe your change and your own actions always take time to think.")
             }
         }
         Section {

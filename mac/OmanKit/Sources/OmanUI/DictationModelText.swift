@@ -13,7 +13,7 @@ extension DictationModel.Group {
     var explanation: String {
         switch self {
         case .live: "Your words appear while you speak."
-        case .accurate: "Your words follow a moment later, read again as you go, which makes them more accurate."
+        case .accurate: "Your words follow a moment later, read again to be more accurate."
         #if os(macOS)
         case .small: "Smaller downloads, for a Mac short on space."
         #else
