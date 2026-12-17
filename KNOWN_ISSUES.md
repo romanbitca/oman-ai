@@ -4,6 +4,17 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — A long meeting's transcript scrolled with a lag (fixed in 0.4.27)
+
+- The maintainer found scrolling laggy in the transcript of a 20-minute Meet call: 101 turns and 36 screen pictures, a page about 9,300 points tall. The transcript lies on one white card, `meetingSheet()`, which was clipped to its rounded corners and cast a shadow from everything on it
+- To clip it, AppKit put each text view and picture on the card in a layer of its own as tall as the card: 36 layers taller than 2,000 points, against 4 without the card, and the card's shadow was an 852 × 9,312 point layer with no path. With the shadow but no clip, 83 layers got a shadow of their own. Core Animation draws layers that clip to rounded corners, and shadows without a path, off screen first, in WindowServer, again in each frame of a scroll
+- Fix: the card's shape alone casts the shadow, behind what lies on it, and nothing is clipped. What lies on each card keeps clear of its corners, so it looks the same. 4 tall layers and 3 shadows are left. Don't clip or shadow a view that holds a long list again
+- How it was found: a temporary test on the maintainer's Mac scrolled a copy of the call's shape (with invented words) in a window off screen at 1,500 points a second, in 21 runs with one part of the page switched off at a time: the card, its clip, its shadow, text selection, pictures, hover, tooltips, menus, the chat panel. OmanAI's main thread did the same work in all of them (p50 about 2 ms a step, p90 about 6 ms); only a VStack in place of the LazyVStack made it much worse. In a release build, one run with the fix had no late steps, against 7 and 17 in two runs without it
+- Not measured on screen: how busy the GPU and WindowServer are while it scrolls
+- The Dictation page's list (HomeTranscripts.swift) and Recent (HomeRecent.swift) clip long content and cast a shadow over it too; not changed
+
+---
+
 ## 2026-12-17 — The window showed no meetings after OmanAI started (0.4.18 to 0.4.25, fixed in 0.4.26)
 
 - Since 0.4.18 the window reads off the main thread with `HomeViewModel.refresh()`, which reads the transcripts and Home's numbers but left the meetings list to `meetingsChanged()`, which only a change to the meetings starts. After OmanAI started, the Meetings page showed "0 meetings" and no folders, and Recent no meetings, until a meeting was recorded or changed. The maintainer saw it after updating to 0.4.25; their 6 meetings, turns and folder were in the database all along

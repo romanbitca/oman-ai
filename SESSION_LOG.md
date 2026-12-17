@@ -4,6 +4,15 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.27: a long meeting's transcript scrolls more smoothly
+
+- Branch `claude/project-thread-f42gjq`, from `main` at 31b645a (the menu bar's meeting item, also in 0.4.27)
+- The maintainer found the transcript of a 20-minute Meet call laggy to scroll. A temporary test on their Mac scrolled a copy of that meeting's shape (101 turns, 36 pictures, invented words) off screen, in 21 runs with parts of the page switched off one at a time. The cause was the card under the transcript: its clip and shadow made AppKit put 36 layers as tall as the transcript under the text. See KNOWN_ISSUES.md
+- Fix: `meetingSheet()` draws the shadow from the card's shape alone and clips nothing. Same look: what lies on each card keeps clear of its corners
+- On the maintainer's Mac (macOS 27): 1,142 tests pass and the app builds, with no new warning. Not measured on screen
+
+---
+
 ## 2026-12-17 — 0.4.26: the meetings list after OmanAI starts
 
 - Branch `claude/project-thread-pf7r9j`, from `main` at 5cbe3ec (0.4.25)
