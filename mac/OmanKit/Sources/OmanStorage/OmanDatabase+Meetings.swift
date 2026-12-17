@@ -121,6 +121,26 @@ extension OmanDatabase: MeetingStore {
         }
     }
 
+    public func speakerNamesByMeeting() throws -> [UUID: [String]] {
+        try writer.read { db in
+            // Each speaker once, by when they first spoke.
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT meeting_id, speaker, MIN(start_seconds) AS first FROM meeting_turns
+                    GROUP BY meeting_id, speaker ORDER BY meeting_id, first
+                    """
+            )
+            var names: [UUID: [String]] = [:]
+            for row in rows {
+                let speaker = MeetingSpeaker(rawValue: row["speaker"])
+                guard speaker.isNamed else { continue }
+                names[try Self.uuid(from: row["meeting_id"]), default: []].append(speaker.name)
+            }
+            return names
+        }
+    }
+
     public func meetingFolders() throws -> [MeetingFolder] {
         try writer.read { db in
             let rows = try Row.fetchAll(db, sql: "SELECT id, name, created_at FROM meeting_folders ORDER BY created_at, rowid")

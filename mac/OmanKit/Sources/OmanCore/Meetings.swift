@@ -316,6 +316,9 @@ public protocol MeetingStore: Sendable {
     func deleteMeetingFolder(id: UUID) throws
     /// How long the person and everyone together talked in each meeting that has turns, for the window's numbers.
     func talkByMeeting() throws -> [UUID: MeetingTalk]
+    /// The people the call named as speakers in each meeting, in the order they first spoke, for the lists. You,
+    /// Others and the numbered voices are left out, and so are meetings with none.
+    func speakerNamesByMeeting() throws -> [UUID: [String]]
 }
 
 extension MeetingStore {
@@ -327,6 +330,16 @@ extension MeetingStore {
             if !turns.isEmpty { talk[meeting.id] = MeetingTalk.of(turns) }
         }
         return talk
+    }
+
+    /// Reads each meeting's turns. The database reads only the speakers, in one query.
+    public func speakerNamesByMeeting() throws -> [UUID: [String]] {
+        var names: [UUID: [String]] = [:]
+        for meeting in try meetings() {
+            let named = MeetingSpeaker.namedInOrder(try turns(ofMeeting: meeting.id))
+            if !named.isEmpty { names[meeting.id] = named }
+        }
+        return names
     }
 }
 

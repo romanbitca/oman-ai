@@ -85,6 +85,20 @@ public final class HomeViewModel {
     private(set) var shownTranscripts: [SavedDictation] = []
     /// Every transcript that matches the search, day by day, for the Dictations page.
     private(set) var allDays: [Day] = []
+    /// What Home's Recent lists. Choosing again starts from the first few.
+    var recentKind = HomeRecentKind.all {
+        didSet {
+            guard recentKind != oldValue else { return }
+            shownCount = pageSize
+            listRecent()
+        }
+    }
+    /// Everything Home's Recent lists, newest first, day by day.
+    private(set) var recentAllDays: [HomeRecentDay] = []
+    /// How many dictations and meetings Home's Recent lists in all.
+    private(set) var recentTotal = 0
+    /// Who was in each meeting, for its row.
+    var meetingPeople: [UUID: [String]] = [:]
     private(set) var history: DictationHistory = .all
     var error: String?
     var copiedID: UUID?
@@ -243,6 +257,21 @@ public final class HomeViewModel {
         return days
     }
 
+    /// The drawn part of Home's Recent, day by day: the first of `recentAllDays`, without writing a heading again.
+    var recentDays: [HomeRecentDay] {
+        var left = shownCount
+        var days: [HomeRecentDay] = []
+        for day in recentAllDays where left > 0 {
+            let items = Array(day.items.prefix(left))
+            days.append(HomeRecentDay(title: day.title, items: items))
+            left -= items.count
+        }
+        return days
+    }
+
+    /// How many more Show More would reveal in Home's Recent.
+    var recentHidden: Int { max(recentTotal - shownCount, 0) }
+
     /// The days the stretch on show covers, such as "14 – 20 December", or since when it counts for All time.
     var periodRange: String? {
         let interval: DateInterval?
@@ -291,6 +320,18 @@ public final class HomeViewModel {
         let days = Self.byDay(shown, date: \.date, now: now, calendar: calendar).map { Day(title: $0.title, items: $0.items) }
         if shown != shownTranscripts { shownTranscripts = shown }
         if days != allDays { allDays = days }
+        listRecent()
+    }
+
+    /// Puts the dictations and meetings Home's Recent lists under their days, without the search, which Home hasn't.
+    /// Done when either list or the choice changes, never while the list is drawn.
+    func listRecent() {
+        let items = HomeRecentList.items(dictations: transcripts, meetings: meetings, kind: recentKind)
+        let days = Self.byDay(items, date: \.date, now: now, calendar: calendar).map {
+            HomeRecentDay(title: $0.title, items: $0.items)
+        }
+        if days != recentAllDays { recentAllDays = days }
+        if items.count != recentTotal { recentTotal = items.count }
     }
 
     // MARK: Reading

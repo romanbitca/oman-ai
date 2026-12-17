@@ -122,6 +122,25 @@ struct HomeTranscripts: View {
                 let isHovered = hovered == dictation.id
                 // The line between two rows goes while either is under the pointer, so the highlight stands alone.
                 let above = index > 0 ? day.items[index - 1].id : nil
+                // On the Mac, the same row as Home's Recent; the phone keeps its own.
+                #if os(macOS)
+                HomeDictationRow(
+                    dictation: dictation,
+                    timeWidth: timeWidth,
+                    appURL: model.appURL(named: dictation.appName),
+                    isHovered: isHovered,
+                    isCopied: model.copiedID == dictation.id,
+                    isExpanded: model.expanded.contains(dictation.id),
+                    showsLine: index > 0 && !isHovered && hovered != above,
+                    copy: { model.copy(dictation) },
+                    toggle: { model.toggleExpanded(dictation.id) },
+                    delete: { model.delete(id: dictation.id) }
+                )
+                .equatable()
+                .onHover { inside in
+                    if inside { hovered = dictation.id } else if hovered == dictation.id { hovered = nil }
+                }
+                #else
                 HomeTranscriptRow(
                     dictation: dictation,
                     timeWidth: timeWidth,
@@ -138,6 +157,7 @@ struct HomeTranscripts: View {
                 .onHover { inside in
                     if inside { hovered = dictation.id } else if hovered == dictation.id { hovered = nil }
                 }
+                #endif
             }
         }
     }
@@ -252,6 +272,7 @@ struct HomeTranscripts: View {
     }
 }
 
+#if os(iOS)
 /// One transcript. It is drawn again only when what it shows changed, not each time the pointer moves along the list.
 private struct HomeTranscriptRow: View, Equatable {
     let dictation: SavedDictation
@@ -366,6 +387,8 @@ private struct HomeTranscriptRow: View, Equatable {
         .accessibilityAction(named: "Copy", copy)
     }
 }
+
+#endif
 
 /// The search field over the transcripts: a capsule in the page's own look.
 struct HomeSearchField: View {

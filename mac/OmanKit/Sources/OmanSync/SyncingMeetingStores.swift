@@ -37,6 +37,7 @@ public final class SyncingMeetingStores: MeetingStore, MeetingChatStore, Meeting
     public func meetingIDs(saying text: String) throws -> Set<UUID> { try meetingStore.meetingIDs(saying: text) }
     public func meetingFolders() throws -> [MeetingFolder] { try meetingStore.meetingFolders() }
     public func talkByMeeting() throws -> [UUID: MeetingTalk] { try meetingStore.talkByMeeting() }
+    public func speakerNamesByMeeting() throws -> [UUID: [String]] { try meetingStore.speakerNamesByMeeting() }
 
     public func saveMeeting(_ meeting: Meeting) throws {
         let before = try? meetingStore.meeting(id: meeting.id)
@@ -78,6 +79,7 @@ public final class SyncingMeetingStores: MeetingStore, MeetingChatStore, Meeting
     // MARK: People
 
     public func people(ofMeeting id: UUID) throws -> [CalendarPerson] { try peopleStore?.people(ofMeeting: id) ?? [] }
+    public func peopleByMeeting() throws -> [UUID: [CalendarPerson]] { try peopleStore?.peopleByMeeting() ?? [:] }
 
     public func setPeople(_ people: [CalendarPerson], ofMeeting id: UUID) throws {
         guard let peopleStore else { return }

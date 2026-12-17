@@ -12,8 +12,9 @@ private final class FakeApp {
     var pasted: [String?] = []
 }
 
+/// The limit is long because it only has to not run out: GitHub's Mac once stalled the test process for 7 seconds.
 @MainActor
-private func eventually(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
+private func eventually(timeout: Duration = .seconds(15), _ condition: () -> Bool) async -> Bool {
     let deadline = ContinuousClock.now.advanced(by: timeout)
     while ContinuousClock.now < deadline {
         if condition() { return true }

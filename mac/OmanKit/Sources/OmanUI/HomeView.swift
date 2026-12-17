@@ -4,13 +4,14 @@ import OmanCore
 import SwiftUI
 
 /// The Home page of OmanAI's window: dictation and meetings side by side for a stretch of time, four numbers from
-/// both, the year at a glance, and the recent dictations.
+/// both, the year at a glance, and the newest of both in one list.
 struct HomeView: View {
     @Bindable var model: HomeViewModel
     /// Week, Month and All Time sit beside the title when the toolbar holds the pages' tabs, and in the toolbar
     /// otherwise.
     var showsPeriodChips = true
     @State private var metric = HomeSummary.MapMetric.words
+    @State private var naming: MeetingNaming?
     var calendar = Calendar.current
     /// For drawing the window as it looks with the pointer on the line, on today's square and on a transcript.
     var showsPointer = false
@@ -59,11 +60,11 @@ struct HomeView: View {
                 )
                 .padding(.top, HomeMetrics.gap)
 
-                HomeTranscripts(
-                    model: model, title: "Recent Dictations",
-                    pointingAt: showsPointer ? model.transcripts.dropFirst().first?.id : nil
+                HomeRecent(
+                    model: model, naming: $naming,
+                    pointingAt: showsPointer ? model.recentAllDays.first?.items.dropFirst().first?.id : nil
                 )
-                    .padding(.top, 22)
+                .padding(.top, 22)
             }
             .padding(.horizontal, HomeMetrics.sideMargin)
             .padding(.top, 6)
@@ -73,6 +74,7 @@ struct HomeView: View {
         }
         .foregroundStyle(HomePalette.ink)
         .background(HomePalette.page)
+        .meetingNaming($naming, model: model)
         .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in
             model.refresh()
         }

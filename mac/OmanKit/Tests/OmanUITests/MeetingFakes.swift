@@ -398,6 +398,10 @@ final class FakeMeetingPeople: MeetingPeopleStore, @unchecked Sendable {
     func setPeople(_ people: [CalendarPerson], ofMeeting id: UUID) throws {
         lock.withLock { stored[id] = people }
     }
+
+    func peopleByMeeting() throws -> [UUID: [CalendarPerson]] {
+        lock.withLock { stored.filter { !$0.value.isEmpty } }
+    }
 }
 
 /// Meet's speech, given as times from the recording's start (written as seconds since 1970).

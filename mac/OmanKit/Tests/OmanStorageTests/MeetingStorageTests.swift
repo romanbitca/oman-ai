@@ -131,6 +131,29 @@ import Testing
         }
         #expect(talk == byTurns)
     }
+
+    @Test func theNamedSpeakersOfEachMeetingAreReadInTheOrderTheyFirstSpoke() throws {
+        let database = try OmanDatabase.inMemory()
+        let named = meeting("Design review", at: 5_000)
+        let unnamed = meeting("Stand-up", at: 1_000)
+        try database.saveMeeting(named)
+        try database.saveMeeting(unnamed)
+        try database.setTurns([
+            MeetingTurn(start: 0, end: 10, speaker: .you, text: "Hello."),
+            MeetingTurn(start: 10, end: 20, speaker: MeetingSpeaker(rawValue: "Theo Park"), text: "Hi."),
+            MeetingTurn(start: 20, end: 30, speaker: .speaker(2), text: "Morning."),
+            MeetingTurn(start: 30, end: 40, speaker: MeetingSpeaker(rawValue: "Dana Kim"), text: "Shall we start?"),
+            MeetingTurn(start: 40, end: 50, speaker: MeetingSpeaker(rawValue: "Theo Park"), text: "Yes."),
+        ], ofMeeting: named.id)
+        try database.setTurns([
+            MeetingTurn(start: 0, end: 10, speaker: .others, text: "Morning."),
+        ], ofMeeting: unnamed.id)
+
+        let names = try database.speakerNamesByMeeting()
+        #expect(names == [named.id: ["Theo Park", "Dana Kim"]])
+        // The same as reading each meeting's turns.
+        #expect(names[named.id] == MeetingSpeaker.namedInOrder(try database.turns(ofMeeting: named.id)))
+    }
 }
 
 @Suite struct MeetingChatStorageTests {

@@ -136,6 +136,8 @@ public protocol MeetingPeopleStore: Sendable {
     func people(ofMeeting id: UUID) throws -> [CalendarPerson]
     /// Puts these people in place of the meeting's.
     func setPeople(_ people: [CalendarPerson], ofMeeting id: UUID) throws
+    /// Every meeting's people at once, each in the calendar's order, for the lists. Meetings with none are left out.
+    func peopleByMeeting() throws -> [UUID: [CalendarPerson]]
 }
 
 /// What naming meetings from the calendar needs.

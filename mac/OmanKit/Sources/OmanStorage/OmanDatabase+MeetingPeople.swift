@@ -13,6 +13,19 @@ extension OmanDatabase: MeetingPeopleStore {
         }
     }
 
+    public func peopleByMeeting() throws -> [UUID: [CalendarPerson]] {
+        try writer.read { db in
+            var people: [UUID: [CalendarPerson]] = [:]
+            for row in try Row.fetchAll(
+                db, sql: "SELECT meeting_id, name, email FROM meeting_people ORDER BY meeting_id, position"
+            ) {
+                people[try Self.uuid(from: row["meeting_id"]), default: []]
+                    .append(CalendarPerson(name: row["name"], email: row["email"]))
+            }
+            return people
+        }
+    }
+
     public func setPeople(_ people: [CalendarPerson], ofMeeting id: UUID) throws {
         try writer.write { db in
             try db.execute(sql: "DELETE FROM meeting_people WHERE meeting_id = ?", arguments: [id.uuidString])

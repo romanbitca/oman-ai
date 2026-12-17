@@ -4,6 +4,13 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — A release's tests can fail on a stalled GitHub Mac
+
+- 0.4.19's release check failed once in three `ClipboardRouteTests` (`eventually { app.pastes == 1 }`), then passed when run again with no change. The test process had stalled for about 7 seconds: dozens of tests that take milliseconds took 9.4 s, so a wait limited to 5 s ran out before the paste began. The limit is 15 s now; it only has to not run out
+- Twice before that, GitHub had no macOS arm64 runner for the check job, which is cancelled after 15 minutes with nothing built. Running the failed jobs again (`gh api -X POST repos/romanbitca/oman-ai/actions/runs/<id>/rerun-failed-jobs`) is the fix for both
+
+---
+
 ## 2026-12-17 — Home with dictation and meetings (W30 step 1): what the Mac check found
 
 Drawn off screen on the maintainer's Mac (macOS 27.3) with invented data, at 900 and 700 points, light and dark.

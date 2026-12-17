@@ -71,6 +71,7 @@ extension HomeViewModel {
         }
         if shown != shownMeetings { shownMeetings = shown }
         if days != meetingDays { meetingDays = days }
+        listRecent()
     }
 
     /// How many meetings a folder holds, or how many there are in all with nil.
@@ -127,6 +128,11 @@ extension HomeViewModel {
         guard let store = services.meetings?.store else { return }
         meetings = try store.meetings()
         folders = try store.meetingFolders()
+        let people = HomeRecentList.people(
+            invited: (try? services.calendar?.people.peopleByMeeting()) ?? [:],
+            speakers: (try? store.speakerNamesByMeeting()) ?? [:]
+        )
+        if people != meetingPeople { meetingPeople = people }
         if let folder = meetingFolder, !folders.contains(where: { $0.id == folder }) {
             meetingFolder = nil
         }

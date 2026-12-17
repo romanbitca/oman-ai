@@ -43,8 +43,8 @@ struct GeneralSettingsView: View {
                         Text("The last \(count)").tag(count)
                     }
                 } label: {
-                    Text("Dictations shown")
-                    Text("The newest first. Show More under them adds as many again.")
+                    Text("Shown in Recent")
+                    Text("On Home, the newest first. Show More under them adds as many again.")
                 }
             }
 

@@ -1094,3 +1094,10 @@ Step 1, Home for both:
 - **Home's numbers are read again when a meeting ends, moves or is deleted,** off the main thread, as after a dictation.
 - **Home's recent dictations stay as they are until step 2,** which makes them one list with the meetings, without a search.
 - **The iPhone's Home doesn't change.**
+
+Step 2, Recent for both:
+- **Home's Recent is one list of dictations and meetings,** newest first, day by day, with All, Dictations and Meetings beside its heading. It shows as many as Settings › General › Shown in Recent says (once Dictations shown), with Show More and "5 of 40" under the card. Choosing All, Dictations or Meetings starts again from the first few. Home has no search; the Dictation page and the Meetings list keep theirs in their headings.
+- **A dictation and a meeting have one row:** the time, the app's badge, one line of words or the meeting's name, and a place kept free at the end of every row for Copy, which shows under the pointer as a small button with its symbol, so nothing moves. Copy copies a dictation's words or a meeting's transcript. A click shows all of a dictation, as before, and opens a meeting. Open in Write joins Copy in that place in step 3.
+- **A meeting's line is its name, how long it ran and who was there,** such as "56 min · Dana Kim, Theo Park". Two names fit; more are counted, "6 people". The people are those invited, from its Google Calendar event, else the names the call gave its speakers, in the order they first spoke. Its folder shows as a chip; a meeting in no folder shows none until step 5 suggests one. One being recorded says "Recording now" in red, one still being written "Writing the transcript…", and one that failed "No transcript".
+- **Every meeting's people and named speakers are read in one query each** when the meetings are read, not one meeting at a time.
+- **The Dictation page's rows are the same rows on the Mac,** one line until clicked. The iPhone's rows don't change.

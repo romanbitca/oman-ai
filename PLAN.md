@@ -378,13 +378,19 @@ Steps:
 5. A suggested folder for a meeting, from its calendar series, its people or its name, only ever suggested; Settings › Meetings can turn it off
 6. Your words correct meeting transcripts as they correct dictations
 
-Step 1 is in 0.4.19.
+Step 1 is in 0.4.19, step 2 in 0.4.20.
 
 Acceptance (step 1):
 - Home shows the stretch's words and time in meetings side by side, with the next call from Google Calendar
 - You Spoke and Top Folder follow the meetings of the stretch; a meeting counts once it ends
 - The year map counts minutes in meetings
 - The Dictation page shows its four tiles for the stretch chosen, over every transcript
+
+Acceptance (step 2):
+- Home's Recent lists dictations and meetings together, newest first, or only one of them
+- A meeting's row says how long it ran and who was there, and shows its folder; a click opens it
+- Copy shows in the same place on every row, and nothing moves when it does
+- Home has no search
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 

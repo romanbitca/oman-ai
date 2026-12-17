@@ -28,6 +28,19 @@ import Testing
         #expect(try database.people(ofMeeting: meeting.id) == [sam])
     }
 
+    @Test func everyMeetingsPeopleAreReadAtOnceInTheCalendarsOrder() throws {
+        let database = try OmanDatabase.inMemory()
+        let pricing = meeting()
+        let alone = Meeting(title: "Focus", startedAt: Date(timeIntervalSince1970: 1_797_350_000), app: .mac)
+        try database.saveMeeting(pricing)
+        try database.saveMeeting(alone)
+        try database.setPeople([sam, dana], ofMeeting: pricing.id)
+
+        let people = try database.peopleByMeeting()
+        #expect(people == [pricing.id: [sam, dana]])
+        #expect(people[pricing.id] == (try database.people(ofMeeting: pricing.id)))
+    }
+
     @Test func peopleGoWithTheirMeeting() throws {
         let database = try OmanDatabase.inMemory()
         let meeting = meeting()

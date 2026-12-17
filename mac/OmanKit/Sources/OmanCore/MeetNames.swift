@@ -44,6 +44,16 @@ extension MeetingSpeaker {
     /// Whether this is a person the call named, not You, Others or a numbered voice.
     public var isNamed: Bool { self != .you && self != .others && number == nil }
 
+    /// The names of the people who spoke in these turns, in the order they first spoke, each once.
+    public static func namedInOrder(_ turns: [MeetingTurn]) -> [String] {
+        var seen = Set<MeetingSpeaker>()
+        var names: [String] = []
+        for turn in turns.sorted(by: { $0.start < $1.start }) where turn.speaker.isNamed {
+            if seen.insert(turn.speaker).inserted { names.append(turn.speaker.name) }
+        }
+        return names
+    }
+
     /// The speaker a name typed on the meeting page means: Others and Speaker 2 when those words are typed, else a
     /// person by the name as typed. Nil for an empty name, and for You, which is only ever the microphone.
     public static func typed(_ text: String) -> MeetingSpeaker? {
