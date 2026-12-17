@@ -237,6 +237,28 @@ import Testing
         #expect(harness.base.system.copied.last?.hasSuffix("[00:01] You: Hello.\n\n[00:03] Others: Hi there.") == true)
     }
 
+    @Test func theTranscriptWritesThePersonsWordsTheirWay() async throws {
+        let harness = MeetingHarness()
+        try harness.setPreferences {
+            $0.dictationWords = ["Kubernetes", "Toni"]
+            $0.dictationWordNotes = ["Toni": DictationWordNote(heardAs: ["Tony"], learned: true)]
+        }
+        harness.transcriber.setWords(
+            you: [TimedWord("Tony,", start: 1, end: 1.3), TimedWord("the", start: 1.4, end: 1.5),
+                  TimedWord("Kubernets", start: 1.6, end: 2), TimedWord("plan.", start: 2.1, end: 2.4)],
+            others: [TimedWord("Cubernetes?", start: 5, end: 5.6)]
+        )
+        let controller = harness.makeController()
+        controller.start()
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        let id = try #require(controller.recording?.id)
+        await controller.stop()
+        #expect(await eventually { (try? harness.store.meeting(id: id))?.state == .ready })
+        // A close spelling starting with another letter is left as it was heard.
+        #expect(try harness.store.turns(ofMeeting: id).map(\.text) == ["Toni, the Kubernetes plan.", "Cubernetes?"])
+    }
+
     @Test func withRecordRightAwayTheRecordingStopsWhenTheCallEnds() async throws {
         let harness = MeetingHarness()
         try harness.setPreferences { $0.meetingCallStart = .recordRightAway }

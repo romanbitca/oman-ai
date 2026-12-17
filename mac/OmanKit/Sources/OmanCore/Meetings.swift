@@ -232,6 +232,17 @@ public enum MeetingTurns {
         }
     }
 
+    /// The turns with the person's own words, such as names, written their way, as a dictation writes them: what a
+    /// model wrote for one before, or a close spelling of it. Anyone's turns, since anyone can say them.
+    public static func spelling(_ turns: [MeetingTurn], words: [String], heard: [String: [String]]) -> [MeetingTurn] {
+        guard words.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return turns }
+        return turns.map { turn in
+            var turn = turn
+            turn.text = DictationText.applying(words, heard: heard, to: turn.text)
+            return turn
+        }
+    }
+
     static func turns(of words: [TimedWord], speaker: MeetingSpeaker) -> [MeetingTurn] {
         var turns: [MeetingTurn] = []
         var current: [TimedWord] = []

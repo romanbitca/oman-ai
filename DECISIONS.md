@@ -1134,6 +1134,13 @@ Step 5, a suggested folder:
 - **Settings › Meetings › Transcripts has Suggest folders, on at first.** Off, nothing is suggested, and Unfiled keeps the pop-up and Move.
 - **Not built:** suggestions on the iPhone, and filing by itself with Undo, which choice 4a left for later.
 
+Step 6, Your words in meeting transcripts:
+- **A meeting's transcript writes the words of Your words the person's way, as a dictation does:** what a model wrote for one before, learned from a fix or pasted as "heard → written", and a close spelling of a word of five letters or more that starts with the same letter. In everyone's turns, since anyone on the call can say a name.
+- **It happens once, when the transcript is written,** after the names from the call's page, and again when Try Again writes a transcript that failed. Transcripts written before, and words added later, change nothing already written.
+- **Live text during the call stays as the model hears it;** the transcript written at the end replaces it. Spelling it every few seconds would go over the whole call so far each time.
+- **The words are written off the main thread,** and a word whose length or first letter rules out a close spelling is passed over before the edit distance is worked out. The results are the same as before: on 20,000 made-up texts the two ways wrote the same. An hour of talk, about 9,000 words, with 50 words of the person's took 1.8 s instead of 33 s, in a debug build in the cloud.
+- **Settings › Dictation › Words says so:** "When a model hears something close, in a dictation or a meeting's transcript, it writes these your way."
+
 ## 2026-12-17 — How a recording shows in the menu bar, and when it stops
 
 During a call, the maintainer asked to choose how the red recording sign in the menu bar looks: without the time, with the time alone, or not at all, picked from small pictures. Right after the call they asked for the recording to stop by itself once the call ends, "for example, after 10 seconds". The details below are the assistant's.

@@ -570,6 +570,12 @@ public final class MeetingsController {
             if let meeting, !speech.isEmpty {
                 turns = MeetNames.apply(speech, to: turns, startedAt: meeting.startedAt)
             }
+            turns = await Self.spelling(turns, preferences)
+            // Deleted while the words were spelled: as above.
+            guard try parts.store.meeting(id: id) != nil else {
+                parts.recorder.deleteSound(of: id)
+                return
+            }
             try parts.store.setTurns(turns, ofMeeting: id)
             change(id) { meeting in
                 meeting.state = .ready
@@ -594,6 +600,17 @@ public final class MeetingsController {
         }
         let delay = preferences.modelUnloadDelay.seconds
         Task { [services] in await services.speech?.unloadModels(after: delay) }
+    }
+
+    /// The turns with the person's own words written their way, as in a dictation, off the main thread: an hour of
+    /// talk holds thousands of words.
+    nonisolated private static func spelling(_ turns: [MeetingTurn], _ preferences: AppPreferences) async -> [MeetingTurn] {
+        let words = preferences.dictationWords
+        guard !words.isEmpty else { return turns }
+        let heard = preferences.dictationHeardAs
+        return await Task.detached(priority: .userInitiated) {
+            MeetingTurns.spelling(turns, words: words, heard: heard)
+        }.value
     }
 
     /// The voices in the call's side, or none without a split or when it fails.

@@ -119,6 +119,12 @@ public enum DictationText {
                 for word in words {
                     let target = normalized(word)
                     guard !target.isEmpty else { continue }
+                    // Only the same letters, or a spelling of five letters or more that starts the same and is
+                    // within a fifth of its length, can score 0.8: the rest are left without working out the
+                    // distance, which a meeting's thousands of words would make slow.
+                    guard joined == target || (target.count >= 5 && joined.first == target.first
+                        && abs(joined.count - target.count) * 5 <= max(joined.count, target.count))
+                    else { continue }
                     let score = similarity(joined, target)
                     let isClose = target.count >= 5 && joined.first == target.first && score >= 0.8
                     if joined == target || isClose, score > (best?.score ?? 0) {

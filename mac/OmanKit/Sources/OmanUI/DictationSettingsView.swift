@@ -173,7 +173,8 @@ struct DictationSettingsView: View {
                 }
             }
         } footer: {
-            Text("When a model hears something close, it writes these your way. Separate several with commas.")
+            Text("When a model hears something close, in a dictation or a meeting's transcript, it writes these your "
+                + "way. Separate several with commas.")
         }
         Section {
             Picker(selection: model.preference(\.learnsFromFixes)) {
