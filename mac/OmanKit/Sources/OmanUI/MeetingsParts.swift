@@ -170,25 +170,47 @@ extension MeetingHeading where Extra == EmptyView {
     }
 }
 
-/// The folder a meeting is in, to choose another.
+/// The folder a meeting is in, to choose another. A pop-up is as wide as its longest name, so a long one is cut
+/// to 180 points rather than pushing the meeting's details out of the heading.
 private struct MeetingFolderPicker: View {
     let model: HomeViewModel
     let meeting: Meeting
 
     var body: some View {
-        Picker("Folder", selection: Binding(
-            get: { meeting.folderID },
-            set: { model.moveMeeting(meeting.id, to: $0) }
-        )) {
-            Label("Unfiled", systemImage: "tray").tag(UUID?.none)
-            ForEach(model.folders) { folder in
-                Label(folder.name, systemImage: "folder").tag(UUID?.some(folder.id))
+        CappedWidth(maxWidth: 180) {
+            Picker("Folder", selection: Binding(
+                get: { meeting.folderID },
+                set: { model.moveMeeting(meeting.id, to: $0) }
+            )) {
+                Label("Unfiled", systemImage: "tray").tag(UUID?.none)
+                ForEach(model.folders) { folder in
+                    Label(folder.name, systemImage: "folder").tag(UUID?.some(folder.id))
+                }
             }
+            .pickerStyle(.menu)
+            .labelsHidden()
         }
-        .pickerStyle(.menu)
-        .labelsHidden()
-        .fixedSize()
         .help("The meeting's folder")
+    }
+}
+
+/// Its one view at its natural width, up to `maxWidth`, whatever room it is offered; past that it gets `maxWidth`,
+/// where text in it ends in "…".
+struct CappedWidth: Layout {
+    var maxWidth: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let width = min(view.sizeThatFits(.unspecified).width, maxWidth)
+        let height = view.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: bounds.origin, anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+        )
     }
 }
 
