@@ -369,7 +369,7 @@ Checked on the maintainer's Mac with tests, timings and Settings drawn off the s
 
 ## W30: Dictation and meetings together [DONE 2026-12-17]
 
-The maintainer asked for the app to show how dictation and meetings work together, with a place to proofread and explain a text, a better meetings list and folders, and a folder proposed for each meeting (2026-12-17). They approved the drawings and picked the recommended option of each choice. Built in six steps, each released on its own. See DECISIONS.md, 2026-12-17.
+The maintainer asked for the app to show how dictation and meetings work together, with a place to proofread and explain a text, a better meetings list and folders, and a folder proposed for each meeting (2026-12-17). They approved the drawings and picked the recommended option of each choice. Built in six steps; steps 1 to 3 were released one by one, steps 4 to 6 together. See DECISIONS.md, 2026-12-17.
 
 Steps:
 1. Home shows both: a Dictation card and a Meetings card, You Spoke and Top Folder, Meetings on the year map; the Dictations page is the Dictation page, with Time Saved, Fixes, Your English and Where You Dictate
@@ -379,7 +379,7 @@ Steps:
 5. A suggested folder for a meeting, from its calendar series, its people or its name, only ever suggested; Settings › Meetings can turn it off
 6. Your words correct meeting transcripts as they correct dictations
 
-Step 1 is in 0.4.19, step 2 in 0.4.20, step 3 in 0.4.21, step 4 in 0.4.23, step 5 in 0.4.24, step 6 in 0.4.25.
+Step 1 is in 0.4.19, step 2 in 0.4.20, step 3 in 0.4.21, steps 4 to 6 in 0.4.25.
 
 Acceptance (step 1):
 - Home shows the stretch's words and time in meetings side by side, with the next call from Google Calendar
