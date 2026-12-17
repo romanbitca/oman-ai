@@ -74,7 +74,7 @@ struct MeetingsSettingsView: View {
             )
         }
 
-        Section("Screen pictures") {
+        Section {
             Picker(selection: model.preference(\.meetingPictures)) {
                 ForEach(MeetingPictureTiming.allCases) { timing in
                     Text(timing.displayName).tag(timing)
@@ -100,6 +100,8 @@ struct MeetingsSettingsView: View {
                     Text("Pictures need it, as the Screen chip does.")
                 }
             }
+        } header: {
+            Text("Screen pictures")
         } footer: {
             Text(
                 "Pictures never leave this Mac, but chat can send their text to Claude. When you share a window or "
