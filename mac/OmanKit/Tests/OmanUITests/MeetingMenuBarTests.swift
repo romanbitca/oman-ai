@@ -129,6 +129,10 @@ private func measure(_ text: String) -> CGFloat {
         #expect(MeetingMenuBar.room(itemFrame: item, besideNotch: besideNotch) == 202.5)
         #expect(MeetingMenuBar.room(itemFrame: item, besideNotch: nil) == nil, "No notch, no limit")
         #expect(MeetingMenuBar.room(itemFrame: .zero, besideNotch: besideNotch) == nil, "Not laid out yet")
+        #expect(MeetingMenuBar.room(itemFrame: item, besideNotch: besideNotch, isShown: false) == 0)
+        #expect(MeetingMenuBar.room(itemFrame: .zero, besideNotch: besideNotch, isShown: false) == nil)
+        #expect(MeetingMenuBar.room(itemFrame: item, besideNotch: nil, isShown: false) == 0, "Hidden without a notch")
+        #expect(MeetingMenuBar.room(itemFrame: item, besideNotch: besideNotch, isShown: true) == 202.5)
 
         let next = call("a", "Design sync with the platform team", from: 25, to: 55)
         let named = MeetingMenuBar.Label.next(next, when: .inMinutes(25), showsTitle: true)

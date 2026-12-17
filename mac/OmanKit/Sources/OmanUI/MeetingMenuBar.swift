@@ -156,13 +156,17 @@ public enum MeetingMenuBar {
     }
 
     /// How wide the item may be, in points: from its right edge to the notch, as status items fill the menu bar from
-    /// the right and one that reaches the notch is hidden behind it or the menu bar's overflow. Nil when nothing
-    /// limits it: a screen without a notch, or an item not yet laid out.
+    /// the right and one that reaches the notch is hidden behind it or the menu bar's "«". None for an item macOS
+    /// hides. Nil when nothing limits it: a screen without a notch, or an item not yet laid out.
     /// - Parameters:
     ///   - itemFrame: the item's window, in screen points.
     ///   - besideNotch: the screen's `auxiliaryTopRightArea`, the menu bar's part right of the notch.
-    public static func room(itemFrame: CGRect, besideNotch: CGRect?) -> CGFloat? {
-        guard let besideNotch, itemFrame.width > 0 else { return nil }
+    ///   - isShown: whether macOS shows the item, when that is known. macOS 27 also hides items right of the notch,
+    ///     when the items beside it don't all fit.
+    public static func room(itemFrame: CGRect, besideNotch: CGRect?, isShown: Bool? = nil) -> CGFloat? {
+        guard itemFrame.width > 0 else { return nil }
+        if isShown == false { return 0 }
+        guard let besideNotch else { return nil }
         return itemFrame.maxX - besideNotch.minX
     }
 

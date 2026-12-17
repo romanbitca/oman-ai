@@ -2,6 +2,7 @@ import AppKit
 import Observation
 import OmanCore
 import OmanUI
+import SystemBridge
 
 /// The second item in the menu bar, beside OmanAI's icon: when the next call today starts, or how long a recording
 /// has run. A click lists today's calls, which join on a click, with Record or Stop.
@@ -122,8 +123,10 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
     /// Shows a label, or the next call without its name, or for a recording, hides the item and hands the time to
     /// OmanAI's icon, as the room beside the notch allows. A MacBook's menu bar hides an item that reaches the notch,
     /// and a call's own items, such as Zoom's and the microphone's, push this one there.
-    /// - Parameter measured: whether the menu bar has laid out what was drawn last, so that its room is known.
-    private func show(_ label: MeetingMenuBar.Label, measured: Bool = false) {
+    /// - Parameters:
+    ///   - measured: whether the menu bar has laid out what was drawn last, so that its room is known.
+    ///   - isShown: whether macOS shows what was drawn last, when that is known.
+    private func show(_ label: MeetingMenuBar.Label, measured: Bool = false, isShown: Bool? = nil) {
         guard label != .hidden, let button = statusItem.button else {
             statusItem.isVisible = false
             return
@@ -139,7 +142,7 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
         if measured, let window = button.window, window.frame.width > 0 {
             padding = min(max(window.frame.width - button.intrinsicContentSize.width, 0), 32)
         }
-        let placement = MeetingMenuBar.placement(of: label, room: room()) { candidate in
+        let placement = MeetingMenuBar.placement(of: label, room: room(isShown: isShown)) { candidate in
             draw(candidate, in: button)
             return button.intrinsicContentSize.width + padding
         }
@@ -156,18 +159,25 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
     }
 
     /// The room left of the item's right edge up to the notch, while the item is in the menu bar.
-    private func room() -> CGFloat? {
+    private func room(isShown: Bool?) -> CGFloat? {
         guard statusItem.isVisible, let window = statusItem.button?.window else { return nil }
-        return MeetingMenuBar.room(itemFrame: window.frame, besideNotch: window.screen?.auxiliaryTopRightArea)
+        // macOS moves some of the items it hides off every screen.
+        let onScreen = NSScreen.screens.contains { $0.frame.intersects(window.frame) }
+        return MeetingMenuBar.room(
+            itemFrame: window.frame, besideNotch: window.screen?.auxiliaryTopRightArea, isShown: onScreen ? isShown : false
+        )
     }
 
-    /// Looks again once the menu bar has laid the item out, as only then is its place known.
+    /// Looks again once the menu bar has laid the item out, as only then is its place known, and asks Accessibility
+    /// whether macOS shows it.
     private func measureSoon() {
         measureTask?.cancel()
         measureTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled, let self else { return }
-            self.show(self.label, measured: true)
+            guard !Task.isCancelled, let self, let frame = self.statusItem.button?.window?.frame else { return }
+            let spans = await Task.detached { MenuBarItems.shownSpans() }.value
+            guard !Task.isCancelled else { return }
+            self.show(self.label, measured: true, isShown: spans.map { MenuBarItems.isShown(frame, among: $0) })
         }
     }
 

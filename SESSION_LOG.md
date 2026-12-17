@@ -8,8 +8,10 @@ Date-stamped log of what each work session accomplished.
 
 - Branch `claude/project-thread-x0o5xi`, from `main` at 024c765
 - At the maintainer's request, the installed app was updated through its own updater (0.4.10 to 0.4.15, then 0.4.16, whose publish job had waited for a runner and was run again) and tried with invented content and a solo Zoom call. What worked, what didn't and what was tried: KNOWN_ISSUES.md, 2026-12-17
-- Fixed: screen pictures in Zoom only of its meeting window, and none while the call's app has let go of the microphone; a recording's time with no room beside the notch moves to OmanAI's icon, and a next call's name with no room gives way to its time; More's "⋯" drawn as a character. DECISIONS.md, 2026-12-17
-- On the maintainer's Mac (macOS 27.3): 1,038 tests pass, 3 of them new, and the Mac app builds
+- Fixed: screen pictures in Zoom only of its meeting window, and none while the call's app has let go of the microphone; a recording's time with no room beside the notch, or hidden behind macOS's "«", moves to OmanAI's icon, and a next call's name with no room gives way to its time; More's "⋯" drawn as a character. DECISIONS.md, 2026-12-17
+- Whether macOS shows the meeting item is read from Accessibility (`MenuBarItems` in SystemBridge), as macOS 27 hid it while its frame looked on screen
+- Export Data and Import Data were tried with a backup of the real data, which was then deleted; nothing was imported
+- On the maintainer's Mac (macOS 27.3): 1,040 tests pass, 5 of them new, and the Mac app builds
 
 ---
 
