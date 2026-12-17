@@ -7,9 +7,15 @@ import Foundation
 public struct Rereading: Equatable, Sendable {
     /// Words closer than this to the end of a reading can still change with the next one.
     public static let unsettled: TimeInterval = 8
-    /// A gap this long between two words is a pause, where a reading can start without cutting into a word. The
-    /// model's word ends run a little into the silence after them, so the real pause is longer.
-    public static let pause: TimeInterval = 0.2
+    /// The model's word times leave no gap between words, so the pause after a sentence is looked for in the sound,
+    /// this far either side of where the model ends the sentence. The model times a word's start a little early, so
+    /// the pause often lies in the next word's time.
+    static let reach: TimeInterval = 0.4
+    /// The shortest silence that is a pause.
+    static let window: TimeInterval = 0.1
+    /// Sound is silence when it is this quiet next to the whole reading, as a root mean square: 28 dB quieter. The
+    /// closure of a consonant inside a word, such as the k of "asked", stays louder.
+    static let quiet = 0.04
 
     public let sampleRate: Double
     /// The words settled so far.
@@ -21,14 +27,14 @@ public struct Rereading: Equatable, Sendable {
         self.sampleRate = sampleRate
     }
 
-    /// Takes a reading of `length` samples from `offset`, whose words are timed from there, and gives what to show:
-    /// the settled words, then the rest, the last three as a guess the next reading may change.
-    public mutating func read(_ words: [TimedWord], from offset: Int, length: Int) -> LiveTranscript {
+    /// Takes a reading of `sound`, which starts `offset` samples into the take, with its words timed from there, and
+    /// gives what to show: the settled words, then the rest, the last three as a guess the next reading may change.
+    public mutating func read(_ words: [TimedWord], of sound: ArraySlice<Float>, from offset: Int) -> LiveTranscript {
         var open = words[...]
         // A reading that didn't start where the settled words end can't settle any: its words would be kept twice.
-        if offset == start, let cut = Self.settle(words, heard: Double(length) / sampleRate) {
+        if offset == start, let cut = Self.settle(words, in: sound, sampleRate: sampleRate) {
             settled = LiveTranscript.join(settled, Self.text(of: words.prefix(cut.count)))
-            start = offset + min(Int(cut.next * sampleRate), length)
+            start = offset + min(Int((cut.next * sampleRate).rounded()), sound.count)
             open = words.dropFirst(cut.count)
         }
         let firm = max(open.count - 3, 0)
@@ -43,19 +49,72 @@ public struct Rereading: Equatable, Sendable {
         LiveTranscript.join(settled, Self.text(of: words[...]))
     }
 
-    /// How many of the words to settle, and where in the sound read the next reading starts: in the middle of the
-    /// pause after the last sentence that ended at least `unsettled` seconds before the end. Nil while there is none.
+    /// How many of the words to settle, and where in the sound the next reading starts: in the middle of the pause
+    /// after the last sentence that ended at least `unsettled` seconds before the end. Nil while there is none.
     /// Only a sentence's end settles, so each reading starts a sentence, as the model expects.
-    static func settle(_ words: [TimedWord], heard: TimeInterval) -> (count: Int, next: TimeInterval)? {
+    static func settle(_ words: [TimedWord], in sound: ArraySlice<Float>, sampleRate: Double)
+        -> (count: Int, next: TimeInterval)? {
+        let heard = Double(sound.count) / sampleRate
         let latest = heard - unsettled
         guard latest > 0 else { return nil }
+        var silence: Double?
         for index in words.indices.reversed() where words[index].end <= latest && endsSentence(words[index].text) {
-            let after = index + 1 < words.count ? words[index + 1].start : heard
-            if after - words[index].end >= pause {
-                return (index + 1, (words[index].end + after) / 2)
+            let word = words[index]
+            let limit = index + 1 < words.count ? words[index + 1].end : heard
+            let below = silence ?? quiet * loudness(of: sound)
+            silence = below
+            if let middle = pause(
+                in: sound, from: max(word.start, word.end - reach), to: min(word.end + reach, limit),
+                below: below, sampleRate: sampleRate
+            ) {
+                return (index + 1, middle)
             }
         }
         return nil
+    }
+
+    /// The middle of the longest silence from `from` to `to` seconds into the sound, at least `window` long, where
+    /// silence is no louder than `level`. Nil if there is none.
+    static func pause(
+        in sound: ArraySlice<Float>, from: TimeInterval, to: TimeInterval, below level: Double, sampleRate: Double
+    ) -> TimeInterval? {
+        let size = Int((window * sampleRate).rounded())
+        guard size > 0 else { return nil }
+        let step = max(size / 10, 1)
+        let low = sound.startIndex + max(Int((from * sampleRate).rounded()), 0)
+        let high = sound.startIndex + min(Int((to * sampleRate).rounded()), sound.count)
+        let most = level * level * Double(size)
+        var longest: Range<Int>?
+        var run: Range<Int>?
+        var first = low
+        while first + size <= high {
+            var sum = 0.0
+            for sample in sound[first..<first + size] {
+                sum += Double(sample) * Double(sample)
+            }
+            if sum <= most {
+                let silent = (run?.lowerBound ?? first)..<(first + size)
+                run = silent
+                if silent.count > longest?.count ?? 0 {
+                    longest = silent
+                }
+            } else {
+                run = nil
+            }
+            first += step
+        }
+        guard let longest else { return nil }
+        return Double(longest.lowerBound + longest.count / 2 - sound.startIndex) / sampleRate
+    }
+
+    /// How loud the sound is, as a root mean square.
+    static func loudness(of sound: ArraySlice<Float>) -> Double {
+        guard !sound.isEmpty else { return 0 }
+        var sum = 0.0
+        for sample in sound {
+            sum += Double(sample) * Double(sample)
+        }
+        return (sum / Double(sound.count)).squareRoot()
     }
 
     static func endsSentence(_ word: String) -> Bool {

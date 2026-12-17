@@ -211,7 +211,7 @@ final class RereadingDictationSession: DictationSession, @unchecked Sendable {
         guard speech, fresh >= needed else { return }
         lock.withLock { readSamples = offset + unsettled.count }
         guard let words = try? await read(unsettled), !Task.isCancelled else { return }
-        let live = lock.withLock { rereading.read(words, from: offset, length: unsettled.count) }
+        let live = lock.withLock { rereading.read(words, of: unsettled[...], from: offset) }
         updatesContinuation.yield(.transcript(live))
     }
 
