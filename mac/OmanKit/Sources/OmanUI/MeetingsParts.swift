@@ -7,7 +7,7 @@ import SwiftUI
 struct MeetingTalkTimeView: View {
     let times: [MeetingTalkTime]
 
-    private static let shades = [HomePalette.accent, HomePalette.map3, HomePalette.accentSoft, HomePalette.accentPale]
+    private static let shades = [HomePalette.accent, HomePalette.voice2, HomePalette.voice3, HomePalette.accentPale]
 
     private func shade(_ index: Int) -> Color {
         Self.shades[min(index, Self.shades.count - 1)]

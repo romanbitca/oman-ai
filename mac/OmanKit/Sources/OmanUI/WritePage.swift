@@ -312,17 +312,10 @@ private struct WriteTextColumn: View {
                     .padding(.horizontal, WriteMetrics.inset)
                     .padding(.top, 8)
             }
-            HStack(spacing: 8) {
-                if write.dictation.isAvailable {
-                    dictateButton
-                }
-                Button("Paste") { write.paste() }
-                    .help("Put the clipboard's text here, in place of what is here")
-                Button("Clear") { write.clear() }
-                    .disabled(write.text.isEmpty)
-                    .help("Empty this side")
+            ViewThatFits(in: .horizontal) {
+                textButtons(compact: false)
+                textButtons(compact: true)
             }
-            .buttonStyle(.bordered)
             .padding(.horizontal, WriteMetrics.buttonsInset)
             .padding(.top, 10)
             .padding(.bottom, WriteMetrics.buttonsInset)
@@ -331,6 +324,22 @@ private struct WriteTextColumn: View {
         .onAppear {
             if write.text.isEmpty { isEditing = true }
         }
+    }
+
+    /// Dictate, Paste and Clear; Dictate as its symbol alone when the column is narrow.
+    private func textButtons(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            if write.dictation.isAvailable {
+                dictateButton(compact: compact)
+            }
+            Button("Paste") { write.paste() }
+                .help("Put the clipboard's text here, in place of what is here")
+            Button("Clear") { write.clear() }
+                .disabled(write.text.isEmpty)
+                .help("Empty this side")
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.bordered)
     }
 
     /// How many words, or while dictating, the microphone's level and how long it has listened.
@@ -349,7 +358,7 @@ private struct WriteTextColumn: View {
         }
     }
 
-    private var dictateButton: some View {
+    private func dictateButton(compact: Bool) -> some View {
         let dictation = write.dictation
         return Button {
             dictation.toggle()
@@ -364,7 +373,7 @@ private struct WriteTextColumn: View {
                 Label("Dictate", systemImage: "mic")
             }
         }
-        .labelStyle(.titleAndIcon)
+        .labelStyle(WriteButtonLabelStyle(compact: compact, keepsIcon: true))
         .disabled(dictation.phase == .finishing)
         .help(dictation.isActive ? "Stop dictating. The words stay here." : "Say your text. It goes in after what is here.")
     }
@@ -442,7 +451,7 @@ private struct WriteResultColumn: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, WriteMetrics.inset)
             }
-            .defaultScrollAnchor(.bottom)
+            .modifier(WriteFollowsNewLines())
         } else if write.hasResult {
             ScrollView(.vertical) {
                 resultText
@@ -508,15 +517,17 @@ private struct WriteResultColumn: View {
             if write.isOnlyToRead {
                 copyButton
             } else {
+                // One row as long as it fits, with Try Again as its symbol when room is short. At the narrowest,
+                // Show Original goes over the buttons, which stay level with those under the text.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        resultButtons
-                        Spacer(minLength: 8)
+                    resultRow(compact: false)
+                    resultRow(compact: true)
+                    VStack(alignment: .trailing, spacing: 8) {
                         originalButton
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) { resultButtons }
-                        originalButton
+                        HStack(spacing: 8) {
+                            resultButtons(compact: true)
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
             }
@@ -544,14 +555,25 @@ private struct WriteResultColumn: View {
             .help("Copy the result")
     }
 
-    @ViewBuilder private var resultButtons: some View {
+    private func resultRow(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            resultButtons(compact: compact)
+            Spacer(minLength: 8)
+            originalButton
+        }
+    }
+
+    @ViewBuilder private func resultButtons(compact: Bool) -> some View {
         copyButton
         Button("Replace") { write.replace() }
             .buttonStyle(.bordered)
             .help("Make the result your text, ready for another pass")
-        Button("Try Again") { write.tryAgain() }
-            .buttonStyle(.bordered)
-            .help("Write another version")
+        Button { write.tryAgain() } label: {
+            Label("Try Again", systemImage: "arrow.clockwise")
+                .labelStyle(WriteButtonLabelStyle(compact: compact, keepsIcon: false))
+        }
+        .buttonStyle(.bordered)
+        .help(compact ? "Try Again: write another version" : "Write another version")
     }
 
     @ViewBuilder private var originalButton: some View {
@@ -559,6 +581,38 @@ private struct WriteResultColumn: View {
             Button(write.showsOriginal ? "Hide Original" : "Show Original") { write.toggleOriginal() }
                 .buttonStyle(.link)
                 .help(panel.offersChanges ? "Show the words the proofread replaced" : "Show the text the result was made from")
+        }
+    }
+}
+
+/// A button's words with or without its symbol, or its symbol alone where the row is short of room. VoiceOver reads
+/// the words either way.
+private struct WriteButtonLabelStyle: LabelStyle {
+    let compact: Bool
+    /// Whether the words come with the symbol when there is room, as Dictate's do; Try Again's are words alone.
+    let keepsIcon: Bool
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if compact {
+            Label(configuration).labelStyle(.iconOnly)
+        } else if keepsIcon {
+            Label(configuration).labelStyle(.titleAndIcon)
+        } else {
+            Label(configuration).labelStyle(.titleOnly)
+        }
+    }
+}
+
+/// While a result is written, it starts under the heading, and once it is longer than the pane its newest line stays in
+/// sight. Before macOS 15 it only starts at the top.
+private struct WriteFollowsNewLines: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content
+                .defaultScrollAnchor(.top, for: .alignment)
+                .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        } else {
+            content
         }
     }
 }

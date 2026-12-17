@@ -15,7 +15,7 @@ struct MeetingRecordingLookChoice: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("While recording")
-                Text(onIcon ? "On OmanAI's icon, as Next meeting in the menu bar is off." : "Beside OmanAI's icon.")
+                Text(onIcon ? "Shown on OmanAI's icon while Next meeting in the menu bar is off." : "Shown beside OmanAI's icon.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
