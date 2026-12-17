@@ -73,4 +73,45 @@ import Testing
         #expect(HomeFormat.meetingRowDetail(meeting("Call", minutes: 0, state: .failed), people: [], isRecording: false)
             == "No transcript")
     }
+
+    @Test func aRowInTheMeetingsListNamesWhoWasThere() {
+        let ready = meeting("Design review", minutes: 0)
+        #expect(HomeFormat.meetingPeople([]) == nil)
+        #expect(HomeFormat.meetingPeople(["Priya Nair"]) == "Priya Nair")
+        #expect(HomeFormat.meetingPeople(["Dana Kim", "Theo Park"]) == "Dana Kim, Theo Park")
+        #expect(HomeFormat.meetingPeople(["Maya Lindt", "Jonas Weber", "Sam Ortiz", "Lena Hart", "Omar Diaz"])
+            == "Maya Lindt, Jonas Weber and 3 more")
+        #expect(HomeFormat.meetingPeople(Array(repeating: "Someone", count: 6)) == "6 people")
+        #expect(HomeFormat.meetingListDetail(ready, people: ["Dana Kim"], isRecording: false) == "Dana Kim")
+        // With nobody known, where it was recorded.
+        #expect(HomeFormat.meetingListDetail(ready, people: [], isRecording: false) == "Microsoft Teams")
+        var onThisMac = ready
+        onThisMac.app = .mac
+        #expect(HomeFormat.meetingListDetail(onThisMac, people: [], isRecording: false) == "Recorded on this Mac")
+        #expect(HomeFormat.meetingListDetail(ready, people: ["Dana Kim"], isRecording: true) == "Recording now")
+        #expect(HomeFormat.meetingListDetail(meeting("Call", minutes: 0, state: .failed), people: ["Dana Kim"],
+            isRecording: false) == "No transcript")
+    }
+
+    @Test func aSearchShowsTheWordsFoundWithWhoSaidThem() throws {
+        let dana = MeetingSpeaker(rawValue: "Dana Kim")
+        let short = MeetingTurn(start: 0, end: 4, speaker: dana, text: "Can billing start in February?")
+        let line = try #require(HomeFormat.searchLine(short, matching: " february "))
+        #expect(line == MeetingSearchLine(speaker: "Dana Kim", before: "Can billing start in ", match: "February", after: "?"))
+
+        // A long start is cut at a word, so the words found stay in sight; lines become spaces.
+        let long = MeetingTurn(
+            start: 0, end: 9, speaker: .you,
+            text: "We went through every line of the\nquarterly numbers yesterday and the invoice for Northwind is late."
+        )
+        let cut = try #require(HomeFormat.searchLine(long, matching: "invoice"))
+        #expect(cut.speaker == "You")
+        #expect(cut.before == "…numbers yesterday and the ")
+        #expect(cut.before.count <= HomeFormat.searchLead + 1)
+        #expect(cut.match == "invoice")
+        #expect(cut.after == " for Northwind is late.")
+        #expect(HomeFormat.searchLine(long, matching: "the quarterly")?.before == "…went through every line of ")
+        #expect(HomeFormat.searchLine(long, matching: "refund") == nil)
+        #expect(HomeFormat.searchLine(long, matching: "  ") == nil)
+    }
 }

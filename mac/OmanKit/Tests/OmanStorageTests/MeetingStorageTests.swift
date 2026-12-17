@@ -93,6 +93,62 @@ import Testing
         #expect(try database.meeting(id: pricing.id)?.folderID == nil)
     }
 
+    @Test func searchFindsTheFirstTurnWithTheWordsInEachMeeting() throws {
+        let database = try OmanDatabase.inMemory()
+        let pricing = meeting("Pricing review", at: 5_000)
+        let standUp = meeting("Stand-up", at: 1_000)
+        try database.saveMeeting(pricing)
+        try database.saveMeeting(standUp)
+        let invoice = MeetingTurn(start: 12, end: 15, speaker: MeetingSpeaker(rawValue: "Dana Kim"), text: "The invoice went out.")
+        try database.setTurns(
+            [
+                MeetingTurn(start: 1, end: 2, speaker: .you, text: "Shall we start?"),
+                invoice,
+                MeetingTurn(start: 20, end: 22, speaker: .you, text: "And the second invoice?"),
+            ],
+            ofMeeting: pricing.id
+        )
+        try database.setTurns([MeetingTurn(start: 1, end: 2, speaker: .you, text: "A 40% discount.")], ofMeeting: standUp.id)
+
+        #expect(try database.firstTurns(saying: "INVOICE") == [pricing.id: invoice])
+        #expect(try database.firstTurns(saying: "40%")[standUp.id]?.text == "A 40% discount.")
+        #expect(try database.firstTurns(saying: "4_%").isEmpty)
+        #expect(try database.firstTurns(saying: " ").isEmpty)
+        #expect(Set(try database.firstTurns(saying: "a").keys) == [pricing.id, standUp.id])
+    }
+
+    @Test func foldersComeInTheOrderTheyWereDraggedTo() throws {
+        let database = try OmanDatabase.inMemory()
+        let clients = MeetingFolder(name: "Clients", createdAt: Date(timeIntervalSince1970: 100))
+        let team = MeetingFolder(name: "Team", createdAt: Date(timeIntervalSince1970: 200))
+        let hiring = MeetingFolder(name: "Hiring", createdAt: Date(timeIntervalSince1970: 300))
+        for folder in [clients, team, hiring] { try database.saveMeetingFolder(folder) }
+        let columns = try database.writer.read { db in try db.columns(in: "meeting_folders").map(\.name) }
+        #expect(columns.contains("position"))
+
+        // Hiring dragged to the top.
+        let moved = MeetingFolder.moving(try database.meetingFolders(), from: [2], to: 0)
+        #expect(moved.map(\.name) == ["Hiring", "Clients", "Team"])
+        #expect(moved.map(\.position) == [0, 1, 2])
+        for folder in moved { try database.saveMeetingFolder(folder) }
+        #expect(try database.meetingFolders().map(\.name) == ["Hiring", "Clients", "Team"])
+
+        // A new folder, and one saved without a place, as by an older version on another Mac, come last and keep it.
+        let oneOnOnes = MeetingFolder(name: "1:1s", createdAt: Date(timeIntervalSince1970: 50))
+        try database.saveMeetingFolder(oneOnOnes)
+        var renamed = clients
+        renamed.name = "Customers"
+        try database.saveMeetingFolder(renamed)
+        #expect(try database.meetingFolders().map(\.name) == ["Hiring", "Customers", "Team", "1:1s"])
+
+        // Moving a folder to where it is changes nothing.
+        let folders = try database.meetingFolders()
+        #expect(MeetingFolder.moving(folders, from: [1], to: 1) == folders)
+        #expect(MeetingFolder.moving(folders, from: [1], to: 2) == folders)
+        #expect(MeetingFolder.moving(folders, from: [0], to: 4).map(\.name) == ["Customers", "Team", "1:1s", "Hiring"])
+        #expect(MeetingFolder.moving(folders, from: [0, 2], to: 4).map(\.name) == ["Customers", "1:1s", "Hiring", "Team"])
+    }
+
     @Test func aDeletedMeetingTakesItsTranscriptWithIt() throws {
         let database = try OmanDatabase.inMemory()
         let pricing = meeting("Pricing review", at: 5_000)

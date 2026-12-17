@@ -33,12 +33,14 @@ struct MeetingsPage: View {
 
 // MARK: - The list
 
-/// Every meeting kept, or one folder's, day by day. In the Tabs layout the folders are chips over the list.
+/// Every meeting kept, those in no folder, or one folder's, day by day. In the Tabs layout the shelves are chips over
+/// the list. Select picks several meetings to move, copy or delete together.
 private struct MeetingsList: View {
     @Bindable var model: HomeViewModel
     let layout: HomeLayout
     @Binding var naming: MeetingNaming?
     @State private var hovered: UUID?
+    @State private var targetedChip: MeetingShelf?
 
     var body: some View {
         ScrollView {
@@ -49,12 +51,22 @@ private struct MeetingsList: View {
                         .tracking(-0.4)
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    HomeSearchField(text: $model.search)
-                        .help("Search your meetings, by their names, their app or what was said")
-                    Text(countText)
-                        .font(.system(size: 13))
-                        .monospacedDigit()
-                        .foregroundStyle(HomePalette.soft)
+                    if model.isSelectingMeetings {
+                        MeetingsSelectionBar(model: model, naming: $naming)
+                    } else {
+                        HomeSearchField(text: $model.search)
+                            .help("Search your meetings, by their names, their app or what was said")
+                        Text(countText)
+                            .font(.system(size: 13))
+                            .monospacedDigit()
+                            .foregroundStyle(HomePalette.soft)
+                            .lineLimit(1)
+                            .fixedSize()
+                        Button("Select") { model.selectMeetings() }
+                            .buttonStyle(.bordered)
+                            .disabled(model.shownMeetings.isEmpty)
+                            .help("Select meetings to move, copy or delete them together")
+                    }
                 }
                 if layout == .tabs {
                     folderChips
@@ -77,22 +89,26 @@ private struct MeetingsList: View {
         .task { await model.meetingsController?.calendar?.followComingUp() }
     }
 
-    /// Coming Up shows over All Meetings, not over a folder or a search.
+    /// Coming Up shows over All Meetings, not over a folder, Unfiled or a search.
     private var showsComingUp: Bool {
-        model.meetingFolder == nil && model.appliedSearch.isEmpty
+        model.meetingShelf == .all && model.appliedSearch.isEmpty
     }
 
     private var countText: String {
-        let count = model.meetingCount(in: model.meetingFolder)
+        let count = model.meetingCount(model.meetingShelf)
         return count == 1 ? "1 meeting" : "\(count.formatted()) meetings"
     }
 
     private var folderChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
-                folderChip("All", count: model.meetingCount(in: nil), folder: nil)
+                folderChip("All", shelf: .all)
+                folderChip("Unfiled", shelf: .unfiled)
                 ForEach(model.folders) { folder in
-                    folderChip(folder.name, count: model.meetingCount(in: folder.id), folder: folder.id)
+                    folderChip(folder.name, shelf: .folder(folder.id))
+                        .draggable(MeetingsDrop.folder(folder.id)) {
+                            MeetingDragPreview(title: folder.name, symbol: "folder")
+                        }
                         .contextMenu { MeetingFolderMenuItems(model: model, folder: folder, naming: $naming) }
                 }
                 Button {
@@ -111,23 +127,30 @@ private struct MeetingsList: View {
         }
     }
 
-    private func folderChip(_ title: String, count: Int, folder: UUID?) -> some View {
-        let isOn = model.meetingFolder == folder
+    private func folderChip(_ title: String, shelf: MeetingShelf) -> some View {
+        let isOn = model.meetingShelf == shelf
+        let isTargeted = targetedChip == shelf
         return Button {
-            model.showMeetings(in: folder)
+            model.showMeetings(shelf)
         } label: {
             HStack(spacing: 6) {
                 Text(title).fontWeight(isOn ? .semibold : .regular)
-                Text(count.formatted()).monospacedDigit().foregroundStyle(HomePalette.soft)
+                Text(model.meetingCount(shelf).formatted()).monospacedDigit().foregroundStyle(HomePalette.soft)
             }
             .font(.system(size: 13.5))
             .padding(.horizontal, 12)
             .frame(height: 28)
-            .background(Capsule().fill(isOn ? HomePalette.chip : Color.clear))
+            .background(Capsule().fill(isTargeted ? HomePalette.accentPale : isOn ? HomePalette.chip : Color.clear))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .meetingsDropTarget(shelf, model: model, isTargeted: Binding(
+            get: { targetedChip == shelf },
+            set: { inside in
+                if inside { targetedChip = shelf } else if targetedChip == shelf { targetedChip = nil }
+            }
+        ))
     }
 
     private var sheet: some View {
@@ -149,32 +172,64 @@ private struct MeetingsList: View {
                     .padding(.top, 10)
                     .padding(.bottom, 2)
                 ForEach(Array(day.items.enumerated()), id: \.element.id) { index, meeting in
-                    let isHovered = hovered == meeting.id
-                    let above = index > 0 ? day.items[index - 1].id : nil
-                    MeetingRow(
-                        meeting: meeting,
-                        folderName: model.meetingFolder == nil ? model.folder(meeting.folderID)?.name : nil,
-                        timeWidth: timeWidth,
-                        isRecording: model.meetingsController?.recording?.id == meeting.id,
-                        isHovered: isHovered,
-                        isCopied: model.copiedID == meeting.id,
-                        showsLine: index > 0 && !isHovered && hovered != above,
-                        open: { model.showMeeting(meeting.id) },
-                        copy: { model.copyMeeting(meeting) }
-                    )
-                    .equatable()
-                    .onHover { inside in
-                        if inside { hovered = meeting.id } else if hovered == meeting.id { hovered = nil }
-                    }
-                    .contextMenu {
-                        Button("Open") { model.showMeeting(meeting.id) }
-                        MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
-                    }
+                    row(meeting, at: index, of: day.items, timeWidth: timeWidth)
                 }
             }
         }
         .padding(6)
         .meetingSheet()
+    }
+
+    /// A meeting's row, which knows the rows above and below it in its day: the line between two rows shows only
+    /// where neither is under the pointer or selected, and selected rows that touch join.
+    private func row(_ meeting: Meeting, at index: Int, of items: [Meeting], timeWidth: CGFloat) -> some View {
+        let selected = model.selectedMeetings
+        let above = index > 0 ? items[index - 1].id : nil
+        let below = index + 1 < items.count ? items[index + 1].id : nil
+        let isHovered = hovered == meeting.id
+        let isSelected = selected.contains(meeting.id)
+        let isRecording = model.meetingsController?.recording?.id == meeting.id
+        var detail = MeetingRow.Detail.text(
+            HomeFormat.meetingListDetail(meeting, people: model.meetingPeople[meeting.id] ?? [], isRecording: isRecording)
+        )
+        if let turn = model.meetingLines[meeting.id], let line = HomeFormat.searchLine(turn, matching: model.appliedSearch) {
+            detail = .search(line)
+        }
+        var selection: MeetingRow.Selection?
+        if model.isSelectingMeetings {
+            selection = MeetingRow.Selection(
+                isSelected: isSelected,
+                canSelect: !isRecording,
+                joinsAbove: isSelected && above.map { selected.contains($0) } == true,
+                joinsBelow: isSelected && below.map { selected.contains($0) } == true
+            )
+        }
+        let aboveIsQuiet = above.map { hovered != $0 && !selected.contains($0) } ?? false
+        return MeetingRow(
+            meeting: meeting,
+            detail: detail,
+            folderName: model.meetingShelf == .all ? model.folder(meeting.folderID)?.name : nil,
+            timeWidth: timeWidth,
+            isRecording: isRecording,
+            isHovered: isHovered,
+            isCopied: model.copiedID == meeting.id,
+            selection: selection,
+            showsLine: aboveIsQuiet && !isHovered && !isSelected,
+            open: { model.showMeeting(meeting.id) },
+            copy: { model.copyMeeting(meeting) },
+            toggle: { model.toggleMeeting(meeting.id, extending: $0) }
+        )
+        .equatable()
+        .onHover { inside in
+            if inside { hovered = meeting.id } else if hovered == meeting.id { hovered = nil }
+        }
+        .draggable(MeetingsDrop.meetings(model.draggedMeetings(from: meeting.id))) {
+            MeetingDragPreview(meetings: model.draggedMeetings(from: meeting.id).count, title: meeting.title)
+        }
+        .contextMenu {
+            Button("Open") { model.showMeeting(meeting.id) }
+            MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
+        }
     }
 
     private var emptyText: String {
@@ -188,47 +243,154 @@ private struct MeetingsList: View {
         if !model.appliedSearch.isEmpty {
             return "No meeting has those words."
         }
-        return "No meetings in this folder yet. A meeting's page or its menu moves it here."
+        if model.meetingShelf == .unfiled {
+            return "Every meeting is in a folder."
+        }
+        return "No meetings in this folder yet. Drag a meeting onto the folder, or choose it under Move to Folder in "
+            + "the meeting's menu."
     }
 }
 
-/// One meeting in the list: when it started, its app, its name, its folder, and how long it ran, with Copy under
-/// the pointer. It is drawn again only when one of these changed, not each time the pointer moves along the list.
+/// In place of the search and the count while meetings are selected: how many, Move to, Copy, Delete and Done.
+private struct MeetingsSelectionBar: View {
+    let model: HomeViewModel
+    @Binding var naming: MeetingNaming?
+
+    var body: some View {
+        let count = model.selectedMeetings.count
+        HStack(spacing: 10) {
+            // Without the noun, so the five fit beside a long folder name.
+            Text(count == 0 ? "None selected" : "\(count.formatted()) selected")
+                .font(.system(size: 13))
+                .monospacedDigit()
+                .foregroundStyle(HomePalette.soft)
+                .lineLimit(1)
+                .fixedSize()
+            Menu {
+                ForEach(model.folders) { folder in
+                    Button(folder.name) { model.moveSelectedMeetings(to: folder.id) }
+                }
+                if !model.folders.isEmpty { Divider() }
+                Button("Unfiled") { model.moveSelectedMeetings(to: nil) }
+                Divider()
+                Button("New Folder…") { naming = .newFolderForSelection }
+            } label: {
+                Label("Move to", systemImage: "folder").labelStyle(.titleAndIcon)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.bordered)
+            .fixedSize()
+            .disabled(count == 0)
+            .help("Puts the selected meetings in a folder")
+            Button(model.copiedSelection ? "Copied" : "Copy") { model.copySelectedMeetings() }
+                .buttonStyle(.bordered)
+                .fixedSize()
+                .disabled(!model.canCopySelectedMeetings)
+                .help("Copies the selected meetings' transcripts, oldest first, each with its name, date and times")
+            Button {
+                MeetingsUI.confirmDeleteSelectedMeetings(model: model)
+            } label: {
+                Label("Delete", systemImage: "trash")
+                    .labelStyle(.titleAndIcon)
+                    .foregroundStyle(count == 0 ? Color.secondary : Color.red)
+            }
+            .buttonStyle(.bordered)
+            .fixedSize()
+            .disabled(count == 0)
+            .keyboardShortcut(.delete, modifiers: .command)
+            .help("Deletes the selected meetings and their transcripts")
+            Button("Done") { model.stopSelectingMeetings() }
+                .buttonStyle(.borderedProminent)
+                .fixedSize()
+                .keyboardShortcut(.cancelAction)
+                .help("Stops selecting, and changes nothing")
+        }
+    }
+}
+
+/// What follows the pointer while meetings or a folder are dragged: the name, or how many meetings.
+private struct MeetingDragPreview: View {
+    let title: String
+    let symbol: String
+
+    init(title: String, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
+
+    /// Meetings: the one's name, or how many.
+    init(meetings count: Int, title: String) {
+        self.init(title: count == 1 ? title : "\(count.formatted()) meetings", symbol: "doc.text")
+    }
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(Capsule().fill(HomePalette.card))
+            .overlay(Capsule().strokeBorder(HomePalette.edge, lineWidth: 1))
+    }
+}
+
+/// One meeting in the list: when it started, its app, its name, who was there or the words a search found, its
+/// folder, and how long it ran, with Copy under the pointer in a place kept for it, or the selection's circle there.
+/// It is drawn again only when one of these changed, not each time the pointer moves along the list.
 private struct MeetingRow: View, Equatable {
+    /// The second line: who was there or how far it got, or the turn a search found.
+    enum Detail: Equatable {
+        case text(String)
+        case search(MeetingSearchLine)
+    }
+
+    /// The row while meetings are selected.
+    struct Selection: Equatable {
+        let isSelected: Bool
+        let canSelect: Bool
+        /// Whether the meeting above or below in the same day is selected too, so the two join into one block.
+        let joinsAbove: Bool
+        let joinsBelow: Bool
+    }
+
     let meeting: Meeting
+    let detail: Detail
     let folderName: String?
     let timeWidth: CGFloat
     let isRecording: Bool
     let isHovered: Bool
     let isCopied: Bool
+    /// Nil while meetings aren't selected.
+    let selection: Selection?
     let showsLine: Bool
     let open: () -> Void
     let copy: () -> Void
+    /// Selects the meeting or lets it go; true when Shift is held, to select every meeting from the one clicked last.
+    let toggle: (_ extending: Bool) -> Void
 
-    /// Room for Copy or how long the meeting ran, which lie over this corner of the row, so that nothing moves
-    /// when the pointer comes.
-    private static let cornerWidth: CGFloat = 92
-
-    private var detail: String {
-        if isRecording { return "Recording now" }
-        switch meeting.state {
-        case .recording, .transcribing:
-            return "Writing the transcript…"
-        case .failed:
-            return "No transcript"
-        case .ready:
-            guard let app = meeting.app, app != .mac else { return "Recorded on this Mac" }
-            return app.name
-        }
-    }
+    /// The place kept at the end for Copy or the selection's circle, so that nothing moves when either shows.
+    private static let slotWidth: CGFloat = 26
 
     private var canCopy: Bool { meeting.state == .ready && !isRecording }
 
     /// What the row shows. Its actions are left out: they act on the same meeting.
     nonisolated static func == (lhs: MeetingRow, rhs: MeetingRow) -> Bool {
-        lhs.meeting == rhs.meeting && lhs.folderName == rhs.folderName && lhs.timeWidth == rhs.timeWidth
-            && lhs.isRecording == rhs.isRecording && lhs.isHovered == rhs.isHovered && lhs.isCopied == rhs.isCopied
-            && lhs.showsLine == rhs.showsLine
+        lhs.meeting == rhs.meeting && lhs.detail == rhs.detail && lhs.folderName == rhs.folderName
+            && lhs.timeWidth == rhs.timeWidth && lhs.isRecording == rhs.isRecording && lhs.isHovered == rhs.isHovered
+            && lhs.isCopied == rhs.isCopied && lhs.selection == rhs.selection && lhs.showsLine == rhs.showsLine
+    }
+
+    private var fill: Color {
+        if selection?.isSelected == true { return HomePalette.selectedRow }
+        return isHovered ? HomePalette.hover : .clear
+    }
+
+    private func click() {
+        if selection != nil {
+            toggle(NSEvent.modifierFlags.contains(.shift))
+        } else {
+            open()
+        }
     }
 
     var body: some View {
@@ -243,31 +405,26 @@ private struct MeetingRow: View, Equatable {
                 Text(meeting.title)
                     .font(.system(size: 14.5, weight: .semibold))
                     .lineLimit(1)
-                Text(detail)
+                secondLine
                     .font(.system(size: 12.5))
-                    .foregroundStyle(isRecording || meeting.state == .failed ? Color.red : HomePalette.dim)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let folderName {
                 MeetingFolderChip(name: folderName)
             }
-            Color.clear.frame(width: Self.cornerWidth, height: 1)
+            trailing
+                .frame(minWidth: 64, alignment: .trailing)
+            slot
+                .frame(width: Self.slotWidth, height: Self.slotWidth)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isHovered ? HomePalette.hover : .clear)
-        }
-        .overlay(alignment: .trailing) {
-            Group {
-                if canCopy, isHovered || isCopied {
-                    MeetingCopyButton(isCopied: isCopied, action: copy)
-                } else {
-                    trailing
-                }
-            }
-            .padding(.trailing, 14)
+            MeetingRowShape(
+                radius: 14, joinsAbove: selection?.joinsAbove == true, joinsBelow: selection?.joinsBelow == true
+            )
+            .fill(fill)
         }
         .overlay(alignment: .top) {
             if showsLine {
@@ -275,13 +432,27 @@ private struct MeetingRow: View, Equatable {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture(perform: open)
-        .help("Click to open the transcript")
+        .onTapGesture(perform: click)
+        .help(selection == nil ? "Click to open the transcript" : "Click to select. Shift-click selects every meeting "
+            + "from the one clicked last.")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selection?.isSelected == true ? .isSelected : [])
         // A tap gesture isn't a press to VoiceOver, so without this the row read as a button that did nothing.
-        .accessibilityAction(.default, open)
+        .accessibilityAction(.default, click)
         .accessibilityAction(named: "Copy", copy)
+    }
+
+    @ViewBuilder private var secondLine: some View {
+        switch detail {
+        case .text(let text):
+            Text(text)
+                .foregroundStyle(isRecording || meeting.state == .failed ? Color.red : HomePalette.dim)
+        case .search(let line):
+            let found = Text(line.match).fontWeight(.semibold).foregroundStyle(HomePalette.ink)
+            Text("\(line.speaker): \(line.before)\(found)\(line.after)")
+                .foregroundStyle(HomePalette.dim)
+        }
     }
 
     @ViewBuilder private var trailing: some View {
@@ -296,6 +467,24 @@ private struct MeetingRow: View, Equatable {
                 .font(.system(size: 13))
                 .monospacedDigit()
                 .foregroundStyle(HomePalette.soft)
+                .lineLimit(1)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder private var slot: some View {
+        if let selection {
+            if selection.canSelect {
+                MeetingSelectCheck(
+                    isSelected: selection.isSelected,
+                    label: "Select \(meeting.title)",
+                    help: "Shift-click selects every meeting from the one clicked last"
+                ) {
+                    toggle(NSEvent.modifierFlags.contains(.shift))
+                }
+            }
+        } else if canCopy, isHovered || isCopied {
+            HomeRowCopyButton(isCopied: isCopied, action: copy)
         }
     }
 }

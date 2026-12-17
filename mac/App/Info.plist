@@ -42,5 +42,18 @@
 	<true/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>OmanAI meetings</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.romanbitca.oman.meetings-drop</string>
+		</dict>
+	</array>
 </dict>
 </plist>

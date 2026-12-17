@@ -378,7 +378,7 @@ Steps:
 5. A suggested folder for a meeting, from its calendar series, its people or its name, only ever suggested; Settings › Meetings can turn it off
 6. Your words correct meeting transcripts as they correct dictations
 
-Step 1 is in 0.4.19, step 2 in 0.4.20, step 3 in 0.4.21.
+Step 1 is in 0.4.19, step 2 in 0.4.20, step 3 in 0.4.21, step 4 in 0.4.23.
 
 Acceptance (step 1):
 - Home shows the stretch's words and time in meetings side by side, with the next call from Google Calendar
@@ -397,6 +397,13 @@ Acceptance (step 3):
 - Proofread, Rewrite, Explain and the person's actions run as soon as one is picked, and not while typing
 - The result can be copied, made the text, tried again, or changed by a description, typed or said
 - A dictation's row and a meeting's selected turns open in Write with their words
+
+Acceptance (step 4):
+- A meeting's row in the Meetings list names who was there under its name, with its folder and length on the right
+- Unfiled lists the meetings in no folder, under All Meetings and as a chip with tabs
+- Several meetings can be selected and moved, copied or deleted together; selected rows that touch are one block, there and among a meeting's turns
+- A meeting dragged onto a folder or Unfiled goes there, and folders are dragged into order
+- A search in the Meetings list shows the words found under each meeting
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 

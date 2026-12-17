@@ -495,26 +495,200 @@ import Testing
         #expect(home.folders.map(\.name) == ["Clients"])
         #expect(home.newFolder(named: "   ") == nil)
         home.moveMeeting(pricing.id, to: clients)
-        home.showMeetings(in: clients)
+        home.showMeetings(.folder(clients))
         #expect(home.page == .meetings)
-        #expect(home.sidebarItem == .meetings(folder: clients))
+        #expect(home.sidebarItem == .meetings(.folder(clients)))
         #expect(home.meetingsTitle == "Clients")
         #expect(home.shownMeetings.map(\.title) == ["Pricing review"])
-        #expect(home.meetingCount(in: clients) == 1)
-        #expect(home.meetingCount(in: nil) == 2)
+        #expect(home.meetingCount(.folder(clients)) == 1)
+        #expect(home.meetingCount(.all) == 2)
+        #expect(home.meetingCount(.unfiled) == 1)
 
         home.renameFolder(clients, to: "Customers")
         #expect(home.meetingsTitle == "Customers")
         home.deleteFolder(clients)
         #expect(home.folders.isEmpty)
-        #expect(home.meetingFolder == nil)
+        #expect(home.meetingShelf == .all)
         #expect(home.meetings.first { $0.id == pricing.id }?.folderID == nil)
+        #expect(home.meetingCount(.unfiled) == 2)
 
         home.choose(.page(.dictations))
         #expect(home.page == .dictations)
-        home.choose(.meetings(folder: nil))
+        home.choose(.meetings(.all))
         #expect(home.page == .meetings)
         #expect(home.meetingsTitle == "All Meetings")
+    }
+
+    @Test func unfiledListsTheMeetingsInNoFolder() throws {
+        let harness = MeetingHarness()
+        let pricing = meeting("Pricing review", at: 5_000)
+        let standUp = meeting("Stand-up", at: 1_000, app: .meet)
+        try harness.store.saveMeeting(pricing)
+        try harness.store.saveMeeting(standUp)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        let clients = try #require(home.newFolder(named: "Clients"))
+        home.moveMeeting(pricing.id, to: clients)
+
+        home.choose(.meetings(.unfiled))
+        #expect(home.sidebarItem == .meetings(.unfiled))
+        #expect(home.meetingsTitle == "Unfiled")
+        #expect(home.shownMeetings.map(\.title) == ["Stand-up"])
+        #expect(home.meetingCount(.unfiled) == 1)
+
+        // A meeting whose folder is gone, as when another Mac deleted it, is unfiled.
+        var lost = standUp
+        lost.folderID = UUID()
+        try harness.store.saveMeeting(lost)
+        home.meetingsChanged()
+        #expect(home.shownMeetings.map(\.title) == ["Stand-up"])
+        home.moveMeetings([pricing.id], to: nil)
+        #expect(home.shownMeetings.map(\.title) == ["Pricing review", "Stand-up"])
+    }
+
+    @Test func selectedMeetingsMoveCopyAndDeleteTogether() throws {
+        let harness = MeetingHarness()
+        let first = meeting("Kick-off", at: 1_000)
+        let second = meeting("Stand-up", at: 3_000, app: .meet)
+        let third = meeting("Pricing review", at: 5_000)
+        for item in [first, second, third] { try harness.store.saveMeeting(item) }
+        try harness.store.setTurns([MeetingTurn(start: 1, end: 2, speaker: .you, text: "Hello.")], ofMeeting: first.id)
+        try harness.store.setTurns(
+            [MeetingTurn(start: 3, end: 4, speaker: .others, text: "Forty seats.")], ofMeeting: third.id
+        )
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        home.showMeetings(.all)
+        #expect(home.shownMeetings.map(\.id) == [third.id, second.id, first.id])
+
+        // A click selects only while selecting; Shift selects every meeting in between.
+        home.toggleMeeting(third.id)
+        #expect(home.selectedMeetings.isEmpty)
+        home.selectMeetings()
+        home.toggleMeeting(third.id)
+        home.toggleMeeting(first.id, extending: true)
+        #expect(home.selectedMeetings == [first.id, second.id, third.id])
+        home.toggleMeeting(second.id)
+        #expect(home.selectedMeetings == [first.id, third.id])
+        // A drag from a selected row carries the selection, in the list's order.
+        #expect(home.draggedMeetings(from: first.id) == [third.id, first.id])
+        #expect(home.draggedMeetings(from: second.id) == [second.id])
+
+        // Copy: the transcripts, oldest first, each with its heading. Selecting goes on.
+        #expect(home.canCopySelectedMeetings)
+        home.copySelectedMeetings()
+        let copied = try #require(harness.base.system.copied.last)
+        #expect(copied.hasPrefix("Kick-off\n"))
+        #expect(copied.contains("[00:01] You: Hello.\n\n\nPricing review\n"))
+        #expect(copied.hasSuffix("[00:03] Others: Forty seats."))
+        #expect(home.copiedSelection)
+        #expect(home.isSelectingMeetings)
+
+        // Move to: they move, and selecting stops.
+        let clients = try #require(home.newFolder(named: "Clients"))
+        home.moveSelectedMeetings(to: clients)
+        #expect(!home.isSelectingMeetings)
+        #expect(home.selectedMeetings.isEmpty)
+        #expect(home.meetingCount(.folder(clients)) == 2)
+        #expect(home.meetings.first { $0.id == second.id }?.folderID == nil)
+
+        // A new folder made for the selection holds it.
+        home.selectMeetings()
+        home.toggleMeeting(second.id)
+        home.moveSelectedMeetings(toNewFolderNamed: "Team")
+        let team = try #require(home.folders.first { $0.name == "Team" })
+        #expect(home.meetings.first { $0.id == second.id }?.folderID == team.id)
+        #expect(home.shownMeetings.count == 3)
+
+        // Another shelf lets the selection go.
+        home.selectMeetings()
+        home.toggleMeeting(third.id)
+        home.showMeetings(.unfiled)
+        #expect(!home.isSelectingMeetings)
+        home.showMeetings(.all)
+
+        // Delete: gone with any sound kept of them, and selecting stops.
+        home.selectMeetings()
+        home.toggleMeeting(first.id)
+        home.toggleMeeting(second.id)
+        home.deleteSelectedMeetings()
+        #expect(home.meetings.map(\.id) == [third.id])
+        #expect(Set(harness.recorder.deleted) == [first.id, second.id])
+        #expect(!home.isSelectingMeetings)
+    }
+
+    @Test func meetingsDroppedOnAFolderOrUnfiledMoveThere() throws {
+        let harness = MeetingHarness()
+        let pricing = meeting("Pricing review", at: 5_000)
+        let standUp = meeting("Stand-up", at: 1_000, app: .meet)
+        try harness.store.saveMeeting(pricing)
+        try harness.store.saveMeeting(standUp)
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        let clients = try #require(home.newFolder(named: "Clients"))
+        let team = try #require(home.newFolder(named: "Team"))
+
+        #expect(home.drop([.meetings([pricing.id, standUp.id])], on: .folder(clients)))
+        #expect(home.meetingCount(.folder(clients)) == 2)
+        #expect(home.drop([.meetings([standUp.id])], on: .unfiled))
+        #expect(home.meetingCount(.unfiled) == 1)
+        // Nothing drops on All Meetings, and a folder drops only on another folder, taking its place.
+        #expect(!home.drop([.meetings([pricing.id])], on: .all))
+        #expect(!home.drop([.folder(team)], on: .unfiled))
+        #expect(!home.drop([.folder(team)], on: .folder(team)))
+        #expect(home.drop([.folder(team)], on: .folder(clients)))
+        #expect(home.folders.map(\.name) == ["Team", "Clients"])
+    }
+
+    @Test func foldersStayInTheOrderTheyAreDraggedTo() throws {
+        let harness = MeetingHarness()
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        let clients = try #require(home.newFolder(named: "Clients"))
+        let team = try #require(home.newFolder(named: "Team"))
+        let hiring = try #require(home.newFolder(named: "Hiring"))
+
+        home.moveFolders(from: [2], to: 0)
+        #expect(home.folders.map(\.id) == [hiring, clients, team])
+        home.moveFolder(hiring, toPlaceOf: team)
+        #expect(home.folders.map(\.id) == [clients, team, hiring])
+        home.moveFolder(team, toPlaceOf: clients)
+        #expect(home.folders.map(\.id) == [team, clients, hiring])
+        // Renamed, a folder keeps its place; a new one comes last.
+        home.renameFolder(clients, to: "Customers")
+        #expect(home.folders.map(\.id) == [team, clients, hiring])
+        let oneOnOnes = try #require(home.newFolder(named: "1:1s"))
+        #expect(home.folders.last?.id == oneOnOnes)
+    }
+
+    @Test func searchShowsTheTurnWithTheWordsAndKeepsOnlyListedMeetingsSelected() async throws {
+        let harness = MeetingHarness()
+        let pricing = meeting("Pricing review", at: 5_000)
+        let standUp = meeting("Stand-up", at: 1_000, app: .meet)
+        try harness.store.saveMeeting(pricing)
+        try harness.store.saveMeeting(standUp)
+        let invoice = MeetingTurn(start: 2, end: 4, speaker: .others, text: "The invoice went out.")
+        try harness.store.setTurns(
+            [MeetingTurn(start: 0, end: 1, speaker: .you, text: "Hi."), invoice], ofMeeting: standUp.id
+        )
+        let home = HomeViewModel(services: harness.services)
+        home.searchDelay = .zero
+        home.reload()
+        home.showMeetings(.all)
+        home.selectMeetings()
+        home.toggleMeeting(pricing.id)
+        home.toggleMeeting(standUp.id)
+
+        home.search = "invoice"
+        await home.searchSettled()
+        #expect(home.shownMeetings.map(\.id) == [standUp.id])
+        #expect(home.meetingLines == [standUp.id: invoice])
+        #expect(home.selectedMeetings == [standUp.id])
+        // Found by its name, a meeting shows no line.
+        home.search = "pricing"
+        await home.searchSettled()
+        #expect(home.shownMeetings.map(\.id) == [pricing.id])
+        #expect(home.meetingLines.isEmpty)
     }
 
     @Test func homeCountsTheMeetingsAndReadsThemAgainWhenOneMoves() async throws {
@@ -555,7 +729,7 @@ import Testing
         let home = HomeViewModel(services: harness.services)
         home.searchDelay = .zero
         home.reload()
-        home.showMeetings(in: nil)
+        home.showMeetings(.all)
         home.search = "invoice"
         await home.searchSettled()
         #expect(home.shownMeetings.map(\.id) == [standUp.id])

@@ -85,12 +85,7 @@ extension OmanDatabase: MeetingStore {
     }
 
     public func meetingIDs(saying text: String) throws -> Set<UUID> {
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return [] }
-        // The search's own % and _ are matched as themselves.
-        let pattern = "%" + words.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "%", with: "\\%")
-            .replacingOccurrences(of: "_", with: "\\_") + "%"
+        guard let pattern = Self.likePattern(text) else { return [] }
         return try writer.read { db in
             let ids = try String.fetchAll(
                 db,
@@ -99,6 +94,40 @@ extension OmanDatabase: MeetingStore {
             )
             return Set(try ids.map(Self.uuid(from:)))
         }
+    }
+
+    public func firstTurns(saying text: String) throws -> [UUID: MeetingTurn] {
+        guard let pattern = Self.likePattern(text) else { return [:] }
+        return try writer.read { db in
+            // With MIN, SQLite takes the other columns from the row with the lowest position: each meeting's first.
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT meeting_id, start_seconds, end_seconds, speaker, body, MIN(position) FROM meeting_turns
+                    WHERE body LIKE ? ESCAPE '\\' GROUP BY meeting_id
+                    """,
+                arguments: [pattern]
+            )
+            var found: [UUID: MeetingTurn] = [:]
+            for row in rows {
+                found[try Self.uuid(from: row["meeting_id"])] = MeetingTurn(
+                    start: row["start_seconds"],
+                    end: row["end_seconds"],
+                    speaker: MeetingSpeaker(rawValue: row["speaker"]),
+                    text: row["body"]
+                )
+            }
+            return found
+        }
+    }
+
+    /// The words searched for as a LIKE pattern, with the search's own % and _ matched as themselves, or nil for none.
+    private static func likePattern(_ text: String) -> String? {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return nil }
+        return "%" + words.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "%", with: "\\%")
+            .replacingOccurrences(of: "_", with: "\\_") + "%"
     }
 
     public func talkByMeeting() throws -> [UUID: MeetingTalk] {
@@ -143,12 +172,19 @@ extension OmanDatabase: MeetingStore {
 
     public func meetingFolders() throws -> [MeetingFolder] {
         try writer.read { db in
-            let rows = try Row.fetchAll(db, sql: "SELECT id, name, created_at FROM meeting_folders ORDER BY created_at, rowid")
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT id, name, created_at, position FROM meeting_folders
+                    ORDER BY position IS NULL, position, created_at, rowid
+                    """
+            )
             return try rows.map { row in
                 MeetingFolder(
                     id: try Self.uuid(from: row["id"]),
                     name: row["name"],
-                    createdAt: Date(timeIntervalSince1970: row["created_at"])
+                    createdAt: Date(timeIntervalSince1970: row["created_at"]),
+                    position: row["position"]
                 )
             }
         }
@@ -158,10 +194,11 @@ extension OmanDatabase: MeetingStore {
         try writer.write { db in
             try db.execute(
                 sql: """
-                    INSERT INTO meeting_folders (id, name, created_at) VALUES (?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET name = excluded.name
+                    INSERT INTO meeting_folders (id, name, created_at, position) VALUES (?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        name = excluded.name, position = COALESCE(excluded.position, meeting_folders.position)
                     """,
-                arguments: [folder.id.uuidString, folder.name, folder.createdAt.timeIntervalSince1970]
+                arguments: [folder.id.uuidString, folder.name, folder.createdAt.timeIntervalSince1970, folder.position]
             )
         }
     }

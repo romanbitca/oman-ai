@@ -164,7 +164,7 @@ private struct MeetingFolderPicker: View {
             get: { meeting.folderID },
             set: { model.moveMeeting(meeting.id, to: $0) }
         )) {
-            Label("No Folder", systemImage: "folder").tag(UUID?.none)
+            Label("Unfiled", systemImage: "tray").tag(UUID?.none)
             ForEach(model.folders) { folder in
                 Label(folder.name, systemImage: "folder").tag(UUID?.some(folder.id))
             }
@@ -214,7 +214,7 @@ struct MeetingMenuItems: View {
             get: { meeting.folderID },
             set: { model.moveMeeting(meeting.id, to: $0) }
         )) {
-            Text("No Folder").tag(UUID?.none)
+            Text("Unfiled").tag(UUID?.none)
             ForEach(model.folders) { folder in
                 Text(folder.name).tag(UUID?.some(folder.id))
             }
@@ -300,35 +300,6 @@ struct MeetingDownloadNote: View {
                 .font(.system(size: 12.5))
                 .foregroundStyle(HomePalette.soft)
         }
-    }
-}
-
-/// Copy, over a row of the list.
-struct MeetingCopyButton: View {
-    let isCopied: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: isCopied ? "checkmark" : "doc.on.doc").font(.system(size: 10.5, weight: .semibold))
-                Text(isCopied ? "Copied" : "Copy").font(.system(size: 12.5, weight: .medium))
-            }
-            .foregroundStyle(isCopied ? HomePalette.accent : HomePalette.ink)
-            .padding(.horizontal, 10)
-            .frame(height: 26)
-            .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(HomePalette.card)
-                    .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(HomePalette.edge, lineWidth: 1)
-            }
-        }
-        .buttonStyle(.plain)
-        .help("Copies the transcript with its name, date and times")
-        .accessibilityLabel("Copy")
     }
 }
 
@@ -440,6 +411,8 @@ struct MeetingRecordButton: View {
 /// meeting.
 enum MeetingNaming: Identifiable, Equatable {
     case newFolder
+    /// A new folder for the meetings selected in the list.
+    case newFolderForSelection
     case folder(UUID, String)
     case meeting(UUID, String)
     case speaker(MeetingSpeaker)
@@ -447,6 +420,7 @@ enum MeetingNaming: Identifiable, Equatable {
     var id: String {
         switch self {
         case .newFolder: "new"
+        case .newFolderForSelection: "new-for-selection"
         case .folder(let id, _): "folder-\(id.uuidString)"
         case .meeting(let id, _): "meeting-\(id.uuidString)"
         case .speaker(let speaker): "speaker-\(speaker.rawValue)"
@@ -455,7 +429,7 @@ enum MeetingNaming: Identifiable, Equatable {
 
     var title: String {
         switch self {
-        case .newFolder: "New Folder"
+        case .newFolder, .newFolderForSelection: "New Folder"
         case .folder: "Rename Folder"
         case .meeting: "Rename Meeting"
         case .speaker(let speaker): "Rename \(speaker.name)"
@@ -465,7 +439,7 @@ enum MeetingNaming: Identifiable, Equatable {
     /// What the field starts with. A voice still known by its number starts empty, to type a name over.
     var current: String {
         switch self {
-        case .newFolder: ""
+        case .newFolder, .newFolderForSelection: ""
         case .folder(_, let name), .meeting(_, let name): name
         case .speaker(let speaker): speaker.isNamed ? speaker.name : ""
         }
@@ -474,6 +448,8 @@ enum MeetingNaming: Identifiable, Equatable {
     /// What the dialog says under its title.
     var detail: String? {
         switch self {
+        case .newFolderForSelection:
+            "The selected meetings go into it."
         case .speaker(let speaker):
             "Every turn of \(speaker.name) in this meeting takes the new name, in the transcript, talk time and the "
                 + "exported file. Type the name of another voice to make them one person."
@@ -495,7 +471,7 @@ private struct MeetingNamingAlert: ViewModifier {
                 presenting: naming
             ) { asked in
                 TextField("Name", text: $name)
-                Button(asked == .newFolder ? "Create" : "Rename") { save(asked) }
+                Button(asked == .newFolder || asked == .newFolderForSelection ? "Create" : "Rename") { save(asked) }
                 Button("Cancel", role: .cancel) {}
             } message: { asked in
                 if let detail = asked.detail { Text(detail) }
@@ -508,7 +484,9 @@ private struct MeetingNamingAlert: ViewModifier {
     private func save(_ asked: MeetingNaming) {
         switch asked {
         case .newFolder:
-            if let id = model.newFolder(named: name) { model.showMeetings(in: id) }
+            if let id = model.newFolder(named: name) { model.showMeetings(.folder(id)) }
+        case .newFolderForSelection:
+            model.moveSelectedMeetings(toNewFolderNamed: name)
         case .folder(let id, _):
             model.renameFolder(id, to: name)
         case .meeting(let id, _):
@@ -558,6 +536,15 @@ enum MeetingsUI {
         ) { model.deleteMeeting(meeting.id) }
     }
 
+    static func confirmDeleteSelectedMeetings(model: HomeViewModel) {
+        let count = model.selectedMeetings.count
+        guard count > 0 else { return }
+        Platform.confirm(
+            count == 1 ? "Delete 1 meeting?" : "Delete \(count.formatted()) meetings?",
+            detail: "\(count == 1 ? "Its transcript is" : "Their transcripts are") deleted from this Mac. This can't be undone."
+        ) { model.deleteSelectedMeetings() }
+    }
+
     static func confirmDeleteSelectedTurns(model: HomeViewModel) {
         let count = model.selectedTurns.count
         guard count > 0 else { return }
@@ -580,10 +567,10 @@ enum MeetingsUI {
     }
 
     static func confirmDelete(_ folder: MeetingFolder, model: HomeViewModel) {
-        let count = model.meetingCount(in: folder.id)
+        let count = model.meetingCount(.folder(folder.id))
         Platform.confirm(
             "Delete the folder “\(folder.name)”?",
-            detail: count == 0 ? "It holds no meetings." : "Its meetings stay, in All Meetings."
+            detail: count == 0 ? "It holds no meetings." : "Its meetings stay, in Unfiled."
         ) { model.deleteFolder(folder.id) }
     }
 }

@@ -698,7 +698,7 @@ import Testing
         list.selectRowIndexes([3], byExtendingSelection: false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         #expect(home.page == .meetings)
-        #expect(home.meetingFolder == nil)
+        #expect(home.meetingShelf == .all)
     }
 
     private static func firstTable(in view: NSView) -> NSTableView? {

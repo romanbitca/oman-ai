@@ -41,8 +41,18 @@ final class FakeMeetingStore: MeetingStore, @unchecked Sendable {
         }
     }
 
+    /// As the database orders them: by the place the person gave them, then the rest in the order they were made.
     func meetingFolders() throws -> [MeetingFolder] {
-        lock.withLock { folderList }
+        lock.withLock {
+            folderList.enumerated().sorted { lhs, rhs in
+                switch (lhs.element.position, rhs.element.position) {
+                case let (left?, right?): left != right ? left < right : lhs.offset < rhs.offset
+                case (.some, nil): true
+                case (nil, .some): false
+                case (nil, nil): lhs.offset < rhs.offset
+                }
+            }.map(\.element)
+        }
     }
 
     func saveMeetingFolder(_ folder: MeetingFolder) throws {

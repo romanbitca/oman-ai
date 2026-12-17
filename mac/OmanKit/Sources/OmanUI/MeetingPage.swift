@@ -189,7 +189,7 @@ struct MeetingPage: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 16)
             }
-            ForEach(turns) { shown in
+            ForEach(Array(turns.enumerated()), id: \.element.id) { index, shown in
                 MeetingTurnRow(
                     shown: shown,
                     timeWidth: timeWidth,
@@ -199,6 +199,8 @@ struct MeetingPage: View {
                     pictureFile: { model.pictureFile($0) },
                     isSelecting: model.isSelectingTurns,
                     isSelected: model.selectedTurns.contains(shown.id),
+                    joinsAbove: index > 0 && model.selectedTurns.contains(turns[index - 1].id),
+                    joinsBelow: index + 1 < turns.count && model.selectedTurns.contains(turns[index + 1].id),
                     toggle: { model.toggleTurn(shown.id, extending: $0) },
                     rename: shown.turn.speaker == .you ? nil : { naming = .speaker(shown.turn.speaker) },
                     copy: { model.copyTurn(shown) }
@@ -228,6 +230,9 @@ struct MeetingTurnRow: View, Equatable {
     var pictureFile: (MeetingPicture) -> URL? = { _ in nil }
     var isSelecting = false
     var isSelected = false
+    /// Whether the turn before it or after it on show is selected too, so the two join into one block.
+    var joinsAbove = false
+    var joinsBelow = false
     /// Selects the turn or lets it go; true when Shift is held, to select every turn from the one clicked last.
     var toggle: (_ extending: Bool) -> Void = { _ in }
     /// Asks for a new name for whoever said the turn; nil for You, the microphone, whose name stays.
@@ -241,7 +246,7 @@ struct MeetingTurnRow: View, Equatable {
     nonisolated static func == (lhs: MeetingTurnRow, rhs: MeetingTurnRow) -> Bool {
         lhs.shown == rhs.shown && lhs.timeWidth == rhs.timeWidth && lhs.isLit == rhs.isLit
             && lhs.isCopied == rhs.isCopied && lhs.pictures == rhs.pictures && lhs.isSelecting == rhs.isSelecting
-            && lhs.isSelected == rhs.isSelected
+            && lhs.isSelected == rhs.isSelected && lhs.joinsAbove == rhs.joinsAbove && lhs.joinsBelow == rhs.joinsBelow
     }
 
     /// Wide enough for "59:59", or for "1:02:09" in a meeting that ran past an hour.
@@ -252,7 +257,7 @@ struct MeetingTurnRow: View, Equatable {
     }
 
     private var fill: Color {
-        if isSelected { return HomePalette.accentPale.opacity(0.55) }
+        if isSelected { return HomePalette.selectedRow }
         if isLit { return HomePalette.accentPale.opacity(0.6) }
         return isHovered ? HomePalette.hover : .clear
     }
@@ -260,9 +265,14 @@ struct MeetingTurnRow: View, Equatable {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             if isSelecting {
-                MeetingTurnCheck(isSelected: isSelected, time: MeetingFormat.clock(shown.turn.start)) {
+                MeetingSelectCheck(
+                    isSelected: isSelected,
+                    label: "Select the turn at \(MeetingFormat.clock(shown.turn.start))",
+                    help: "Shift-click selects every turn from the one clicked last"
+                ) {
                     toggleWithShift()
                 }
+                .padding(.top, -1)
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
             Text(MeetingFormat.clock(shown.turn.start))
@@ -305,7 +315,7 @@ struct MeetingTurnRow: View, Equatable {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            MeetingRowShape(radius: 14, joinsAbove: isSelected && joinsAbove, joinsBelow: isSelected && joinsBelow)
                 .fill(fill)
                 .animation(.easeOut(duration: 0.4), value: isLit)
         }
@@ -360,36 +370,6 @@ struct MeetingTurnRow: View, Equatable {
         } else {
             name
         }
-    }
-}
-
-/// The circle before a turn while turns are selected: empty, or filled with a check mark once it is selected.
-private struct MeetingTurnCheck: View {
-    let isSelected: Bool
-    /// When the turn was said, for VoiceOver.
-    let time: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .strokeBorder(isSelected ? Color.clear : HomePalette.soft, lineWidth: 1.5)
-                    .background(Circle().fill(isSelected ? HomePalette.accent : HomePalette.card))
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .frame(width: 20, height: 20)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .padding(.top, -1)
-        .help("Shift-click selects every turn from the one clicked last")
-        .accessibilityLabel("Select the turn at \(time)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

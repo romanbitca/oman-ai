@@ -127,7 +127,7 @@ private struct HomeRowTextButton: View {
 }
 
 /// Copy at the end of a row, as a small button with its symbol; a tick for a moment once copied.
-private struct HomeRowCopyButton: View {
+struct HomeRowCopyButton: View {
     let isCopied: Bool
     let action: () -> Void
 

@@ -76,7 +76,10 @@ public final class HomeViewModel {
     /// The page on show. Each page starts without a search. Choosing a page leaves Write.
     public var page = Page.home {
         didSet {
-            if page != oldValue { search = "" }
+            if page != oldValue {
+                search = ""
+                stopSelectingMeetings()
+            }
             isWriting = false
         }
     }
@@ -118,10 +121,22 @@ public final class HomeViewModel {
     var shownMeetings: [Meeting] = []
     /// The meetings on show day by day, newest first.
     var meetingDays: [MeetingDay] = []
-    /// The Meetings page lists one folder's meetings, or all of them with nil.
-    var meetingFolder: UUID? {
-        didSet { if meetingFolder != oldValue { listMeetings() } }
+    /// Which meetings the Meetings page lists: all, those in no folder, or one folder's.
+    var meetingShelf = MeetingShelf.all {
+        didSet {
+            guard meetingShelf != oldValue else { return }
+            stopSelectingMeetings()
+            listMeetings()
+        }
     }
+    /// Whether the Meetings list is selecting meetings, to move, copy or delete several together.
+    var isSelectingMeetings = false
+    /// The meetings selected in the list.
+    var selectedMeetings: Set<UUID> = []
+    /// The meeting clicked last while selecting, from which a Shift-click selects every meeting in between.
+    @ObservationIgnored var meetingAnchor: UUID?
+    /// Whether the selected meetings were just copied, for a moment.
+    var copiedSelection = false
     /// The meeting open on the Meetings page, or nil for the list.
     var openMeetingID: UUID? {
         didSet { if openMeetingID != oldValue { openMeetingChanged() } }
@@ -155,8 +170,8 @@ public final class HomeViewModel {
     var selectedTurns: Set<Int> = []
     /// The turn clicked last while selecting, from which a Shift-click selects every turn in between.
     @ObservationIgnored var selectionAnchor: Int?
-    /// The meetings whose transcripts hold the search's words.
-    private(set) var meetingsSaying: Set<UUID> = []
+    /// The first turn that holds the search's words in each meeting that has one, shown under the meeting's name.
+    private(set) var meetingLines: [UUID: MeetingTurn] = [:]
     /// A turn just copied, by its place in the transcript.
     var copiedTurn: Int?
     /// Whether the open meeting's sound is still kept, so its transcript can be written again after a failure.
@@ -538,7 +553,7 @@ public final class HomeViewModel {
         searching = nil
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
-            applySearch("", saying: [])
+            applySearch("", saying: [:])
             return
         }
         let delay = searchDelay
@@ -547,7 +562,7 @@ public final class HomeViewModel {
                 try? await Task.sleep(for: delay)
             }
             guard !Task.isCancelled, let self else { return }
-            let found = await self.meetingIDs(saying: query)
+            let found = await self.firstTurns(saying: query)
             guard !Task.isCancelled else { return }
             self.applySearch(query, saying: found)
         }
@@ -558,22 +573,22 @@ public final class HomeViewModel {
         await searching?.value
     }
 
-    /// The meetings whose transcripts hold the words, found off the main thread. Only the Meetings page looks.
-    private func meetingIDs(saying query: String) async -> Set<UUID> {
-        guard page == .meetings, !query.isEmpty, let store = services.meetings?.store else { return [] }
+    /// The first turn that holds the words in each meeting, found off the main thread. Only the Meetings page looks.
+    private func firstTurns(saying query: String) async -> [UUID: MeetingTurn] {
+        guard page == .meetings, !query.isEmpty, let store = services.meetings?.store else { return [:] }
         return await Task.detached(priority: .userInitiated) {
-            (try? store.meetingIDs(saying: query)) ?? []
+            (try? store.firstTurns(saying: query)) ?? [:]
         }.value
     }
 
     /// Filters both lists by the words, the meetings also by what was found said in them, in one step.
-    private func applySearch(_ query: String, saying found: Set<UUID>) {
+    private func applySearch(_ query: String, saying found: [UUID: MeetingTurn]) {
         if query != appliedSearch {
             appliedSearch = query
             shownCount = pageSize
             listTranscripts()
         }
-        if found != meetingsSaying { meetingsSaying = found }
+        if found != meetingLines { meetingLines = found }
         listMeetings()
     }
 
@@ -586,7 +601,7 @@ public final class HomeViewModel {
         searching?.cancel()
         searching = Task { [weak self] in
             guard let self else { return }
-            let found = await self.meetingIDs(saying: query)
+            let found = await self.firstTurns(saying: query)
             guard !Task.isCancelled else { return }
             self.applySearch(query, saying: found)
         }

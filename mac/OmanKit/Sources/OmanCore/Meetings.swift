@@ -96,11 +96,29 @@ public struct MeetingFolder: Identifiable, Equatable, Sendable {
     public let id: UUID
     public var name: String
     public var createdAt: Date
+    /// Where the person put it among the folders, from 0, or nil until they first move one.
+    public var position: Int?
 
-    public init(id: UUID = UUID(), name: String, createdAt: Date = Date()) {
+    public init(id: UUID = UUID(), name: String, createdAt: Date = Date(), position: Int? = nil) {
         self.id = id
         self.name = name
         self.createdAt = createdAt
+        self.position = position
+    }
+
+    /// The folders after moving those at `offsets` to before the one at `destination`, as a list's drag gives them,
+    /// each with its new place. Moving folders to where they are changes nothing.
+    public static func moving(_ folders: [MeetingFolder], from offsets: IndexSet, to destination: Int) -> [MeetingFolder] {
+        let moved = folders.indices.filter { offsets.contains($0) }.map { folders[$0] }
+        let rest = folders.indices.filter { !offsets.contains($0) }.map { folders[$0] }
+        let place = folders.indices.filter { $0 < destination && !offsets.contains($0) }.count
+        let order = Array(rest[..<place]) + moved + Array(rest[place...])
+        guard order.map(\.id) != folders.map(\.id) else { return folders }
+        return order.enumerated().map { index, folder in
+            var placed = folder
+            placed.position = index
+            return placed
+        }
     }
 }
 
@@ -309,7 +327,9 @@ public protocol MeetingStore: Sendable {
     func setTurns(_ turns: [MeetingTurn], ofMeeting id: UUID) throws
     /// The meetings with these words in their turns, for search.
     func meetingIDs(saying text: String) throws -> Set<UUID>
-    /// In the order they were made.
+    /// The first turn with these words in each meeting that has one, for the line a search shows under the meeting.
+    func firstTurns(saying text: String) throws -> [UUID: MeetingTurn]
+    /// In the order the person put them, then those not yet moved in the order they were made.
     func meetingFolders() throws -> [MeetingFolder]
     func saveMeetingFolder(_ folder: MeetingFolder) throws
     /// The folder's meetings stay, in no folder.
@@ -322,6 +342,19 @@ public protocol MeetingStore: Sendable {
 }
 
 extension MeetingStore {
+    /// Reads the turns of each meeting found. The database finds the turns in one query instead.
+    public func firstTurns(saying text: String) throws -> [UUID: MeetingTurn] {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return [:] }
+        var found: [UUID: MeetingTurn] = [:]
+        for id in try meetingIDs(saying: words) {
+            if let turn = try turns(ofMeeting: id).first(where: { $0.text.localizedCaseInsensitiveContains(words) }) {
+                found[id] = turn
+            }
+        }
+        return found
+    }
+
     /// Reads each meeting's turns. The database sums them in one query instead.
     public func talkByMeeting() throws -> [UUID: MeetingTalk] {
         var talk: [UUID: MeetingTalk] = [:]

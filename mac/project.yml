@@ -83,6 +83,12 @@ targets:
         # Empty unless the build is signed for iCloud, so CloudKit is never asked for a container it isn't entitled
         # to. See docs/ICLOUD.md.
         OmanICloudContainer: "$(OMAN_ICLOUD_CONTAINER)"
+        # What is dragged inside the window: meetings onto a folder, or a folder to put it in order. OmanAI's own,
+        # so no other app takes it.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.romanbitca.oman.meetings-drop
+            UTTypeDescription: OmanAI meetings
+            UTTypeConformsTo: [public.data]
     entitlements:
       path: App/Oman.entitlements
       properties:

@@ -66,11 +66,14 @@ struct HomeDictationsPage: View {
     }
 }
 
-/// The sidebar of the Sidebar layout: the pages, as a Mac sidebar lists them, then the meetings' folders, with
-/// New Folder at the foot.
+/// The sidebar of the Sidebar layout: the pages, as a Mac sidebar lists them, then All Meetings, Unfiled and the
+/// meetings' folders, with New Folder at the foot. Meetings dragged onto Unfiled or a folder move there, and folders
+/// are dragged to put them in order.
 struct HomeSidebar: View {
     @Bindable var model: HomeViewModel
     @State private var naming: MeetingNaming?
+    /// Where meetings being dragged would drop.
+    @State private var target: MeetingShelf?
 
     var body: some View {
         List(selection: Binding<HomeViewModel.SidebarItem?>(
@@ -84,14 +87,14 @@ struct HomeSidebar: View {
             }
             Section("Meetings") {
                 Label("All Meetings", systemImage: HomeViewModel.Page.meetings.symbol)
-                    .badge(model.meetingCount(in: nil))
-                    .tag(HomeViewModel.SidebarItem.meetings(folder: nil))
+                    .badge(model.meetingCount(.all))
+                    .tag(HomeViewModel.SidebarItem.meetings(.all))
+                shelf("Unfiled", symbol: "tray", .unfiled)
                 ForEach(model.folders) { folder in
-                    Label(folder.name, systemImage: "folder")
-                        .badge(model.meetingCount(in: folder.id))
-                        .tag(HomeViewModel.SidebarItem.meetings(folder: folder.id))
+                    shelf(folder.name, symbol: "folder", .folder(folder.id))
                         .contextMenu { MeetingFolderMenuItems(model: model, folder: folder, naming: $naming) }
                 }
+                .onMove { offsets, destination in model.moveFolders(from: offsets, to: destination) }
             }
         }
         .listStyle(.sidebar)
@@ -111,6 +114,30 @@ struct HomeSidebar: View {
             .help("Makes a folder for meetings")
         }
         .meetingNaming($naming, model: model)
+    }
+
+    /// Unfiled or a folder, which takes meetings dropped on it.
+    private func shelf(_ title: String, symbol: String, _ shelf: MeetingShelf) -> some View {
+        Label(title, systemImage: symbol)
+            // The whole row takes the drop, not only the name.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background {
+                if target == shelf {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(HomePalette.accentPale)
+                        .padding(.horizontal, -6)
+                        .padding(.vertical, -3)
+                }
+            }
+            .meetingsDropTarget(shelf, model: model, isTargeted: Binding(
+                get: { target == shelf },
+                set: { inside in
+                    if inside { target = shelf } else if target == shelf { target = nil }
+                }
+            ))
+            .badge(model.meetingCount(shelf))
+            .tag(HomeViewModel.SidebarItem.meetings(shelf))
     }
 }
 #endif

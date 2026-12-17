@@ -238,6 +238,7 @@ public enum SyncRecords {
     public static func write(_ folder: MeetingFolder, modified: Date, into record: CKRecord) {
         record.encryptedValues["name"] = folder.name
         record.encryptedValues["createdAt"] = folder.createdAt.timeIntervalSince1970
+        record.encryptedValues["position"] = folder.position
         record["modified"] = modified
     }
 
@@ -247,7 +248,8 @@ public enum SyncRecords {
         return MeetingFolder(
             id: id,
             name: record.encryptedValues["name"] as? String ?? "",
-            createdAt: Date(timeIntervalSince1970: record.encryptedValues["createdAt"] as? Double ?? 0)
+            createdAt: Date(timeIntervalSince1970: record.encryptedValues["createdAt"] as? Double ?? 0),
+            position: record.encryptedValues["position"] as? Int
         )
     }
 

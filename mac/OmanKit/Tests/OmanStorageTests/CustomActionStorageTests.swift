@@ -129,7 +129,7 @@ struct CustomActionStorageTests {
                         DROP TABLE meeting_folders;
                         DELETE FROM grdb_migrations WHERE identifier IN (
                             'v8', 'v9-heard-text', 'v10-meetings', 'v11-meeting-chats', 'v12-meeting-pictures',
-                            'v13-meeting-people'
+                            'v13-meeting-people', 'v14-meeting-folder-order'
                         );
                         """)
                 }

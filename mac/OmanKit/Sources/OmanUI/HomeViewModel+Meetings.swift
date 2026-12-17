@@ -3,11 +3,18 @@ import OmanCore
 
 // MARK: - Meetings
 
+/// Which meetings the Meetings page lists: every one, those in no folder, or one folder's.
+enum MeetingShelf: Hashable, Sendable {
+    case all
+    case unfiled
+    case folder(UUID)
+}
+
 extension HomeViewModel {
-    /// A row of the sidebar: a page, or the Meetings page on every meeting (nil) or on one folder.
+    /// A row of the sidebar: a page, or the Meetings page on a shelf of meetings.
     enum SidebarItem: Hashable {
         case page(Page)
-        case meetings(folder: UUID?)
+        case meetings(MeetingShelf)
     }
 
     /// A turn of the open meeting's transcript, by its place in it.
@@ -23,26 +30,26 @@ extension HomeViewModel {
     }
 
     var sidebarItem: SidebarItem {
-        page == .meetings ? .meetings(folder: meetingFolder) : .page(page)
+        page == .meetings ? .meetings(meetingShelf) : .page(page)
     }
 
     func choose(_ item: SidebarItem) {
         switch item {
         case .page(let page): self.page = page
-        case .meetings(let folder): showMeetings(in: folder)
+        case .meetings(let shelf): showMeetings(shelf)
         }
     }
 
-    /// The Meetings page, listing one folder's meetings, or all of them with nil.
-    func showMeetings(in folder: UUID?) {
-        meetingFolder = folder
+    /// The Meetings page, listing the shelf's meetings.
+    func showMeetings(_ shelf: MeetingShelf) {
+        meetingShelf = shelf
         openMeetingID = nil
         page = .meetings
     }
 
     /// The Meetings page on All Meetings, as the meeting item in the menu bar opens it.
     public func showAllMeetings() {
-        showMeetings(in: nil)
+        showMeetings(.all)
     }
 
     /// Opens a meeting on the Meetings page.
@@ -56,28 +63,40 @@ extension HomeViewModel {
         return meetings.first { $0.id == openMeetingID }
     }
 
-    /// Lists the chosen folder's meetings that hold the search, under their days. Done when any of those changes,
-    /// never while the list is drawn.
+    /// Lists the shelf's meetings that hold the search, under their days, and lets go of selected meetings no longer
+    /// listed. Done when any of those changes, never while the list is drawn.
     func listMeetings() {
-        let inFolder = meetingFolder.map { folder in meetings.filter { $0.folderID == folder } } ?? meetings
+        let onShelf = meetings.filter { isOnShelf($0, meetingShelf) }
         let query = appliedSearch
-        let shown = query.isEmpty ? inFolder : inFolder.filter { meeting in
+        let shown = query.isEmpty ? onShelf : onShelf.filter { meeting in
             meeting.title.localizedCaseInsensitiveContains(query)
                 || (meeting.app?.name.localizedCaseInsensitiveContains(query) ?? false)
-                || meetingsSaying.contains(meeting.id)
+                || meetingLines[meeting.id] != nil
         }
         let days = Self.byDay(shown, date: \.startedAt, now: now, calendar: calendar).map {
             MeetingDay(title: $0.title, items: $0.items)
         }
         if shown != shownMeetings { shownMeetings = shown }
         if days != meetingDays { meetingDays = days }
+        if !selectedMeetings.isEmpty {
+            let kept = selectedMeetings.intersection(shown.map(\.id))
+            if kept != selectedMeetings { selectedMeetings = kept }
+        }
         listRecent()
     }
 
-    /// How many meetings a folder holds, or how many there are in all with nil.
-    func meetingCount(in folder: UUID?) -> Int {
-        guard let folder else { return meetings.count }
-        return meetings.filter { $0.folderID == folder }.count
+    /// Whether a meeting is listed on a shelf. A meeting whose folder was deleted on another Mac is in none.
+    private func isOnShelf(_ meeting: Meeting, _ shelf: MeetingShelf) -> Bool {
+        switch shelf {
+        case .all: true
+        case .unfiled: folder(meeting.folderID) == nil
+        case .folder(let id): meeting.folderID == id
+        }
+    }
+
+    /// How many meetings a shelf holds.
+    func meetingCount(_ shelf: MeetingShelf) -> Int {
+        shelf == .all ? meetings.count : meetings.filter { isOnShelf($0, shelf) }.count
     }
 
     func folder(_ id: UUID?) -> MeetingFolder? {
@@ -85,8 +104,14 @@ extension HomeViewModel {
         return folders.first { $0.id == id }
     }
 
-    /// The Meetings page's title: the folder's name, or All Meetings.
-    var meetingsTitle: String { folder(meetingFolder)?.name ?? "All Meetings" }
+    /// The Meetings page's title: All Meetings, Unfiled or the folder's name.
+    var meetingsTitle: String {
+        switch meetingShelf {
+        case .all: "All Meetings"
+        case .unfiled: "Unfiled"
+        case .folder(let id): folder(id)?.name ?? "All Meetings"
+        }
+    }
 
     /// Works out what the open meeting's page shows: the turns that hold the search, the pictures under each turn
     /// and the talk time. Done when the transcript, its pictures or the search change, never while the page is drawn.
@@ -133,8 +158,8 @@ extension HomeViewModel {
             speakers: (try? store.speakerNamesByMeeting()) ?? [:]
         )
         if people != meetingPeople { meetingPeople = people }
-        if let folder = meetingFolder, !folders.contains(where: { $0.id == folder }) {
-            meetingFolder = nil
+        if case .folder(let id) = meetingShelf, folder(id) == nil {
+            meetingShelf = .all
         }
         if let id = openMeetingID {
             if meetings.contains(where: { $0.id == id }) { readOpenMeeting() } else { openMeetingID = nil }
@@ -153,6 +178,7 @@ extension HomeViewModel {
     }
 
     func openMeetingChanged() {
+        if openMeetingID != nil { stopSelectingMeetings() }
         stopSelectingTurns()
         transcriptSearch = ""
         copiedTurn = nil
@@ -271,6 +297,28 @@ extension HomeViewModel {
         }
     }
 
+    /// Puts meetings in a folder, or in none with nil, as dragging them onto it does.
+    func moveMeetings(_ ids: [UUID], to folder: UUID?) {
+        guard let store = services.meetings?.store, !ids.isEmpty else { return }
+        changeMeetings {
+            for id in ids {
+                // As saved now, so a change the recording made meanwhile is kept.
+                guard var meeting = try store.meeting(id: id), meeting.folderID != folder else { continue }
+                meeting.folderID = folder
+                try store.saveMeeting(meeting)
+            }
+        }
+        meetingsController?.exportMeetings()
+    }
+
+    /// The meetings a drag from a meeting's row carries: the selected ones, in the list's order, when it is one of
+    /// them, else that meeting alone.
+    func draggedMeetings(from id: UUID) -> [UUID] {
+        guard isSelectingMeetings, selectedMeetings.contains(id) else { return [id] }
+        let selected = selectedMeetings
+        return shownMeetings.map(\.id).filter { selected.contains($0) }
+    }
+
     /// Reads the meeting as saved now, so a change the recording made meanwhile is kept, changes it and saves it.
     private func changeMeeting(_ id: UUID, _ body: (inout Meeting) -> Void) {
         guard let store = services.meetings?.store else { return }
@@ -281,6 +329,104 @@ extension HomeViewModel {
         }
         // A renamed or moved meeting's exported file follows it.
         meetingsController?.exportMeetings()
+    }
+
+    // MARK: Selecting meetings
+
+    /// Starts selecting meetings in the list, with none selected, to move, copy or delete several together.
+    func selectMeetings() {
+        isSelectingMeetings = true
+        selectedMeetings = []
+        meetingAnchor = nil
+    }
+
+    /// Stops selecting meetings, changing none.
+    func stopSelectingMeetings() {
+        isSelectingMeetings = false
+        selectedMeetings = []
+        meetingAnchor = nil
+        copiedSelection = false
+    }
+
+    /// Whether a meeting can be selected: any but the one being recorded, which only Stop ends.
+    func canSelect(_ meeting: Meeting) -> Bool {
+        meetingsController?.recording?.id != meeting.id
+    }
+
+    /// Selects a meeting, or lets it go when it was selected. With `extending`, as with Shift held, every meeting
+    /// listed from the one clicked last to this one is selected.
+    func toggleMeeting(_ id: UUID, extending: Bool = false) {
+        guard isSelectingMeetings, let meeting = shownMeetings.first(where: { $0.id == id }), canSelect(meeting) else {
+            return
+        }
+        let listed = shownMeetings.filter { canSelect($0) }.map(\.id)
+        if extending, let anchor = meetingAnchor, anchor != id,
+           let from = listed.firstIndex(of: anchor), let to = listed.firstIndex(of: id) {
+            selectedMeetings.formUnion(listed[min(from, to)...max(from, to)])
+        } else if selectedMeetings.contains(id) {
+            selectedMeetings.remove(id)
+        } else {
+            selectedMeetings.insert(id)
+        }
+        meetingAnchor = id
+    }
+
+    /// Puts the selected meetings in a folder, or in none with nil, and stops selecting.
+    func moveSelectedMeetings(to folder: UUID?) {
+        let selected = selectedMeetings
+        moveMeetings(shownMeetings.map(\.id).filter { selected.contains($0) }, to: folder)
+        stopSelectingMeetings()
+    }
+
+    /// Makes a folder with the selected meetings in it, and stops selecting. Nothing happens for a name of only
+    /// spaces.
+    func moveSelectedMeetings(toNewFolderNamed name: String) {
+        guard let folder = newFolder(named: name) else { return }
+        moveSelectedMeetings(to: folder)
+    }
+
+    /// The selected meetings that have a transcript to copy, oldest first.
+    private var selectedTranscripts: [Meeting] {
+        shownMeetings.filter { selectedMeetings.contains($0.id) && $0.state == .ready && canSelect($0) }.reversed()
+    }
+
+    var canCopySelectedMeetings: Bool { !selectedTranscripts.isEmpty }
+
+    /// Copies the selected meetings' transcripts, oldest first, each with its title and when it was, and says so on
+    /// Copy for a moment. Selecting goes on, so they can be moved or deleted next.
+    func copySelectedMeetings() {
+        guard let store = services.meetings?.store else { return }
+        let texts = selectedTranscripts.compactMap { meeting -> String? in
+            guard let turns = try? store.turns(ofMeeting: meeting.id), !turns.isEmpty else { return nil }
+            return MeetingTranscript.text(of: turns, style: .full, heading: MeetingText.heading(of: meeting))
+        }
+        guard !texts.isEmpty else { return }
+        services.system.copyToClipboard(texts.joined(separator: "\n\n\n"))
+        // One copy shows as copied at a time, as they share the moment.
+        copiedID = nil
+        copiedSelection = true
+        copiedTask?.cancel()
+        copiedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.copiedSelection = false
+        }
+    }
+
+    /// Deletes the selected meetings, their transcripts and any sound kept of them, and stops selecting. The one being
+    /// recorded can't be selected.
+    func deleteSelectedMeetings() {
+        guard let parts = services.meetings else { return }
+        let doomed = shownMeetings.filter { selectedMeetings.contains($0.id) && canSelect($0) }.map(\.id)
+        guard !doomed.isEmpty else { return }
+        changeMeetings {
+            for id in doomed { try parts.store.deleteMeeting(id: id) }
+        }
+        // A transcript being written deletes the sound itself once it finds the meeting gone.
+        for id in doomed where meetingsController?.writing.contains(id) != true {
+            parts.recorder.deleteSound(of: id)
+        }
+        stopSelectingMeetings()
     }
 
     // MARK: Deleting turns
@@ -398,9 +544,29 @@ extension HomeViewModel {
     /// Deletes a folder. Its meetings stay, in no folder.
     func deleteFolder(_ id: UUID) {
         guard let store = services.meetings?.store else { return }
-        if meetingFolder == id { meetingFolder = nil }
+        if meetingShelf == .folder(id) { meetingShelf = .all }
         changeMeetings { try store.deleteMeetingFolder(id: id) }
         meetingsController?.exportMeetings()
+    }
+
+    /// Puts the folders at `offsets` before the one at `destination`, as the sidebar's drag gives them, and keeps
+    /// that order.
+    func moveFolders(from offsets: IndexSet, to destination: Int) {
+        guard let store = services.meetings?.store else { return }
+        let before = folders
+        let after = MeetingFolder.moving(before, from: offsets, to: destination)
+        let changed = after.filter { folder in before.first { $0.id == folder.id } != folder }
+        guard !changed.isEmpty else { return }
+        changeMeetings {
+            for folder in changed { try store.saveMeetingFolder(folder) }
+        }
+    }
+
+    /// Puts a folder in another's place, as dropping one folder on another in the Tabs layout does.
+    func moveFolder(_ id: UUID, toPlaceOf target: UUID) {
+        guard let from = folders.firstIndex(where: { $0.id == id }),
+              let to = folders.firstIndex(where: { $0.id == target }), from != to else { return }
+        moveFolders(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
     }
 
     // MARK: Copying
@@ -437,6 +603,7 @@ extension HomeViewModel {
 
     private func showCopied(_ id: UUID) {
         copiedID = id
+        copiedSelection = false
         copiedTask?.cancel()
         copiedTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))

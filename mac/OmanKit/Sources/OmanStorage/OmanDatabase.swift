@@ -299,6 +299,10 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
                 );
                 """)
         }
+        migrator.registerMigration("v14-meeting-folder-order") { db in
+            // Where the person dragged a folder among the others; empty until they first move one.
+            try db.execute(sql: "ALTER TABLE meeting_folders ADD COLUMN position INTEGER")
+        }
         return migrator
     }
 
