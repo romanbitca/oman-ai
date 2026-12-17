@@ -421,7 +421,7 @@ public final class MeetingsController {
         guard let pictures = parts?.pictures, let cutoff = preferences.meetingPictureKeeping.cutoff(now: now()) else {
             return
         }
-        try? pictures.deletePictureFiles(takenBefore: cutoff)
+        _ = try? pictures.deletePictureFiles(takenBefore: cutoff)
     }
 
     /// A meeting's pictures, in the order they were taken.

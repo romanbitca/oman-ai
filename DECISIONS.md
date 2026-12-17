@@ -1121,6 +1121,7 @@ Step 4, the meetings list:
 - **A meeting dragged onto a folder or Unfiled goes there,** in the sidebar, or onto a chip with tabs, which lights up under it. Dragging one of the selected meetings carries them all, and the selecting goes on.
 - **Folders are put in order by dragging them,** up or down in the sidebar, or with tabs by dropping one chip on another, whose place it takes. The order is saved with the folders and goes to iCloud with them. A new folder goes last, and until the first drag, folders keep the order they were made in. Folders stay flat.
 - **A search in the Meetings list shows, under a meeting found by what was said, the first turn that says it:** who said it, then the words, with what matched in heavier type. Up to 28 letters before the match show, from a whole word, after "…". This wasn't drawn. The database finds the first turn of each meeting in one query.
+- **A long folder name gives way:** with tabs a folder's chip shows up to 170 points of its name, ending in "…", with the whole name in its tooltip, so the chips after it stay in view; a meeting's folder pop-up is at most 180 points wide, so its date and length keep their room. During a search, the count in the heading is the meetings found.
 
 ## 2026-12-17 — How a recording shows in the menu bar, and when it stops
 

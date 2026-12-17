@@ -94,8 +94,9 @@ private struct MeetingsList: View {
         model.meetingShelf == .all && model.appliedSearch.isEmpty
     }
 
+    /// The shelf's meetings, or those a search found.
     private var countText: String {
-        let count = model.meetingCount(model.meetingShelf)
+        let count = model.appliedSearch.isEmpty ? model.meetingCount(model.meetingShelf) : model.shownMeetings.count
         return count == 1 ? "1 meeting" : "\(count.formatted()) meetings"
     }
 
@@ -106,6 +107,7 @@ private struct MeetingsList: View {
                 folderChip("Unfiled", shelf: .unfiled)
                 ForEach(model.folders) { folder in
                     folderChip(folder.name, shelf: .folder(folder.id))
+                        .help(folder.name)
                         .draggable(MeetingsDrop.folder(folder.id)) {
                             MeetingDragPreview(title: folder.name, symbol: "folder")
                         }
@@ -134,7 +136,10 @@ private struct MeetingsList: View {
             model.showMeetings(shelf)
         } label: {
             HStack(spacing: 6) {
-                Text(title).fontWeight(isOn ? .semibold : .regular)
+                // A long name ends in "…", so the chips after it stay in view.
+                CappedWidth(maxWidth: 170) {
+                    Text(title).fontWeight(isOn ? .semibold : .regular).lineLimit(1)
+                }
                 Text(model.meetingCount(shelf).formatted()).monospacedDigit().foregroundStyle(HomePalette.soft)
             }
             .font(.system(size: 13.5))
