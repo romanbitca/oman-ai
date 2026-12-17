@@ -163,3 +163,15 @@ test("each sound source is matched to the tile seen speaking with it", () => {
   }
   assert.equal(mixed.keyOf(11), null);
 });
+
+test("tiles are read once Meet's redraw after they show again has settled", () => {
+  const view = new S.TileView(1500);
+  assert.equal(view.readable(0, true), false, "Just shown");
+  assert.equal(view.readable(1499, true), false);
+  assert.equal(view.readable(1500, true), true);
+  // The tab in the background, or the call in Meet's picture-in-picture window.
+  assert.equal(view.readable(2000, false), false);
+  assert.equal(view.readable(100000, false), false);
+  assert.equal(view.readable(100100, true), false, "Shown again");
+  assert.equal(view.readable(101600, true), true);
+});
