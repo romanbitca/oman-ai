@@ -75,6 +75,12 @@ struct MeetingsSettingsView: View {
         }
 
         Section {
+            MeetingRecordingLookChoice(model: model)
+        } header: {
+            Text("Menu bar")
+        }
+
+        Section {
             Picker(selection: model.preference(\.meetingPictures)) {
                 ForEach(MeetingPictureTiming.allCases) { timing in
                     Text(timing.displayName).tag(timing)
@@ -152,9 +158,11 @@ struct MeetingsSettingsView: View {
     }
 
     private var menuBarDetail: String {
-        switch model.preferences.meetingMenuBar {
-        case .titleAndTime, .timeOnly: "Beside OmanAI's icon: when your next call today starts."
-        case .off: "While a meeting is recorded, OmanAI's icon shows for how long."
+        switch (model.preferences.meetingMenuBar, model.preferences.meetingRecordingLook) {
+        case (.titleAndTime, _), (.timeOnly, _): "Beside OmanAI's icon: when your next call today starts."
+        case (.off, .off): "Nothing shows beside OmanAI's icon."
+        case (.off, .dotOnly): "While a meeting is recorded, OmanAI's icon turns red."
+        case (.off, .dotAndTime), (.off, .timeOnly): "While a meeting is recorded, OmanAI's icon shows for how long."
         }
     }
 

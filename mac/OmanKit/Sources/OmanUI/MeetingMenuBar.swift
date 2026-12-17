@@ -22,8 +22,8 @@ public enum MeetingMenuBar {
         case noMeetings
         /// The next call today and when it starts. Settings says whether its name shows.
         case next(CalendarEvent, when: Start, showsTitle: Bool)
-        /// A meeting is being recorded, for this long: "12:48".
-        case recording(clock: String)
+        /// A meeting is being recorded, for this long: "12:48", shown in this look, which is never Off.
+        case recording(clock: String, look: MeetingRecordingLook)
     }
 
     /// When the next call starts, as the item says it.
@@ -53,9 +53,11 @@ public enum MeetingMenuBar {
     ///   - canRecord: whether this Mac records meetings, for which the item's menu has Record.
     ///   - calendarSignedIn: whether Google Calendar is signed in, or nil in a build without it.
     ///   - upcoming: the calls coming up as the calendar last read them, or nil while they aren't known.
+    ///   - recordingLook: how a recording shows. Off shows what the item shows when nothing is recorded.
     ///   - recordingSince: when the meeting being recorded started.
     public static func label(
         display: MeetingMenuBarDisplay,
+        recordingLook: MeetingRecordingLook = .dotAndTime,
         canRecord: Bool,
         calendarSignedIn: Bool?,
         upcoming: [CalendarEvent]?,
@@ -64,8 +66,8 @@ public enum MeetingMenuBar {
         calendar: Calendar = .current
     ) -> Label {
         guard display != .off else { return .hidden }
-        if let recordingSince {
-            return .recording(clock: MeetingFormat.clock(now.timeIntervalSince(recordingSince)))
+        if let recordingSince, recordingLook != .off {
+            return .recording(clock: MeetingFormat.clock(now.timeIntervalSince(recordingSince)), look: recordingLook)
         }
         guard let calendarSignedIn else { return canRecord ? .symbolOnly : .hidden }
         guard calendarSignedIn, let upcoming else { return .symbolOnly }
@@ -139,7 +141,7 @@ public enum MeetingMenuBar {
             case .at: words(when, afterName: true)
             }
             return "Next meeting: \(MeetingsComingUp.title(event)), \(time)"
-        case .recording(let clock):
+        case .recording(let clock, _):
             return "Recording a meeting, \(clock)"
         }
     }
@@ -148,7 +150,7 @@ public enum MeetingMenuBar {
     public enum Placement: Equatable, Sendable {
         /// The item shows this label: the one asked for, or the next call without its name.
         case item(Label)
-        /// The recording's time goes on OmanAI's icon instead, and the item is hidden.
+        /// The recording shows on OmanAI's icon instead, and the item is hidden.
         case icon
     }
 

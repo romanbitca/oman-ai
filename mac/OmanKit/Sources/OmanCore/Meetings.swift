@@ -550,6 +550,36 @@ public enum MeetingMenuBarDisplay: String, Codable, CaseIterable, Sendable, Iden
     }
 }
 
+/// How the menu bar shows that a meeting is being recorded: in red beside OmanAI's icon, or on the icon itself when
+/// the meeting item is off or has no room.
+public enum MeetingRecordingLook: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// A white dot and how long: "● 12:48".
+    case dotAndTime
+    /// The dot alone.
+    case dotOnly
+    /// How long alone: "12:48".
+    case timeOnly
+    /// Nothing: the menu bar looks as it does when nothing is recorded.
+    case off
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .dotAndTime: "Dot and Time"
+        case .dotOnly: "Dot Only"
+        case .timeOnly: "Time Only"
+        case .off: "Off"
+        }
+    }
+
+    /// Whether the red sign has the dot, which is OmanAI's wave on the icon.
+    public var showsDot: Bool { self == .dotAndTime || self == .dotOnly }
+
+    /// Whether the red sign says how long the recording has run.
+    public var showsTime: Bool { self == .dotAndTime || self == .timeOnly }
+}
+
 /// When a meeting's words are written.
 public enum MeetingTextTiming: String, Codable, CaseIterable, Sendable, Identifiable {
     /// Once the call ends: nothing reads the sound while the call runs.

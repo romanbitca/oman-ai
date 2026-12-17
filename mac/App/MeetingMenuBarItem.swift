@@ -16,12 +16,12 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
     private var wakeObserver: (any NSObjectProtocol)?
     /// What the item shows now.
     private(set) var label = MeetingMenuBar.Label.hidden
-    /// The recording's time is on OmanAI's icon, as the item had no room beside the notch, until the recording ends.
+    /// The recording is on OmanAI's icon, as the item had no room beside the notch, until the recording ends.
     private var recordingOnIcon = false
     /// What the menu bar adds around the button's content, as last measured: 8 points on each side in macOS 27.
     private var padding: CGFloat = 16
     private var measureTask: Task<Void, Never>?
-    /// Called when the recording's time moves to OmanAI's icon, so that the icon shows it.
+    /// Called when the recording moves to OmanAI's icon, so that the icon shows it.
     var recordingMovedToIcon: @MainActor () -> Void = {}
     /// Opens OmanAI's window on All Meetings, OmanAI's window on one meeting, and Settings on its Meetings page.
     var openMeetings: @MainActor () -> Void = {}
@@ -53,7 +53,7 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
         readCalendar()
     }
 
-    /// Whether the item shows how long a recording has run, so that OmanAI's icon doesn't show it too.
+    /// Whether the item shows that a meeting is recorded, so that OmanAI's icon doesn't show it too.
     var showsRecording: Bool {
         if case .recording = label, !recordingOnIcon { return true }
         return false
@@ -65,6 +65,7 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
         let calendar = meetings.calendar
         label = MeetingMenuBar.label(
             display: preferences.meetingMenuBar,
+            recordingLook: preferences.meetingRecordingLook,
             canRecord: meetings.isAvailable,
             calendarSignedIn: calendar.map { $0.isSignedIn },
             upcoming: calendar.flatMap { $0.hasReadUpcoming ? $0.upcoming : nil },
@@ -182,8 +183,8 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
     }
 
     private func draw(_ label: MeetingMenuBar.Label, in button: NSStatusBarButton) {
-        if case .recording(let clock) = label {
-            button.image = Self.recordingImage(clock: clock)
+        if case .recording(let clock, let look) = label {
+            button.image = MeetingRecordingSign.image(clock: clock, look: look, onIcon: false)
             button.title = ""
             button.imagePosition = .imageOnly
         } else {
@@ -217,32 +218,6 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
         image?.isTemplate = true
         return image
     }()
-
-    /// A red capsule with a white dot and how long, as OmanAI's icon showed it before this item.
-    private static func recordingImage(clock: String) -> NSImage {
-        let textSize = clockText(clock).size()
-        let height: CGFloat = 18
-        let dot: CGFloat = 7
-        let width = (7 + dot + 5 + textSize.width + 8).rounded(.up)
-        let image = NSImage(size: NSSize(width: width, height: height), flipped: true) { rect in
-            NSColor.systemRed.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: height / 2, yRadius: height / 2).fill()
-            NSColor.white.setFill()
-            NSBezierPath(ovalIn: NSRect(x: 7, y: (height - dot) / 2, width: dot, height: dot)).fill()
-            // Made again here, as the drawing may run on another thread: only the string and the sizes cross.
-            Self.clockText(clock).draw(at: NSPoint(x: 7 + dot + 5, y: (height - textSize.height) / 2))
-            return true
-        }
-        image.isTemplate = false
-        return image
-    }
-
-    nonisolated private static func clockText(_ clock: String) -> NSAttributedString {
-        NSAttributedString(string: clock, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: NSColor.white,
-        ])
-    }
 
     // MARK: Menu
 

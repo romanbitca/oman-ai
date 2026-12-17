@@ -459,6 +459,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var meetingCardCorner = MeetingCardCorner.bottomRight
     /// What the meeting item in the menu bar says about the next call, or Off for no item.
     public var meetingMenuBar = MeetingMenuBarDisplay.titleAndTime
+    /// How the menu bar shows that a meeting is being recorded.
+    public var meetingRecordingLook = MeetingRecordingLook.dotAndTime
     /// The Google calendars that name meetings and list the calls coming up. None chosen reads the account's own.
     public var meetingCalendars: [String] = []
     /// Whether a meeting's words are written during the call too, or only once it ends.
@@ -569,6 +571,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent(MeetingCardCorner.self, forKey: .meetingCardCorner)) ?? defaults.meetingCardCorner
         meetingMenuBar =
             (try? values.decodeIfPresent(MeetingMenuBarDisplay.self, forKey: .meetingMenuBar)) ?? defaults.meetingMenuBar
+        meetingRecordingLook = (try? values.decodeIfPresent(MeetingRecordingLook.self, forKey: .meetingRecordingLook))
+            ?? defaults.meetingRecordingLook
         meetingCalendars =
             (try? values.decodeIfPresent([String].self, forKey: .meetingCalendars)) ?? defaults.meetingCalendars
         meetingText = (try? values.decodeIfPresent(MeetingTextTiming.self, forKey: .meetingText)) ?? defaults.meetingText
