@@ -74,6 +74,22 @@ var OmanSpeaking = (function () {
     }
   }
 
+  // Whether the call's tiles can be read now. `shown` is whether they are on screen: the tab in front and the call not
+  // in Meet's picture-in-picture window, which leaves a placeholder in the tab. Each time they show again, Meet redraws
+  // every tile at once, which reads as everyone speaking, so they are left alone for `quietMs`.
+  class TileView {
+    constructor(quietMs) {
+      this.quietMs = quietMs;
+      this.quietUntil = 0;
+      this.shown = false;
+    }
+    readable(now, shown) {
+      if (shown && !this.shown) this.quietUntil = now + this.quietMs;
+      this.shown = shown;
+      return shown && now >= this.quietUntil;
+    }
+  }
+
   // How loud a sound stream must be to count as someone speaking: about -40 dBov, as the browser gives levels from 0
   // to 1. Two streams at once are told apart when the quieter is under half the louder.
   const LOUD = 0.01;
@@ -234,6 +250,7 @@ var OmanSpeaking = (function () {
     cleanName, nameInLabel, ChangeCounter, StretchTracker, meetingCode, isPresentationText, shareMessage,
     cleanTeamsName, isTeamsSelf, nameInTeamsLabel, isTeamsPresentingLabel, GAP_MS, SHORTEST_MS, WINDOW_MS,
     isPresentationName, isPresentationTileText, loudSources, clearlyLoudest, VoiceMatcher, LOUD, VOTES_LEAST,
+    TileView,
   };
 })();
 

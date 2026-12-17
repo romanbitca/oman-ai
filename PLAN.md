@@ -324,7 +324,7 @@ Acceptance (second part):
 Acceptance (third part):
 - With the extension loaded, Settings › Meetings › Chrome extension says when it was last heard from
 - In a recorded Meet call with two other people, the transcript names both with the names Meet shows; a voice no name matches keeps its number
-- In a recorded Meet call whose tab is in the background part of the time, the others' lines from then are named too
+- In a recorded Meet call whose tab is in the background, or whose call is in Meet's picture-in-picture window, part of the time, the others' lines from then are named too
 
 Acceptance (fourth part):
 - Clicking a speaker's name on a meeting's page renames them in every turn, in talk time and in the exported file; another voice's name makes the two one
