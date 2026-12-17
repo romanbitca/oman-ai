@@ -346,7 +346,7 @@ Acceptance:
 A second item in the menu bar, beside OmanAI's icon, for meetings: when the next call today starts, how long a recording has run, and a menu with today's calls and Record. See DECISIONS.md, 2026-12-16.
 
 Acceptance:
-- With Google Calendar signed in, the item says the next call today and when it starts, such as "Design sync in 25 min" or "Design sync at 16:00", or "No meetings" when no call is left today, and changes as the minute turns
+- With Google Calendar signed in, the item says the next call today and when it starts, such as "Design sync in 25 min" or "Design sync at 16:00", or its calendar symbol alone when no call is left today (2026-12-17; "No meetings" before), and changes as the minute turns
 - Settings › Meetings › Menu Bar chooses Title and Time, Time Only or Off, and the item changes at once
 - While a meeting is recorded, the item shows the time in red, ticking each second, and the wave stays the wave
 - A click lists today's calls with their times and apps, and clicking one joins it; Record Meeting, Stop Recording, Open Meetings and Meeting Settings… work from the same menu

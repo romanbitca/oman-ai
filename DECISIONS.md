@@ -1164,3 +1164,10 @@ The maintainer recorded a six-person Google Meet call in a Chromium browser with
 - **The person's own share is pictured whatever it is, the whole screen too.** This replaces 2026-12-16's "the whole screen, or a surface the browser doesn't name, never is": the maintainer wants to see what they shared, and the whole screen is what the call saw. The website, README, Settings and the store listing say so
 - **The browser's helper ends once its own file is replaced or deleted,** as when OmanAI is updated, and the extension starts the new one with its next message. It compares its file's number and date after each message. A browser had kept a helper from a deleted test build for a day; it knew nothing of shares, so no share was noted in the call
 - **The extension reloads itself when OmanAI copied another version into its folder,** checked every minute while it runs, only when no Meet or Teams page has said in the last three minutes that it is open (pages say so every minute, and goodbye when they close) and not in its first three minutes. A page keeps the scripts it started with, so a reload under an open page would leave it without names. Version 1.1.0 can't reload itself: a browser running it needs one reload on its Extensions page, or a restart
+
+## 2026-12-17 — The meeting item when no call is left today
+
+The maintainer saw "No meetings" beside the item's calendar symbol whatever Next meeting in the menu bar was set to, Time Only included, and wanted the symbol alone then. Of four ways offered (the symbol alone when no call is left today; words only in the hour before a call; tomorrow's first call; no item at all), they chose the first. The assistant had recommended the second.
+
+- **With no call left today, the item is its calendar symbol alone.** Its help tag and VoiceOver still say "No more meetings today", and a click lists the day's calls and Record as before. This replaces "No meetings" in the entry of 2026-12-16 (W28).
+- **With a call later today nothing changes:** "Design sync at 16:00", "in 25 min", "Now", with its name under Title and Time.

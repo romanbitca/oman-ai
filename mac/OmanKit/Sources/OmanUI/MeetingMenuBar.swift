@@ -88,14 +88,13 @@ public enum MeetingMenuBar {
         return minutes <= 60 ? .inMinutes(minutes) : .at(event.start)
     }
 
-    /// The words beside the item's symbol, or nil for none: "Design sync in 25 min", "in 25 min" or "No meetings".
+    /// The words beside the item's symbol, or nil for none: "Design sync in 25 min", "in 25 min" or "at 16:00". With no
+    /// call left today the symbol stands alone, and its help tag says so.
     /// A name wider than `titleWidth`, as `measure` gives a text's width in the menu bar's font, is cut short.
     public static func text(of label: Label, measure: (String) -> CGFloat) -> String? {
         switch label {
-        case .hidden, .symbolOnly, .recording:
+        case .hidden, .symbolOnly, .recording, .noMeetings:
             return nil
-        case .noMeetings:
-            return "No meetings"
         case .next(let event, let when, let showsTitle):
             guard showsTitle else { return words(when, afterName: false) }
             return shortened(MeetingsComingUp.title(event), to: titleWidth, measure: measure) + " "

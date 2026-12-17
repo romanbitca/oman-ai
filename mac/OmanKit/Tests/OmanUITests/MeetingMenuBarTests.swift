@@ -76,13 +76,14 @@ private func measure(_ text: String) -> CGFloat {
         #expect(MeetingMenuBar.text(of: label(.timeOnly, upcoming: [standup]), measure: measure) == "Now")
     }
 
-    @Test func noCallLeftTodayIsNoMeetings() {
+    @Test func noCallLeftTodayLeavesTheSymbolAlone() {
         let ended = call("ended", "Stand-up", from: -40, to: -10)
         let tomorrow = call("tomorrow", "Review", from: 14 * 60, to: 14 * 60 + 30)
         let lunch = call("lunch", "Lunch", from: 60, to: 120, link: nil)
         let shown = label(upcoming: [ended, tomorrow, lunch])
         #expect(shown == .noMeetings)
-        #expect(MeetingMenuBar.text(of: shown, measure: measure) == "No meetings")
+        #expect(MeetingMenuBar.text(of: shown, measure: measure) == nil)
+        #expect(MeetingMenuBar.help(of: shown) == "No more meetings today")
         #expect(label(.timeOnly) == .noMeetings)
         // A call that started yesterday and goes on is today's.
         let overnight = call("overnight", "Launch watch", from: -11 * 60, to: 60)
