@@ -386,7 +386,9 @@ private struct MeetingPage: View {
                     }
                     if !namesHintDismissed,
                        MeetingNamesHint.applies(to: meeting, turns: model.openTurns, lastHeard: MeetSpeechLog.standard.lastHeard()) {
-                        MeetingNamesHint(openSettings: { model.openSettings() }, dismiss: { namesHintDismissed = true })
+                        MeetingNamesHint(
+                            openSettings: { model.openMeetingSettings(.names) }, dismiss: { namesHintDismissed = true }
+                        )
                             .padding(.bottom, 16)
                     }
                 }
@@ -871,7 +873,7 @@ private struct MeetingRecordingPage: View {
             if !recording.isLive {
                 HStack(spacing: 4) {
                     Text("Live text is off. It's in Settings › Meetings › Transcribe.")
-                    Button("Open Settings") { model.openSettings() }
+                    Button("Open Settings") { model.openMeetingSettings(.recording) }
                         .buttonStyle(.link)
                 }
                 .font(.system(size: 12.5))

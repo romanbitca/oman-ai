@@ -90,7 +90,7 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             let item = MeetingMenuBarItem(services: services, meetings: meetings)
             item.openMeetings = { [weak self] in self?.openAllMeetings() }
             item.openMeeting = { [weak self] id in self?.openMeeting(id) }
-            item.openSettings = { [weak self] in self?.openMeetingSettings() }
+            item.openSettings = { [weak self] in self?.openSettings(meetings: .names) }
             // A recording's time with no room beside the notch goes on the icon. A dictation keeps the icon, and
             // hands the time back when it ends.
             item.recordingMovedToIcon = { [weak self] in
@@ -383,15 +383,11 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         homeModel?.showAllMeetings()
     }
 
-    /// Settings on its Meetings page.
-    private func openMeetingSettings() {
-        openSettings(onMeetings: true)
-    }
-
     func openHome() {
         dismissPanel()
         let model = homeModel ?? HomeViewModel(services: services)
         model.openSettings = { [weak self] in self?.openSettings() }
+        model.openMeetingSettings = { [weak self] part in self?.openSettings(meetings: part) }
         // Before the window is made: its toolbar has Record only when meetings can be recorded.
         model.meetingsController = meetings
         homeModel = model
@@ -519,10 +515,11 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
     }
 
     func openSettings() {
-        openSettings(onMeetings: false)
+        openSettings(meetings: nil)
     }
 
-    private func openSettings(onMeetings: Bool) {
+    /// Settings, on a part of its Meetings page when one is given, or else on the page it showed last.
+    private func openSettings(meetings part: MeetingSettingsPart?) {
         let signpost = Signposts.begin(.settingsOpen)
         defer { Signposts.end(.settingsOpen, signpost) }
         dismissPanel()
@@ -537,8 +534,8 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             settingsWindow = window
         }
         // Before it shows, so that it doesn't open on another page first.
-        if onMeetings, let settingsWindow {
-            SettingsWindow.showMeetings(in: settingsWindow)
+        if let part, let settingsWindow {
+            SettingsWindow.showMeetings(part, in: settingsWindow)
         }
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)

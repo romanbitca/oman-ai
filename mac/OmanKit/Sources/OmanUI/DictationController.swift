@@ -1450,19 +1450,3 @@ public final class DictationController {
         }
     }
 }
-
-/// The parts of the Dictation page in Settings.
-enum DictationPage: String, CaseIterable, Identifiable {
-    case model, look, words, sound
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .model: "Model"
-        case .look: "Look"
-        case .words: "Words"
-        case .sound: "Sound"
-        }
-    }
-}

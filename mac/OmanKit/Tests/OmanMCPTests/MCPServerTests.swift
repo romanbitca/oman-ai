@@ -144,7 +144,7 @@ import Testing
         try withServer(access: false) { server, _ in
             let answer = try callTool(server, "list_meetings")
             #expect(answer.isError)
-            #expect(answer.text.contains("Settings › Meetings › Claude Code access"))
+            #expect(answer.text.contains("Settings › Meetings › Transcripts › Claude Code access"))
         }
     }
 

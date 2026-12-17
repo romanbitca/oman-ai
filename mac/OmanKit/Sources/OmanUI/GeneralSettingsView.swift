@@ -31,25 +31,6 @@ struct GeneralSettingsView: View {
                     Text("Theme")
                     Text("Applies to the panel and this window.")
                 }
-            }
-
-            Section("Panel") {
-                Toggle(isOn: model.preference(\.keepsPanelOpen)) {
-                    Text("Keep open when I click elsewhere")
-                    Text("Starts every panel pinned, so you can copy from other apps.")
-                }
-                Toggle(isOn: model.preference(\.includesScreenByDefault)) {
-                    Text("Include the screen by default")
-                    Text("Sends a picture of the window you're writing in with each request.")
-                }
-                Picker(selection: model.preference(\.proofreadChanges)) {
-                    ForEach(ProofreadChanges.allCases) { choice in
-                        Text(choice.displayName).tag(choice)
-                    }
-                } label: {
-                    Text("Show what Proofread changed")
-                    Text(model.preferences.proofreadChanges.explanation)
-                }
                 if let error = model.preferencesError {
                     SettingsError(text: error)
                 }
@@ -110,15 +91,6 @@ struct GeneralSettingsView: View {
                     Text("The menu bar icon goes away until you open the app again.")
                 }
             }
-        }
-    }
-}
-
-extension ProofreadChanges {
-    fileprivate var explanation: String {
-        switch self {
-        case .atOnce: "Changed words are marked. Click the count to see what they replaced."
-        case .whenAsked: "The result stays plain until you click Show changes."
         }
     }
 }

@@ -377,13 +377,13 @@
         <div><dt>Names</dt><dd>A recording takes the name of the event it overlaps, joined up to ten minutes early, unless you named it yourself. When the call ends, OmanAI looks again over the whole call and keeps the event the call spent longest in.</dd></div>
         <div><dt>Who was invited</dt><dd>The event's guests, by the name Google has for them or their email address, show under the meeting's name and in its exported file.</dd></div>
         <div><dt>Coming Up</dt><dd>Over All Meetings, the next three events with a link to a call in Google Meet, Microsoft Teams, Zoom or Webex, and how soon the next one starts when it's within the hour. Click one to join it.</dd></div>
-        <div><dt>In the menu bar</dt><dd>An item beside the wave says when your next call today starts: <strong>Design sync in 25 min</strong> within the hour, <strong>Design sync at 16:00</strong> later, <strong>now</strong> while it runs, and <strong>No meetings</strong> when none is left today. A long name is cut short; point at it for the whole name. Click it for today's calls, which join with a click, and <strong>Record Meeting</strong> or <strong>Stop Recording</strong>. Settings › Meetings › Menu Bar shows the title and the time, the time only, or no item.</dd></div>
+        <div><dt>In the menu bar</dt><dd>An item beside the wave says when your next call today starts: <strong>Design sync in 25 min</strong> within the hour, <strong>Design sync at 16:00</strong> later, <strong>now</strong> while it runs, and <strong>No meetings</strong> when none is left today. A long name is cut short; point at it for the whole name. Click it for today's calls, which join with a click, and <strong>Record Meeting</strong> or <strong>Stop Recording</strong>. Next meeting in the menu bar, in Settings › Meetings › Calendar &amp; Names, shows the title and the time, the time only, or no item.</dd></div>
         <div><dt>Calendars</dt><dd>Choose which of your calendars count in Settings. With none chosen, your own calendar does.</dd></div>
       </dl>
       <h3 id="meet-names">Names from Google Meet and Teams</h3>
       <p>The other people on a call are Speaker 1, 2, 3, told apart by their voices. OmanAI's Chrome extension puts the names Google Meet and Microsoft Teams on the web show on them: it notes who the call shows speaking and when, and OmanAI matches that to the voices when it writes the transcript. A voice no name clearly matches keeps its number; click its name on the meeting's page to name it yourself, in every turn it said. It works in Chrome, Arc, Brave, Edge, Ardia and the other Chromium browsers, and in Firefox until it quits. After an update of OmanAI, reload the extension in the browser's Extensions page, or restart the browser, to get the new one.</p>
       <dl class="controls">
-        <div><dt>Add to Chrome…</dt><dd>In Settings › Meetings › Names. OmanAI lets the browsers on this Mac reach it, puts the extension in a folder and shows it in Finder, and opens the browser's Extensions page. There, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and choose the <strong>Chrome Extension</strong> folder. The row then says when the extension was last heard from.</dd></div>
+        <div><dt>Add to Chrome…</dt><dd>In Settings › Meetings › Calendar &amp; Names. OmanAI lets the browsers on this Mac reach it, puts the extension in a folder and shows it in Finder, and opens the browser's Extensions page. There, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and choose the <strong>Chrome Extension</strong> folder. The row then says when the extension was last heard from.</dd></div>
         <div><dt>Privacy</dt><dd>The extension sends who spoke and when to OmanAI through the browser, on this Mac, and whether a screen is shared: in Meet anyone's, in Teams yours, or someone's when Teams says so. While you share a window or tab yourself and OmanAI is taking pictures of the call, it also sends a picture of that share every few seconds; never one of your whole screen. Nothing else: no words, no sound and no network. OmanAI deletes the notes of who spoke after seven days, and keeps only the newest picture of your share, deleted when your share or the recording ends.</dd></div>
       </dl>
     </section>
@@ -422,9 +422,6 @@
       <dl class="controls">
         <div><dt>Open at login</dt><dd>Starts OmanAI when you log in, so the wave is always in your menu bar.</dd></div>
         <div><dt>Theme</dt><dd>Match system, Light or Dark, for Settings and the panel. With Match system the panel is dark glass, like Control Center.</dd></div>
-        <div><dt>Keep open when I click elsewhere</dt><dd>Starts every panel pinned.</dd></div>
-        <div><dt>Include the screen by default</dt><dd>Turns the Screen switch on each time the panel opens.</dd></div>
-        <div><dt>Show what Proofread changed</dt><dd><strong>At once</strong> marks the changed words as soon as the result appears. <strong>When I ask</strong> keeps the result plain until you click Show changes. See <a href="#result">The result</a>.</dd></div>
         <div><dt>Layout</dt><dd>Where <a href="#window">OmanAI's window</a> puts its pages: <strong>Sidebar</strong> or <strong>Tabs</strong> in the toolbar. An open window switches at once.</dd></div>
         <div><dt>Dictations shown</dt><dd>How many transcripts Home shows at first: the last 5, 10, 20 or 50. Show More under them adds as many again.</dd></div>
         <div><dt>Install updates automatically</dt><dd>Checks GitHub once a day and installs a new version when OmanAI quits.</dd></div>
@@ -442,6 +439,9 @@
         <div><dt>How long Claude thinks</dt><dd>Fast, Balanced or Best. Fast suits everyday messages. Best thinks hardest, is slower and costs a little more. Proofread, Describe your change and your own actions always take the time to think, whatever is chosen here, so that a proofread is careful and an instruction such as "in five words" is kept.</dd></div>
         <div><dt>Always write in</dt><dd>A language for every result. Leave it empty to keep the language of your text.</dd></div>
         <div><dt>Always follow these rules</dt><dd>Standing instructions, such as "use British spelling and never use exclamation marks". They apply to Rewrite and Compose. Proofread only fixes mistakes.</dd></div>
+        <div><dt>Keep open when I click elsewhere</dt><dd>Under Panel. Starts every panel pinned.</dd></div>
+        <div><dt>Include the screen by default</dt><dd>Turns the Screen switch on each time the panel opens.</dd></div>
+        <div><dt>Show what Proofread changed</dt><dd><strong>At once</strong> marks the changed words as soon as the result appears. <strong>When I ask</strong> keeps the result plain until you click Show changes. See <a href="#result">The result</a>.</dd></div>
       </dl>
 
       <h3 id="settings-styles">Styles</h3>
@@ -466,20 +466,26 @@
       <figure class="window narrow">
         <img src="../media/settings-dictation-model-light-2.webp" width="1200" height="1416" loading="lazy" alt="The Model part of the Dictation page: the language, when to free the memory, and the models in three groups">
       </figure>
-      <p>The page has four parts, chosen at its top. Transcripts are in <a href="#window">OmanAI's window</a>.</p>
+      <p>The page has five parts, chosen at its top. Transcripts are in <a href="#window">OmanAI's window</a>.</p>
       <dl class="controls">
         <div><dt>Model</dt><dd>The language the chosen model listens for, and when to free the memory a downloaded model takes: right away, after a while or never. A model kept in memory starts at once. Below, every model, in three groups: Live, Accurate and Small. Click one to choose it; the ⋯ menu deletes a download. <strong>Automatic listens for</strong>, for the Whisper models, is your languages or every language. <strong>Switch models and languages from the pill</strong> shows the model and the language in the pill during a dictation, to change them there, and offers Hear again after it.</dd></div>
         <div><dt>Look</dt><dd>Card or Floating, each with a picture, and where the words show: under the menu bar icon or at the bottom of the screen.</dd></div>
-        <div><dt>Words</dt><dd>Your own words, such as names, written your way when a model hears something close; a book marks a word learned from a fix, and pointing at a word shows what models heard for it. <strong>Learn from my fixes</strong>: Ask first, Without asking or Off. <strong>Proofread, Rewrite and Tidy keep these spellings</strong>. <strong>Paste a List…</strong>, for many words at once. See <a href="#learning-words">Words that learn</a>. Remove filler words such as um and uh. Add a space after. Then press Return or ⌘Return, to send a message in apps where that sends. Tidy what I say, the model that tidies, and whether the tidy waits for Put in.</dd></div>
+        <div><dt>Words</dt><dd>Your own words, such as names, written your way when a model hears something close; a book marks a word learned from a fix, and pointing at a word shows what models heard for it. <strong>Learn from my fixes</strong>: Ask first, Without asking or Off. <strong>Proofread, Rewrite and Tidy keep these spellings</strong>. <strong>Paste a List…</strong>, for many words at once. See <a href="#learning-words">Words that learn</a>.</dd></div>
+        <div><dt>Tidy</dt><dd>Tidy what I say, the model that tidies, and whether the tidy waits for Put in. Then, as your words go in: remove filler words such as um and uh, add a space after, and press Return or ⌘Return, to send a message in apps where that sends.</dd></div>
         <div><dt>Sound</dt><dd>The microphone: the one in System Settings, or one you choose, used whenever it is connected. A sound when listening starts and stops. Mute the Mac while you dictate, so music and videos go quiet and come back when you finish.</dd></div>
       </dl>
 
       <h3 id="settings-meetings">Meetings</h3>
+      <p>The page has three parts, chosen at its top: Recording, Calendar &amp; Names, and Transcripts.</p>
       <dl class="controls">
-        <div><dt>When a call starts</dt><dd><strong>Ask Me</strong> shows a small window that offers to record. <strong>Record Right Away</strong> records and stops when the call ends. <strong>Do Nothing</strong> leaves it to you: Record is in the panel, the menu and OmanAI's window.</dd></div>
+        <div><dt>When a call starts</dt><dd>In Recording. <strong>Ask Me</strong> shows a small window that offers to record. <strong>Record Right Away</strong> records and stops when the call ends. <strong>Do Nothing</strong> leaves it to you: Record is in the panel, the menu and OmanAI's window.</dd></div>
         <div><dt>Where to ask</dt><dd>Bottom Right, or Top Right, under the menu bar where the panel opens.</dd></div>
         <div><dt>Transcribe</dt><dd><strong>After the Call</strong> only records while the call runs. <strong>Live</strong> also shows the words every few seconds, using more of the Mac's power; the transcript is written again from the whole recording at the end.</dd></div>
-        <div><dt>Next meeting</dt><dd>What the meeting item in the menu bar says: <strong>Title and Time</strong>, <strong>Time Only</strong>, or <strong>Off</strong> for no item, when the wave shows the time of a recording instead.</dd></div>
+        <div><dt>Screen pictures</dt><dd>Pictures of the call's slides and shared screens, whose text is read on this Mac, and how long to keep them.</dd></div>
+        <div><dt>Google Calendar</dt><dd>In Calendar &amp; Names. Names recordings after their events and lists the calls coming up, from the calendars you choose.</dd></div>
+        <div><dt>Next meeting in the menu bar</dt><dd>What the meeting item in the menu bar says: <strong>Title and Time</strong>, <strong>Time Only</strong>, or <strong>Off</strong> for no item, when the wave shows the time of a recording instead.</dd></div>
+        <div><dt>Chrome extension</dt><dd>Puts names on the speakers in Google Meet and Teams on the web. See <a href="#meet-names">Names from Google Meet and Teams</a>.</dd></div>
+        <div><dt>Chat model</dt><dd>In Transcripts, with the export of transcripts to a folder and Claude Code's access to them.</dd></div>
       </dl>
       <p>These settings stay on this Mac.</p>
 

@@ -58,9 +58,9 @@ public enum SettingsWindow {
         return window
     }
 
-    /// Turns a Settings window `make` made to its Meetings page.
-    public static func showMeetings(in window: NSWindow) {
-        (window.contentViewController as? SettingsTabsController)?.select(.meetings)
+    /// Turns a Settings window `make` made to a part of its Meetings page.
+    public static func showMeetings(_ part: MeetingSettingsPart, in window: NSWindow) {
+        (window.contentViewController as? SettingsTabsController)?.showMeetings(part)
     }
 }
 
@@ -104,6 +104,12 @@ final class SettingsTabsController: NSTabViewController, NSWindowDelegate {
     func select(_ page: SettingsPage) {
         guard let index = SettingsPage.allCases.firstIndex(of: page), index != selectedTabViewItemIndex else { return }
         selectedTabViewItemIndex = index
+    }
+
+    /// The part first, so that the page doesn't show another part as it appears.
+    func showMeetings(_ part: MeetingSettingsPart) {
+        model.meetingsPart = part
+        select(.meetings)
     }
 
     override func tabView(_ tabView: NSTabView, willSelect tabViewItem: NSTabViewItem?) {

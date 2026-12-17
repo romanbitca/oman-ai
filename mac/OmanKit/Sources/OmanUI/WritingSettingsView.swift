@@ -64,10 +64,41 @@ struct WritingSettingsView: View {
             } footer: {
                 Text("Applies to Rewrite and Compose. Proofread only fixes mistakes.")
             }
+
+            Section("Panel") {
+                Toggle(isOn: model.preference(\.keepsPanelOpen)) {
+                    Text("Keep open when I click elsewhere")
+                    Text("Starts every panel pinned, so you can copy from other apps.")
+                }
+                Toggle(isOn: model.preference(\.includesScreenByDefault)) {
+                    Text("Include the screen by default")
+                    Text("Sends a picture of the window you're writing in with each request.")
+                }
+                Picker(selection: model.preference(\.proofreadChanges)) {
+                    ForEach(ProofreadChanges.allCases) { choice in
+                        Text(choice.displayName).tag(choice)
+                    }
+                } label: {
+                    Text("Show what Proofread changed")
+                    Text(model.preferences.proofreadChanges.explanation)
+                }
+                if let error = model.preferencesError {
+                    SettingsError(text: error)
+                }
+            }
         }
     }
 
     private func title(for option: WritingModel) -> String {
         model.unavailableReason(for: option) == nil ? option.displayName : "\(option.displayName) (not available)"
+    }
+}
+
+extension ProofreadChanges {
+    fileprivate var explanation: String {
+        switch self {
+        case .atOnce: "Changed words are marked. Click the count to see what they replaced."
+        case .whenAsked: "The result stays plain until you click Show changes."
+        }
     }
 }

@@ -4,7 +4,7 @@ import OmanStorage
 
 /// OmanAI's MCP server for Claude Code: reads the meetings kept on this Mac, and changes nothing. Claude Code starts
 /// it as `omanai-mcp` and talks to it over standard input and output, one JSON-RPC message a line. It answers only
-/// while Settings › Meetings › Claude Code access is on.
+/// while Settings › Meetings › Transcripts › Claude Code access is on.
 public struct MCPServer: Sendable {
     public static let name = "omanai"
     public static let version = "1.0.0"
@@ -174,7 +174,7 @@ public struct MCPServer: Sendable {
             switch self {
             case .noDatabase: "OmanAI has no data on this Mac yet."
             case .accessOff:
-                "Claude Code access is off. Turn it on in OmanAI: Settings › Meetings › Claude Code access."
+                "Claude Code access is off. Turn it on in OmanAI: Settings › Meetings › Transcripts › Claude Code access."
             case .unknownTool(let name): "There is no tool named \(name)."
             case .missing(let name): "\(name) is needed."
             case .notFound(let what): "No meeting or folder matches \(what)."

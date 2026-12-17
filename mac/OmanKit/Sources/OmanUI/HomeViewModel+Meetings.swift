@@ -1,0 +1,427 @@
+import Foundation
+import OmanCore
+
+// MARK: - Meetings
+
+extension HomeViewModel {
+    /// A row of the sidebar: a page, or the Meetings page on every meeting (nil) or on one folder.
+    enum SidebarItem: Hashable {
+        case page(Page)
+        case meetings(folder: UUID?)
+    }
+
+    /// A turn of the open meeting's transcript, by its place in it.
+    struct ShownTurn: Identifiable, Equatable {
+        let id: Int
+        let turn: MeetingTurn
+    }
+
+    /// A request to scroll the transcript to a turn.
+    struct TurnJump: Equatable {
+        let id = UUID()
+        let turn: Int
+    }
+
+    var sidebarItem: SidebarItem {
+        page == .meetings ? .meetings(folder: meetingFolder) : .page(page)
+    }
+
+    func choose(_ item: SidebarItem) {
+        switch item {
+        case .page(let page): self.page = page
+        case .meetings(let folder): showMeetings(in: folder)
+        }
+    }
+
+    /// The Meetings page, listing one folder's meetings, or all of them with nil.
+    func showMeetings(in folder: UUID?) {
+        meetingFolder = folder
+        openMeetingID = nil
+        page = .meetings
+    }
+
+    /// The Meetings page on All Meetings, as the meeting item in the menu bar opens it.
+    public func showAllMeetings() {
+        showMeetings(in: nil)
+    }
+
+    /// Opens a meeting on the Meetings page.
+    public func showMeeting(_ id: UUID) {
+        page = .meetings
+        openMeetingID = id
+    }
+
+    var openMeeting: Meeting? {
+        guard let openMeetingID else { return nil }
+        return meetings.first { $0.id == openMeetingID }
+    }
+
+    /// Lists the chosen folder's meetings that hold the search, under their days. Done when any of those changes,
+    /// never while the list is drawn.
+    func listMeetings() {
+        let inFolder = meetingFolder.map { folder in meetings.filter { $0.folderID == folder } } ?? meetings
+        let query = appliedSearch
+        let shown = query.isEmpty ? inFolder : inFolder.filter { meeting in
+            meeting.title.localizedCaseInsensitiveContains(query)
+                || (meeting.app?.name.localizedCaseInsensitiveContains(query) ?? false)
+                || meetingsSaying.contains(meeting.id)
+        }
+        let days = Self.byDay(shown, date: \.startedAt, now: now, calendar: calendar).map {
+            MeetingDay(title: $0.title, items: $0.items)
+        }
+        if shown != shownMeetings { shownMeetings = shown }
+        if days != meetingDays { meetingDays = days }
+    }
+
+    /// How many meetings a folder holds, or how many there are in all with nil.
+    func meetingCount(in folder: UUID?) -> Int {
+        guard let folder else { return meetings.count }
+        return meetings.filter { $0.folderID == folder }.count
+    }
+
+    func folder(_ id: UUID?) -> MeetingFolder? {
+        guard let id else { return nil }
+        return folders.first { $0.id == id }
+    }
+
+    /// The Meetings page's title: the folder's name, or All Meetings.
+    var meetingsTitle: String { folder(meetingFolder)?.name ?? "All Meetings" }
+
+    /// The open meeting's turns that hold the words searched for, or all of them.
+    var shownTurns: [ShownTurn] {
+        let query = transcriptSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        return openTurns.enumerated().compactMap { index, turn in
+            guard query.isEmpty || turn.text.localizedCaseInsensitiveContains(query) else { return nil }
+            return ShownTurn(id: index, turn: turn)
+        }
+    }
+
+    /// The pictures shown with each turn, by the turn's index.
+    var picturesByTurn: [Int: [MeetingPicture]] {
+        ScreenText.byTurn(openPictures, turns: openTurns)
+    }
+
+    /// Where a picture's file is, while this Mac keeps it.
+    func pictureFile(_ picture: MeetingPicture) -> URL? {
+        services.meetings?.pictures?.pictureFile(picture)
+    }
+
+    /// The meeting being recorded now, when the window's open meeting is it.
+    var openRecording: MeetingsController.Recording? {
+        guard let recording = meetingsController?.recording, recording.id == openMeetingID else { return nil }
+        return recording
+    }
+
+    /// Reads the meetings again after the recording changed one, without the rest of the window.
+    public func meetingsChanged() {
+        do {
+            try reloadMeetings()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func reloadMeetings() throws {
+        guard let store = services.meetings?.store else { return }
+        meetings = try store.meetings()
+        folders = try store.meetingFolders()
+        if let folder = meetingFolder, !folders.contains(where: { $0.id == folder }) {
+            meetingFolder = nil
+        }
+        if let id = openMeetingID {
+            if meetings.contains(where: { $0.id == id }) { readOpenMeeting() } else { openMeetingID = nil }
+        }
+        listMeetings()
+        searchMeetingsAgain()
+        // A recording asked for from the window opens in it once it starts, or not at all when it couldn't.
+        if opensNextRecording, let controller = meetingsController {
+            if let recording = controller.recording {
+                opensNextRecording = false
+                showMeeting(recording.id)
+            } else if controller.error != nil {
+                opensNextRecording = false
+            }
+        }
+    }
+
+    func openMeetingChanged() {
+        stopSelectingTurns()
+        transcriptSearch = ""
+        copiedTurn = nil
+        litTurn = nil
+        turnJump = nil
+        meetingChat?.close()
+        meetingChat = nil
+        readOpenMeeting()
+    }
+
+    private func readOpenMeeting() {
+        guard let id = openMeetingID, let parts = services.meetings else {
+            stopSelectingTurns()
+            openTurns = []
+            openPictures = []
+            openSoundKept = false
+            return
+        }
+        let turns = (try? parts.store.turns(ofMeeting: id)) ?? []
+        // Turns are selected by their place, which means another turn once the transcript changed, as by iCloud.
+        if turns != openTurns {
+            selectedTurns = []
+            selectionAnchor = nil
+        }
+        openTurns = turns
+        openPictures = (try? parts.pictures?.pictures(ofMeeting: id)) ?? []
+        openSoundKept = openMeeting?.state == .failed && parts.recorder.sound(of: id) != nil
+        if openMeeting?.state != .ready || openTurns.isEmpty { stopSelectingTurns() }
+        makeMeetingChat()
+    }
+
+    /// The chat comes with a transcript that has words, and stays while the meeting is open, so a reload doesn't
+    /// stop an answer being written.
+    private func makeMeetingChat() {
+        guard let id = openMeetingID, openMeeting?.state == .ready, !openTurns.isEmpty,
+              services.meetings?.chat != nil, services.meetings?.chats != nil
+        else {
+            meetingChat?.close()
+            meetingChat = nil
+            return
+        }
+        guard meetingChat?.meetingID != id else { return }
+        meetingChat = MeetingChatModel(meetingID: id, services: services) { [weak self] in
+            guard let self, let meeting = self.openMeeting else { return ([], []) }
+            let people = (try? self.services.calendar?.people.people(ofMeeting: meeting.id)) ?? []
+            return (MeetingText.chatHeading(of: meeting, people: people), self.openTurns)
+        }
+    }
+
+    /// Scrolls the transcript to the turn said at a time an answer cites, and lights it for a moment.
+    func jump(toSecond seconds: TimeInterval) {
+        guard let index = MeetingChat.turnIndex(at: seconds, in: openTurns) else { return }
+        // A search could hide the turn.
+        transcriptSearch = ""
+        litTurn = index
+        turnJump = TurnJump(turn: index)
+        litTask?.cancel()
+        litTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.litTurn = nil
+        }
+    }
+
+    // MARK: Recording
+
+    /// Record, from the window: the call going on, or with none, the microphone and everything the Mac plays. The
+    /// window shows the recording once it starts.
+    func record() {
+        guard let controller = meetingsController, !controller.isRecording else { return }
+        opensNextRecording = true
+        controller.record()
+    }
+
+    func stopRecording() {
+        meetingsController?.stopRecording()
+    }
+
+    /// Writes a failed meeting's transcript again, from its kept sound.
+    func tryAgain(_ id: UUID) {
+        meetingsController?.tryAgain(id)
+        openSoundKept = false
+    }
+
+    // MARK: Changing meetings
+
+    /// Changes the meetings or their folders, then reads them again. The transcripts and the numbers stay as read.
+    private func changeMeetings(_ body: () throws -> Void) {
+        do {
+            try body()
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+        meetingsChanged()
+    }
+
+    func renameMeeting(_ id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        changeMeeting(id) { $0.title = name }
+    }
+
+    func moveMeeting(_ id: UUID, to folder: UUID?) {
+        changeMeeting(id) { $0.folderID = folder }
+    }
+
+    /// Deletes a meeting, its transcript and any sound kept of it. The one being recorded is stopped first, by Stop.
+    func deleteMeeting(_ id: UUID) {
+        guard let parts = services.meetings, meetingsController?.recording?.id != id else { return }
+        changeMeetings { try parts.store.deleteMeeting(id: id) }
+        // A transcript being written deletes the sound itself once it finds the meeting gone.
+        if meetingsController?.writing.contains(id) != true {
+            parts.recorder.deleteSound(of: id)
+        }
+    }
+
+    /// Reads the meeting as saved now, so a change the recording made meanwhile is kept, changes it and saves it.
+    private func changeMeeting(_ id: UUID, _ body: (inout Meeting) -> Void) {
+        guard let store = services.meetings?.store else { return }
+        changeMeetings {
+            guard var meeting = try store.meeting(id: id) else { return }
+            body(&meeting)
+            try store.saveMeeting(meeting)
+        }
+        // A renamed or moved meeting's exported file follows it.
+        meetingsController?.exportMeetings()
+    }
+
+    // MARK: Deleting turns
+
+    /// Starts selecting turns of the open meeting, with none selected, to delete several together.
+    func selectTurns() {
+        guard openMeeting?.state == .ready, !openTurns.isEmpty else { return }
+        isSelectingTurns = true
+        selectedTurns = []
+        selectionAnchor = nil
+    }
+
+    /// Stops selecting turns, deleting nothing.
+    func stopSelectingTurns() {
+        isSelectingTurns = false
+        selectedTurns = []
+        selectionAnchor = nil
+    }
+
+    /// Selects a turn, or lets it go when it was selected. With `extending`, as with Shift held, every turn on show
+    /// from the one clicked last to this one is selected.
+    func toggleTurn(_ index: Int, extending: Bool = false) {
+        guard isSelectingTurns, openTurns.indices.contains(index) else { return }
+        if extending, let anchor = selectionAnchor, anchor != index {
+            let between = min(anchor, index)...max(anchor, index)
+            selectedTurns.formUnion(shownTurns.map(\.id).filter { between.contains($0) })
+        } else if selectedTurns.contains(index) {
+            selectedTurns.remove(index)
+        } else {
+            selectedTurns.insert(index)
+        }
+        selectionAnchor = index
+    }
+
+    /// The screen pictures shown under the selected turns, which are deleted with them.
+    var picturesOfSelectedTurns: [MeetingPicture] {
+        let byTurn = picturesByTurn
+        return selectedTurns.sorted().flatMap { byTurn[$0] ?? [] }
+    }
+
+    /// Deletes the selected turns from the open meeting's transcript, with the screen pictures shown under them, and
+    /// stops selecting. The other turns keep their times. The exported file is written again, and iCloud sends the
+    /// shorter transcript.
+    func deleteSelectedTurns() {
+        guard let id = openMeetingID, let parts = services.meetings, openMeeting?.state == .ready else { return }
+        let turns = openTurns
+        let doomed = selectedTurns.filter { turns.indices.contains($0) }
+        guard !doomed.isEmpty else { return }
+        let pictures = Set(picturesOfSelectedTurns.map(\.id))
+        let kept = turns.indices.filter { !doomed.contains($0) }.map { turns[$0] }
+        changeMeetings {
+            // A transcript that changed meanwhile, as from another Mac, isn't overwritten: the page shows it instead.
+            guard try parts.store.turns(ofMeeting: id) == turns else { return }
+            // The pictures go first, so iCloud never sends the shorter transcript with them.
+            try parts.pictures?.deletePictures(pictures, ofMeeting: id)
+            try parts.store.setTurns(kept, ofMeeting: id)
+        }
+        stopSelectingTurns()
+        meetingsController?.exportMeetings()
+    }
+
+    // MARK: Naming speakers
+
+    /// Gives every turn `speaker` said in the open meeting the name typed: a person's name, or Others or Speaker 2
+    /// when those are typed. You stays the microphone's. The rename is made on the transcript as saved now, so a change
+    /// from another Mac meanwhile is kept. The exported file is written again, and iCloud sends the transcript.
+    func renameSpeaker(_ speaker: MeetingSpeaker, to text: String) {
+        guard speaker != .you, let id = openMeetingID, let store = services.meetings?.store,
+              openMeeting?.state == .ready, let name = MeetingSpeaker.typed(text), name != speaker else { return }
+        changeMeetings {
+            let turns = try store.turns(ofMeeting: id)
+            guard turns.contains(where: { $0.speaker == speaker }) else { return }
+            try store.setTurns(MeetingTurns.renaming(speaker, to: name, in: turns), ofMeeting: id)
+        }
+        meetingsController?.exportMeetings()
+    }
+
+    /// Lets go of selected turns the search hides.
+    func keepShownSelection() {
+        guard !selectedTurns.isEmpty else { return }
+        selectedTurns.formIntersection(shownTurns.map(\.id))
+    }
+
+    // MARK: Folders
+
+    /// Makes a folder and returns it, or nil for a name of only spaces.
+    @discardableResult
+    func newFolder(named name: String) -> UUID? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let store = services.meetings?.store else { return nil }
+        let folder = MeetingFolder(name: name, createdAt: Date())
+        changeMeetings { try store.saveMeetingFolder(folder) }
+        return folders.contains { $0.id == folder.id } ? folder.id : nil
+    }
+
+    func renameFolder(_ id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let store = services.meetings?.store, var folder = folder(id) else { return }
+        folder.name = name
+        changeMeetings { try store.saveMeetingFolder(folder) }
+        meetingsController?.exportMeetings()
+    }
+
+    /// Deletes a folder. Its meetings stay, in no folder.
+    func deleteFolder(_ id: UUID) {
+        guard let store = services.meetings?.store else { return }
+        if meetingFolder == id { meetingFolder = nil }
+        changeMeetings { try store.deleteMeetingFolder(id: id) }
+        meetingsController?.exportMeetings()
+    }
+
+    // MARK: Copying
+
+    /// Copies a meeting's transcript with its title and when it was, or only its words.
+    func copyMeeting(_ meeting: Meeting, style: MeetingCopyStyle = .full) {
+        guard let store = services.meetings?.store,
+              let turns = try? store.turns(ofMeeting: meeting.id), !turns.isEmpty
+        else { return }
+        let text = MeetingTranscript.text(of: turns, style: style, heading: MeetingText.heading(of: meeting))
+        services.system.copyToClipboard(text)
+        showCopied(meeting.id)
+    }
+
+    /// Copies what live text has written so far of the meeting being recorded.
+    func copyLiveText() {
+        guard let recording = meetingsController?.recording, !recording.liveTurns.isEmpty else { return }
+        let heading = meetings.first { $0.id == recording.id }.map(MeetingText.heading(of:)) ?? []
+        services.system.copyToClipboard(MeetingTranscript.text(of: recording.liveTurns, style: .full, heading: heading))
+        showCopied(recording.id)
+    }
+
+    /// Copies one turn's words.
+    func copyTurn(_ shown: ShownTurn) {
+        services.system.copyToClipboard(shown.turn.text)
+        copiedTurn = shown.id
+        copiedTask?.cancel()
+        copiedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.copiedTurn = nil
+        }
+    }
+
+    private func showCopied(_ id: UUID) {
+        copiedID = id
+        copiedTask?.cancel()
+        copiedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.copiedID = nil
+        }
+    }
+}
