@@ -1,6 +1,6 @@
 import Foundation
 
-/// Whether a screen is shared in a Google Meet call, as OmanAI's browser extension last said.
+/// Whether a screen is shared in a Google Meet or Teams call, as OmanAI's browser extension last said.
 public enum MeetShare: String, Codable, Equatable, Sendable {
     /// No one shares.
     case nobody
@@ -9,11 +9,14 @@ public enum MeetShare: String, Codable, Equatable, Sendable {
     /// The person at this Mac shares a window or a browser tab. The extension sends pictures of it while OmanAI
     /// records.
     case ownWindowOrTab
-    /// The person at this Mac shares the whole screen, or something the browser didn't name. Never pictured.
+    /// The person at this Mac shares the whole screen, or something the browser didn't name. Pictured as a window
+    /// or tab is: it is what the others in the call see.
     case ownScreen
 
-    /// Which share wins when several Meet tabs say something: the whole screen first, so nothing is pictured while
-    /// it is shared.
+    /// The person at this Mac shares something, which the extension pictures.
+    public var isOwn: Bool { self == .ownWindowOrTab || self == .ownScreen }
+
+    /// Which share wins when several tabs say something: the person's own first.
     var weight: Int {
         switch self {
         case .ownScreen: 3
@@ -24,13 +27,13 @@ public enum MeetShare: String, Codable, Equatable, Sendable {
     }
 }
 
-/// What the extension says about screen shares, and the pictures of the person's own shared window or tab that it
-/// sends. Implemented by `MeetShareLog`, beside the speech the extension reports.
+/// What the extension says about screen shares, and the pictures of the person's own share that it sends.
+/// Implemented by `MeetShareLog`, beside the speech the extension reports.
 public protocol MeetShareSource: Sendable {
     /// The share in the Meet calls open now, or nil when no Meet call has said anything for a while, as without the
     /// extension: then OmanAI goes by the text it reads in the call's window.
     func share(now: Date) -> MeetShare?
-    /// The newest picture of the person's own shared window or tab, when it came after `date` and is recent.
+    /// The newest picture of the person's own share, when it came after `date` and is recent.
     func ownShareFrame(after date: Date?, now: Date) -> (jpeg: Data, at: Date)?
     /// Asks the extension for pictures of the person's own share while recording, or stops asking and deletes any
     /// kept.
@@ -89,21 +92,21 @@ public struct MeetShareLog: MeetShareSource {
 
     // MARK: Written by the helper
 
-    /// Keeps one tab's share, nil while it can't tell, dropping tabs that went quiet. When no tab shares its own
-    /// window or tab any more, its pictures are deleted.
+    /// Keeps one tab's share, nil while it can't tell, dropping tabs that went quiet. When no tab shares anything of
+    /// the person's own any more, its pictures are deleted.
     public func setShare(_ share: MeetShare?, tab: String, meeting: String?, now: Date) throws {
         var tabs = tabs().filter { now.timeIntervalSince($0.value.at) < 60 }
         tabs[tab] = TabState(share: share, at: now, meeting: meeting)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Self.encoder.encode(tabs).write(to: stateURL, options: .atomic)
-        if !tabs.values.contains(where: { $0.share == .ownWindowOrTab }) { deleteFrames() }
+        if !tabs.values.contains(where: { $0.share?.isOwn == true }) { deleteFrames() }
     }
 
     /// Whether the helper should take pictures of this tab's own share: OmanAI asked for them, and the tab last said
-    /// it shares a window or tab.
+    /// the person shares something.
     public func wantsFrames(fromTab tab: String, now: Date) -> Bool {
         guard let until = wantedUntil(), until > now else { return false }
-        guard let state = tabs()[tab], state.share == .ownWindowOrTab else { return false }
+        guard let state = tabs()[tab], state.share?.isOwn == true else { return false }
         return now.timeIntervalSince(state.at) < Self.fresh
     }
 

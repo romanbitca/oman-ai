@@ -21,10 +21,24 @@ var OmanSpeaking = (function () {
     "is presenting", "turn off camera", "turn on camera", "raised hand", "hand raised",
   ]);
 
+  // The name Meet gives a presentation's tile, such as "Ana Lee (Presentation)", "Ana Lee (Your presentation)" or
+  // "Ana Lee is presenting". A presentation never speaks: its tile changes with the slides.
+  function isPresentationName(text) {
+    if (typeof text !== "string") return false;
+    const name = text.replace(/\s+/g, " ").trim();
+    return /\((your )?presentation\)$/i.test(name) || /\bis presenting$/i.test(name) || /^you are presenting\b/i.test(name);
+  }
+
+  // Text on a tile that makes it a presentation's, even where Meet puts the name and "(Presentation)" apart.
+  function isPresentationTileText(text) {
+    return typeof text === "string" && /\((your\s+)?presentation\)/i.test(text);
+  }
+
   function cleanName(text) {
     if (typeof text !== "string") return "";
+    if (isPresentationName(text)) return "";
     let name = text.replace(/\s+/g, " ").trim();
-    name = name.replace(/\s*\((presentation|you)\)$/i, "").trim();
+    name = name.replace(/\s*\(you\)$/i, "").trim();
     if (name.length === 0 || name.length > 80) return "";
     if (/_/.test(name) || ICON_WORDS.has(name) || NOT_NAMES.has(name.toLowerCase())) return "";
     if (/^\d+$/.test(name)) return "";
@@ -57,6 +71,68 @@ var OmanSpeaking = (function () {
         else if (list.length >= CHANGES) keys.push(key);
       }
       return keys;
+    }
+  }
+
+  // How loud a sound stream must be to count as someone speaking: about -40 dBov, as the browser gives levels from 0
+  // to 1. Two streams at once are told apart when the quieter is under half the louder.
+  const LOUD = 0.01;
+  // A stream is taken for a tile once they were heard together this many quarter seconds, and most of the times the
+  // stream was heard alone with one tile speaking.
+  const VOTES_LEAST = 8;
+  const VOTES_SHARE = 0.6;
+
+  // The sources of the call's sound loud enough to be speech, loudest first. `heard` is what audio-hook.js reports:
+  // [{ source, level }].
+  function loudSources(heard) {
+    if (!Array.isArray(heard)) return [];
+    return heard
+      .filter((item) => item && typeof item.source === "number" && typeof item.level === "number" && item.level >= LOUD)
+      .sort((a, b) => b.level - a.level)
+      .map((item) => item.source);
+  }
+
+  // The one source clearly louder than the rest, or null.
+  function clearlyLoudest(heard) {
+    if (!Array.isArray(heard)) return null;
+    const sorted = heard
+      .filter((item) => item && typeof item.source === "number" && typeof item.level === "number")
+      .sort((a, b) => b.level - a.level);
+    if (sorted.length === 0 || sorted[0].level < LOUD) return null;
+    if (sorted.length > 1 && sorted[1].level >= sorted[0].level / 2) return null;
+    return sorted[0].source;
+  }
+
+  // Learns which tile each of the call's sound sources is: while the tab is in front, a source heard alone while one
+  // tile speaks counts for that tile. Meet gives each person a source of their own for the call.
+  class VoiceMatcher {
+    constructor() {
+      this.votes = new Map();
+    }
+    // `heard` as audio-hook.js reported it about when the tiles showed `keys` speaking.
+    learn(heard, keys) {
+      if (!Array.isArray(keys) || keys.length !== 1) return;
+      const source = clearlyLoudest(heard);
+      if (source === null) return;
+      const counts = this.votes.get(source) || new Map();
+      counts.set(keys[0], (counts.get(keys[0]) || 0) + 1);
+      this.votes.set(source, counts);
+    }
+    // The tile's key a source is, once clear, or null.
+    keyOf(source) {
+      const counts = this.votes.get(source);
+      if (!counts) return null;
+      let best = null;
+      let most = 0;
+      let total = 0;
+      for (const [key, count] of counts) {
+        total += count;
+        if (count > most) {
+          best = key;
+          most = count;
+        }
+      }
+      return most >= VOTES_LEAST && most >= VOTES_SHARE * total ? best : null;
     }
   }
 
@@ -140,9 +216,9 @@ var OmanSpeaking = (function () {
     return /\(presentation\)/i.test(text) || /\bis presenting\b/i.test(text);
   }
 
-  // What the page tells OmanAI about screen shares. `own` is the person's own share, from share-hook.js. Before the
-  // page has seen any share, "unknown": then OmanAI can't tell a call without shares from a Meet page it can't read,
-  // and goes by the text in the call's window.
+  // What the page tells OmanAI about screen shares. `own` is the person's own share, from share-hook.js. `seen` is
+  // whether the page could tell: in Meet once it shows the call's tiles or any share. Before, "unknown": then OmanAI
+  // can't tell a call without shares from a page it can't read.
   function shareMessage(own, othersPresenting, seen, meeting) {
     const live = !!(own && own.live);
     const presenting = live ? "self" : othersPresenting ? "others" : seen ? "none" : "unknown";
@@ -157,6 +233,7 @@ var OmanSpeaking = (function () {
   return {
     cleanName, nameInLabel, ChangeCounter, StretchTracker, meetingCode, isPresentationText, shareMessage,
     cleanTeamsName, isTeamsSelf, nameInTeamsLabel, isTeamsPresentingLabel, GAP_MS, SHORTEST_MS, WINDOW_MS,
+    isPresentationName, isPresentationTileText, loudSources, clearlyLoudest, VoiceMatcher, LOUD, VOTES_LEAST,
   };
 })();
 

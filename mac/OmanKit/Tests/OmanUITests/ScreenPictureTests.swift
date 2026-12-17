@@ -167,14 +167,41 @@ final class FakeShares: MeetShareSource, @unchecked Sendable {
         #expect(shares.wants.last == false, "Pictures of the own share are no longer wanted after the recording")
     }
 
-    @Test func theOwnShareIsPicturedFromTheExtensionAndTheWholeScreenNever() async throws {
+    @Test func theOwnShareIsPicturedFromTheExtensionTheWholeScreenToo() async throws {
         let looker = FakeLooker()
         let pictures = FakePictureStore()
         let shares = FakeShares()
         let harness = harness(looker, pictures, shares: shares)
+        let screen = Data([0xFF, 0xD8, 0xFF, 6])
         let slide = Data([0xFF, 0xD8, 0xFF, 7])
-        looker.texts = [slide: "Roadmap: calendar names"]
-        shares.set(.ownScreen)
+        looker.texts = [screen: "Q3 numbers", slide: "Roadmap: calendar names"]
+        shares.set(.ownScreen, frame: (screen, Date()))
+        let controller = harness.makeController()
+        controller.pictureInterval = .milliseconds(10)
+        controller.start()
+        harness.watcher.report(Self.call)
+        controller.record()
+        #expect(await eventually { controller.isRecording })
+        #expect(await eventually { pictures.added.count == 1 }, "The whole screen is pictured: it is what the call sees")
+
+        shares.set(.ownWindowOrTab, frame: (slide, Date().addingTimeInterval(1)))
+        #expect(await eventually { pictures.added.count == 2 })
+        try await Task.sleep(for: .milliseconds(50))
+        await controller.stop()
+        #expect(looker.calls.isEmpty, "The call's window isn't pictured while the person shares")
+        #expect(looker.read == [screen, slide], "Each picture the extension sends is read once")
+        #expect(pictures.added.map(\.0.text) == ["Q3 numbers", "Roadmap: calendar names"])
+        #expect(pictures.added.map(\.1) == [screen, slide])
+    }
+
+    @Test func inMeetWhileTheExtensionIsHeardNoWordOnSharesMeansNoPictures() async throws {
+        let looker = FakeLooker()
+        let pictures = FakePictureStore()
+        let shares = FakeShares()
+        shares.set(nil)
+        looker.setLooks([ScreenLook(jpeg: Data([2]), text: Self.slide)])
+        let harness = harness(looker, pictures, shares: shares)
+        harness.names = FakeMeetNames(relative: [], heard: Date())
         let controller = harness.makeController()
         controller.pictureInterval = .milliseconds(10)
         controller.start()
@@ -182,16 +209,9 @@ final class FakeShares: MeetShareSource, @unchecked Sendable {
         controller.record()
         #expect(await eventually { controller.isRecording })
         try await Task.sleep(for: .milliseconds(80))
-        #expect(looker.calls.isEmpty && looker.read.isEmpty, "The whole screen is never pictured")
-
-        shares.set(.ownWindowOrTab, frame: (slide, Date()))
-        #expect(await eventually { !pictures.added.isEmpty })
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(looker.calls.isEmpty, "The people's tiles aren't pictured while the extension can't see a share")
         await controller.stop()
-        #expect(looker.calls.isEmpty, "The call's window isn't pictured while the person shares")
-        #expect(looker.read == [slide], "Each picture the extension sends is read once")
-        #expect(pictures.added.map(\.0.text) == ["Roadmap: calendar names"])
-        #expect(pictures.added.map(\.1) == [slide])
+        #expect(pictures.added.isEmpty)
     }
 
     @Test func outsideMeetOrWithoutWordFromTheExtensionTextDecides() async throws {

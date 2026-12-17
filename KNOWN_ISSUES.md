@@ -4,6 +4,19 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — What a real six-person Meet call showed about names and pictures
+
+Read from the call's notes on the maintainer's Mac (OmanAI 0.4.19, extension 1.1.0 in a Chromium browser).
+
+- **Meet stops updating its tiles while its tab is hidden.** For about 9 minutes, while the maintainer was in another tab, the notes have no speech at all. Each look back made Meet redraw every tile at once for 0.5 to 1.5 s, which reads as everyone speaking. Extension 1.2.0 hears who speaks from the call's sound streams then (DECISIONS.md, 2026-12-17); not yet seen working in a real call
+- **Meet no longer marks the person's own tile** (`data-self-name`): their name came with `self: false`, and their "(Your presentation)" tile counted as a speaker
+- **The tiles show speech about half a second after it is said**
+- **The voice split placed few of the others' words** in a six-person call: most stayed "Others", and one voice took a name. Unchanged; the names now come from Meet word by word
+- **A browser keeps the helper it started:** one from a deleted test build ran for a day. It was older than the share messages and ignored them, so nothing was noted about shares: the call's window was pictured by its text, the people's tiles included, and the maintainer's own share never. A helper now ends once its file is replaced or deleted, but one started before that has to be ended once, or the browser restarted
+- **In Teams the extension still can't say that nobody shares,** so a Teams call's window is pictured whenever it shows 20 words or more, as without the extension
+
+---
+
 ## 2026-12-17 — A release's tests can fail on a stalled GitHub Mac
 
 - 0.4.19's release check failed once in three `ClipboardRouteTests` (`eventually { app.pastes == 1 }`), then passed when run again with no change. The test process had stalled for about 7 seconds: dozens of tests that take milliseconds took 9.4 s, so a wait limited to 5 s ran out before the paste began. The limit is 15 s now; it only has to not run out

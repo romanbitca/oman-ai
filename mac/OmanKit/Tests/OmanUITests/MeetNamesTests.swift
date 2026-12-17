@@ -268,6 +268,23 @@ import Testing
 }
 
 /// Screen shares, as the extension tells them, and the pictures of the person's own shared window or tab.
+@Suite struct FileStampTests {
+    @Test func aFileReplacedAtItsPathHasAnotherStamp() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("omanai-chrome")
+        try Data("first".utf8).write(to: file)
+        let first = try #require(FileStamp.of(file.path))
+        #expect(FileStamp.of(file.path) == first, "The same file keeps its stamp")
+
+        try Data("second".utf8).write(to: file, options: .atomic)
+        #expect(FileStamp.of(file.path) != first, "A new file in its place")
+        try FileManager.default.removeItem(at: file)
+        #expect(FileStamp.of(file.path) == nil)
+    }
+}
+
 @Suite struct MeetShareTests {
     private static let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
 
@@ -301,7 +318,7 @@ import Testing
         _ = try handle(log, at: now, share(8, "self", surface: "monitor"))
         #expect(shares.share(now: now) == .ownScreen)
         _ = try handle(log, at: now, share(8, "self"))
-        #expect(shares.share(now: now) == .ownScreen, "A share the browser didn't name is never pictured")
+        #expect(shares.share(now: now) == .ownScreen, "A share the browser didn't name counts as the whole screen")
         _ = try handle(log, at: now, share(8, "self", surface: "browser"))
         #expect(shares.share(now: now) == .ownWindowOrTab)
         _ = try handle(log, at: now, share(8, "none"))
@@ -325,6 +342,9 @@ import Testing
 
         shares.setWantsFrames(true, now: now)
         #expect(try handle(log, at: now, share(7, "self", surface: "window"))?["frames"] as? Bool == true)
+        #expect(try handle(log, at: now, share(9, "self", surface: "monitor"))?["frames"] as? Bool == true,
+                "The whole screen is pictured too: it is what the call sees")
+        _ = try handle(log, at: now, share(9, "none"))
         #expect(try handle(log, at: now, share(8, "others"))?["frames"] as? Bool == false)
         _ = try handle(log, at: now, frame)
         let kept = try #require(shares.ownShareFrame(after: nil, now: now))

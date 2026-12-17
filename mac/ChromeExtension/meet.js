@@ -1,7 +1,9 @@
 // Watches a Google Meet call for who is speaking, by the speaking indicator on each person's tile, and sends the
-// stretches to OmanAI through the extension's background worker. It also tells OmanAI when a screen is shared. Meet's class names change often, so only the tiles'
-// data-participant-id is relied on; the indicator is found as the part of a tile that keeps changing while its person
-// talks. Set localStorage.omanaiDebug = "1" on the Meet page to see what it finds in the console.
+// stretches to OmanAI through the extension's background worker. It also tells OmanAI when a screen is shared. Meet's
+// class names change often, so only the tiles' data-participant-id is relied on; the indicator is found as the part of
+// a tile that keeps changing while its person talks. While the tab is in the background Meet stops updating its
+// tiles, so then who speaks is heard from the call's sound streams instead (audio-hook.js), each matched to a tile
+// while the tab is in front. Set localStorage.omanaiDebug = "1" on the Meet page to see what it finds in the console.
 "use strict";
 
 (function () {
@@ -9,6 +11,14 @@
   const TILE = "[data-participant-id]";
   const TICK_MS = 250;
   const SEND_MS = 5000;
+  // Meet redraws every tile at once when the tab comes back to the front, which reads as everyone speaking.
+  const QUIET_MS = 1500;
+  // The tiles show speech about this late, so they are matched with the sound heard this long before.
+  const TILE_LAG_MS = 500;
+  // Sound heard while no stream could be matched yet waits this long for a match.
+  const UNMATCHED_KEEP_MS = 2 * 60 * 60 * 1000;
+  // How often the page tells the extension it is open, so the extension never reloads itself under it.
+  const ALIVE_MS = 60 * 1000;
   const debug = (() => {
     try { return localStorage.getItem("omanaiDebug") === "1"; } catch { return false; }
   })();
@@ -44,21 +54,37 @@
     return !!own && own === name;
   }
 
+  // A presentation's tile has no name here, so its changes never count as speech.
   function who(key) {
     const tile = document.querySelector(`${TILE}[data-participant-id="${CSS.escape(key)}"]`);
     let entry = names.get(key);
     if (tile) {
-      const name = tileName(tile);
-      if (name) {
-        entry = { name, self: isSelf(tile, name) };
+      if (S.isPresentationTileText(tile.textContent)) {
+        entry = { name: "", self: false };
         names.set(key, entry);
+      } else {
+        const name = tileName(tile);
+        if (name) {
+          entry = { name, self: isSelf(tile, name) };
+          names.set(key, entry);
+        }
       }
     }
     return entry || { name: "", self: false };
   }
 
+  let quietUntil = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) quietUntil = Date.now() + QUIET_MS;
+  });
+
+  function tilesReadable(now) {
+    return !document.hidden && now >= quietUntil;
+  }
+
   const observer = new MutationObserver((records) => {
     const now = Date.now();
+    if (!tilesReadable(now)) return;
     const seen = new Set();
     for (const record of records) {
       const target = record.target;
@@ -81,6 +107,51 @@
     for (const stretch of stretches) waiting.push({ ...stretch, meeting });
   }
 
+  // The call's sound, from audio-hook.js: the newest report and those of the last two seconds.
+  const matcher = new S.VoiceMatcher();
+  const unmatchedTracker = new S.StretchTracker();
+  let unmatched = [];
+  let sounds = [];
+  document.addEventListener("omanai-audio", (event) => {
+    let heard = [];
+    try {
+      const value = JSON.parse(event.detail);
+      if (Array.isArray(value.heard)) heard = value.heard;
+    } catch {
+      return;
+    }
+    const now = Date.now();
+    sounds.push({ at: now, heard });
+    while (sounds.length > 0 && now - sounds[0].at > 2000) sounds.shift();
+  });
+
+  // What was heard closest to `at`, if anything was heard within half a second of it.
+  function heardAt(at) {
+    let best = null;
+    for (const sound of sounds) {
+      if (!best || Math.abs(sound.at - at) < Math.abs(best.at - at)) best = sound;
+    }
+    return best && Math.abs(best.at - at) <= 500 ? best.heard : [];
+  }
+
+  // Sound no stream match was known for, once a match is: its stretches get the tile's name.
+  function matchLater(now, leaving) {
+    const left = [];
+    for (const stretch of unmatched) {
+      const key = matcher.keyOf(stretch.source);
+      const entry = key ? names.get(key) : null;
+      if (entry && entry.name) keep([{ name: entry.name, self: false, start: stretch.start, end: stretch.end }]);
+      else if (!leaving && now - stretch.end < UNMATCHED_KEEP_MS) left.push(stretch);
+    }
+    unmatched = left;
+  }
+
+  function hearUnmatched(stretches) {
+    for (const stretch of stretches) {
+      unmatched.push({ source: Number(stretch.name.slice(4)), start: stretch.start, end: stretch.end });
+    }
+  }
+
   // To the extension's background worker, and its answer. Nothing once the extension was reloaded or removed while
   // the page stayed open.
   function post(message) {
@@ -100,8 +171,8 @@
   }
 
   // Screen shares: the person's own from share-hook.js, which runs in the page, anyone else's from Meet's tiles.
-  // OmanAI hears at each change and every 5 seconds. It asks for pictures of a shared window or tab only while it
-  // records, and never gets the whole screen.
+  // OmanAI hears at each change and every 5 seconds. It asks for pictures of the person's own share only while it
+  // records. Once the page shows the call's tiles, no share on them means nobody shares.
   const SHARE_MS = 1000;
   const SHARE_REPEAT_MS = 5000;
   const FRAME_MS = 2000;
@@ -151,7 +222,7 @@
     const meeting = S.meetingCode(location.pathname);
     if (!meeting) return;
     const others = !leaving && !own.live && othersPresenting();
-    if (own.live || others) seen = true;
+    if (own.live || others || document.querySelector(TILE)) seen = true;
     const share = leaving ? S.shareMessage(null, false, true, meeting) : S.shareMessage(own, others, seen, meeting);
     const key = JSON.stringify(share);
     const now = Date.now();
@@ -167,11 +238,28 @@
   setInterval(() => {
     const now = Date.now();
     const speakers = new Map();
-    for (const key of counter.speaking(now)) speakers.set(key, who(key));
-    if (debug && speakers.size > 0) console.log("[OmanAI] speaking", [...speakers.values()].map((w) => w.name));
+    const strays = new Map();
+    if (tilesReadable(now)) {
+      const shown = counter.speaking(now);
+      for (const key of shown) speakers.set(key, who(key));
+      matcher.learn(heardAt(now - TILE_LAG_MS), shown.filter((key) => speakers.get(key).name && !speakers.get(key).self));
+    } else {
+      for (const source of S.loudSources(heardAt(now))) {
+        const key = matcher.keyOf(source);
+        if (key) speakers.set(key, who(key));
+        else strays.set(`src:${source}`, { name: `src:${source}`, self: false });
+      }
+    }
+    if (debug && (speakers.size > 0 || strays.size > 0)) {
+      console.log("[OmanAI] speaking", [...speakers.values()].map((w) => w.name), [...strays.keys()],
+        tilesReadable(now) ? "tiles" : "sound", heardAt(now));
+    }
     keep(tracker.update(now, speakers));
+    hearUnmatched(unmatchedTracker.update(now, strays));
+    matchLater(now, false);
   }, TICK_MS);
   setInterval(send, SEND_MS);
+  setInterval(() => post({ type: "alive" }), ALIVE_MS);
   setInterval(() => {
     checkShare(false);
     const now = Date.now();
@@ -182,8 +270,11 @@
   }, SHARE_MS);
   window.addEventListener("pagehide", () => {
     keep(tracker.finish());
+    hearUnmatched(unmatchedTracker.finish());
+    matchLater(Date.now(), true);
     send();
     checkShare(true);
+    post({ type: "bye" });
   });
 
   post({ type: "hello" });

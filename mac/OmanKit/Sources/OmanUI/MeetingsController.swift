@@ -320,9 +320,8 @@ public final class MeetingsController {
 
     /// Looks at the call's window every few seconds while recording, and keeps the looks with something to read.
     /// In a Meet call with the browser extension, only while someone shares: the call's window while someone else
-    /// does, and the pictures the extension sends of the person's own shared window or tab. In Teams on the web the
-    /// extension tells only of the person's own share, so the others' shares are found by their text. Never the
-    /// whole screen.
+    /// does, and the pictures the extension sends of the person's own share, the whole screen too. In Teams on the
+    /// web the extension tells only of the person's own share, so the others' shares are found by their text.
     private func takePictures() {
         lastPictureText = nil
         lastOwnFrameAt = nil
@@ -362,13 +361,16 @@ public final class MeetingsController {
         var fewest = ScreenText.fewestWords
         switch currentShare(in: call) {
         case nil:
+            // In Meet the extension tells of every share once it reads the call's page, so while it is heard, no
+            // word on shares means it can't see one: nothing is pictured, rather than the people's tiles.
+            if call.app == .meet, extensionIsHeard() { return }
             look = try? await looker.look(at: call)
-        case .nobody?, .ownScreen?:
+        case .nobody?:
             return
         case .others?:
             look = try? await looker.look(at: call)
             fewest = 1
-        case .ownWindowOrTab?:
+        case .ownWindowOrTab?, .ownScreen?:
             guard let frame = parts?.shares?.ownShareFrame(after: lastOwnFrameAt, now: now()) else { return }
             lastOwnFrameAt = frame.at
             look = ScreenLook(jpeg: frame.jpeg, text: (try? await looker.text(inJPEG: frame.jpeg)) ?? "")
@@ -383,6 +385,15 @@ public final class MeetingsController {
         )
         guard (try? pictures.addPicture(picture, jpeg: look.jpeg)) != nil else { return }
         lastPictureText = look.text
+    }
+
+    /// How long after the extension's last message it still counts as running: its Meet pages say something every
+    /// few seconds during a call.
+    static let extensionQuiet: TimeInterval = 120
+
+    private func extensionIsHeard() -> Bool {
+        guard let heard = parts?.names?.lastHeard() else { return false }
+        return now().timeIntervalSince(heard) < Self.extensionQuiet
     }
 
     /// Deletes pictures older than Settings keeps them, leaving their text.

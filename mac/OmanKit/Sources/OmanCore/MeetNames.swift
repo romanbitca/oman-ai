@@ -522,8 +522,10 @@ public struct MeetHost: Sendable {
     /// Where the extension's word on screen shares is kept, beside the speech.
     public var shares: MeetShareLog { MeetShareLog(directory: log.directory) }
 
-    /// Reads messages from standard input until Chrome closes it, and writes the replies to standard output.
-    public func run() {
+    /// Reads messages from standard input until Chrome closes it, and writes the replies to standard output. Ends
+    /// sooner once `isCurrent` says this helper's file was replaced or deleted, as when OmanAI was updated: a browser
+    /// keeps the helper it started for as long as it runs, so the next message from the extension starts the new one.
+    public func run(isCurrent: () -> Bool = { true }) {
         var reader = NativeMessaging.Reader()
         let input = FileHandle.standardInput
         let output = FileHandle.standardOutput
@@ -533,7 +535,21 @@ public struct MeetHost: Sendable {
             for message in reader.append(bytes) {
                 if let reply = handle(message) { output.write(NativeMessaging.frame(reply)) }
             }
-            if reader.isBroken { return }
+            if reader.isBroken || !isCurrent() { return }
         }
+    }
+}
+
+/// Which file is at a path: its file number and when it was last written. A file replaced at the same path, as when
+/// OmanAI is updated, has another.
+public struct FileStamp: Equatable, Sendable {
+    let number: UInt64
+    let modified: Date?
+
+    /// Nil when nothing is at the path.
+    public static func of(_ path: String) -> FileStamp? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
+        let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
+        return FileStamp(number: number, modified: attributes[.modificationDate] as? Date)
     }
 }

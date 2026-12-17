@@ -6,7 +6,7 @@ const S = require("./speaking.js");
 
 test("names are cleaned and labels left out", () => {
   assert.equal(S.cleanName("  Ana   Lee "), "Ana Lee");
-  assert.equal(S.cleanName("Ana Lee (Presentation)"), "Ana Lee");
+  assert.equal(S.cleanName("Ana Lee (You)"), "Ana Lee");
   assert.equal(S.cleanName("mic_off"), "");
   assert.equal(S.cleanName("more_vert"), "");
   assert.equal(S.cleanName("You"), "");
@@ -112,4 +112,54 @@ test("a raised hand's number or a status is never a Teams name", () => {
   assert.equal(S.cleanTeamsName("1"), "");
   assert.equal(S.cleanTeamsName("Leaving..."), "");
   assert.equal(S.cleanTeamsName("Connecting"), "");
+});
+
+test("a presentation's tile is never a speaker", () => {
+  assert.equal(S.cleanName("Ana Lee (Presentation)"), "");
+  assert.equal(S.cleanName("Ana Lee (Your presentation)"), "");
+  assert.equal(S.cleanName("Ana Lee is presenting"), "");
+  assert.equal(S.nameInLabel("More options for Ana Lee (Presentation)"), "");
+  assert.equal(S.isPresentationTileText("Ana Lee(Presentation)more_vert"), true);
+  assert.equal(S.isPresentationTileText("Ana Lee (Your  presentation)"), true);
+  assert.equal(S.isPresentationTileText("Ana Lee present_to_all"), false);
+  assert.equal(S.isPresentationTileText(null), false);
+});
+
+test("the call's loud sound sources, loudest first", () => {
+  const heard = [{ source: 1, level: 0.02 }, { source: 2, level: 0.3 }, { source: 3, level: 0.001 }, { source: "4", level: 1 }];
+  assert.deepEqual(S.loudSources(heard), [2, 1]);
+  assert.deepEqual(S.loudSources(null), []);
+  assert.equal(S.clearlyLoudest(heard), 2);
+  assert.equal(S.clearlyLoudest([{ source: 1, level: 0.2 }, { source: 2, level: 0.15 }]), null, "Two people at once");
+  assert.equal(S.clearlyLoudest([{ source: 1, level: 0.005 }]), null, "Too quiet for speech");
+  assert.equal(S.clearlyLoudest([]), null);
+});
+
+test("each sound source is matched to the tile seen speaking with it", () => {
+  const matcher = new S.VoiceMatcher();
+  const ana = [{ source: 11, level: 0.2 }];
+  const ben = [{ source: 22, level: 0.1 }, { source: 11, level: 0.002 }];
+  for (let i = 0; i < S.VOTES_LEAST - 1; i++) {
+    matcher.learn(ana, ["tile-a"]);
+    matcher.learn(ben, ["tile-b"]);
+  }
+  assert.equal(matcher.keyOf(11), null, "Not heard together long enough yet");
+  matcher.learn(ana, ["tile-a"]);
+  matcher.learn(ben, ["tile-b"]);
+  assert.equal(matcher.keyOf(11), "tile-a");
+  assert.equal(matcher.keyOf(22), "tile-b");
+  assert.equal(matcher.keyOf(33), null);
+
+  // Two tiles at once, or two loud sources at once, teach nothing.
+  matcher.learn(ana, ["tile-a", "tile-b"]);
+  matcher.learn([{ source: 11, level: 0.2 }, { source: 22, level: 0.2 }], ["tile-b"]);
+  assert.equal(matcher.keyOf(11), "tile-a");
+
+  // A source heard with different tiles as often is no one's.
+  const mixed = new S.VoiceMatcher();
+  for (let i = 0; i < 10; i++) {
+    mixed.learn(ana, ["tile-a"]);
+    mixed.learn(ana, ["tile-b"]);
+  }
+  assert.equal(mixed.keyOf(11), null);
 });
