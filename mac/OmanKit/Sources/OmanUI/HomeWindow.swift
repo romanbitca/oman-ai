@@ -7,7 +7,8 @@ import SwiftUI
 
 /// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again. Its pages, Home,
 /// Dictation and Meetings, are listed in a sidebar or as tabs in the toolbar, as chosen in Settings, and the toolbar
-/// records a meeting and opens Settings. Search is in the Dictation and Meetings pages, over what they list.
+/// opens Write, records a meeting and opens Settings. Search is in the Dictation and Meetings pages, over what they
+/// list.
 @MainActor
 public final class HomeWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
     private let model: HomeViewModel
@@ -17,6 +18,7 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
     static let periodItem = NSToolbarItem.Identifier("OmanHomePeriod")
     static let pagesItem = NSToolbarItem.Identifier("OmanHomePages")
     static let recordItem = NSToolbarItem.Identifier("OmanHomeRecord")
+    static let writeItem = NSToolbarItem.Identifier("OmanHomeWrite")
 
     static let sidebarWidth: CGFloat = 200
 
@@ -142,14 +144,13 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         // Record is there in builds that record meetings.
+        let buttons = [Self.writeItem] + (model.meetingsController == nil ? [] : [Self.recordItem]) + [Self.settingsItem]
         let end: [NSToolbarItem.Identifier]
-        if model.meetingsController == nil {
-            end = [Self.settingsItem]
-        } else if #available(macOS 26.0, *) {
-            // A space makes Record and Settings two pieces of glass: without it, AppKit puts buttons side by side on one.
-            end = [Self.recordItem, .space, Self.settingsItem]
+        if #available(macOS 26.0, *) {
+            // A space makes each button its own piece of glass: without it, AppKit puts buttons side by side on one.
+            end = Array(buttons.map { [$0] }.joined(separator: [NSToolbarItem.Identifier.space]))
         } else {
-            end = [Self.recordItem, Self.settingsItem]
+            end = buttons
         }
         switch layout {
         case .sidebar:
@@ -181,6 +182,12 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
             // SwiftUI, so that it turns into Stop with the time as the recording runs.
             item.view = NSHostingView(rootView: MeetingRecordButton(model: model))
             item.label = "Record"
+            return item
+        case Self.writeItem:
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            // SwiftUI, so that it has its word beside its symbol as Record has.
+            item.view = NSHostingView(rootView: WriteToolbarButton(model: model))
+            item.label = "Write"
             return item
         case Self.periodItem:
             let group = NSToolbarItemGroup(
@@ -228,12 +235,12 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
     }
 
     /// Keeps the toolbar in step with the page: Week, Month and All Time belong to Home and Dictation, and in the
-    /// sidebar layout they are in the toolbar only while one of those is on show.
+    /// sidebar layout they are in the toolbar only while one of those is on show, and not Write over it.
     private func updateToolbar() {
         guard let toolbar = window?.toolbar else { return }
         if layout == .sidebar {
             let index = toolbar.items.firstIndex { $0.itemIdentifier == Self.periodItem }
-            let shows = Self.showsPeriod(model.page)
+            let shows = Self.showsPeriod(model.page) && !model.isWriting
             if shows, index == nil,
                let space = toolbar.items.firstIndex(where: { $0.itemIdentifier == .flexibleSpace }) {
                 toolbar.insertItem(withItemIdentifier: Self.periodItem, at: space + 1)
@@ -251,11 +258,12 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
         }
     }
 
-    /// Follows the page and the period, which the sidebar and the pages change as well as the toolbar.
+    /// Follows the page and the period, which the sidebar and the pages change as well as the toolbar, and Write.
     private func watchModel() {
         withObservationTracking {
             _ = model.page
             _ = model.period
+            _ = model.isWriting
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.updateToolbar()
@@ -292,9 +300,11 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
         Signposts.end(.windowOpen, signpost)
     }
 
-    /// A closed window reads nothing until it opens again; a change meanwhile is only noted.
+    /// A closed window reads nothing until it opens again; a change meanwhile is only noted. A microphone still
+    /// listening on the Write page stops, and what it heard stays.
     public func windowWillClose(_ notification: Notification) {
         model.isShown = false
+        model.write?.leave()
     }
 
     /// Picks up what changed elsewhere while the window was behind, such as how many transcripts to show, chosen in

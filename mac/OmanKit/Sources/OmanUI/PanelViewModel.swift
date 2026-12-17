@@ -41,6 +41,10 @@ public final class PanelViewModel {
     @ObservationIgnored private var copiedResultTask: Task<Void, Never>?
     /// The last text written, as the Spending page counts it, until it is put back or another is written.
     @ObservationIgnored private var actionID: UUID?
+    /// The menu bar panel puts its results into other apps, so it opens on the setup they take, a key and
+    /// Accessibility, until both are done. The window's Write page keeps its results on the page: it never shows the
+    /// setup, and a missing key is said when an action runs.
+    @ObservationIgnored private let putsTextInApps: Bool
 
     private(set) var screen: PanelScreen = .compose
     private(set) var capture = SelectionCapture(app: nil, text: nil)
@@ -91,9 +95,10 @@ public final class PanelViewModel {
     /// With changes shown, the words a proofread replaced are struck through beside the new ones.
     var showChanges = false
 
-    public init(services: AppServices, presenter: any PanelPresenting) {
+    public init(services: AppServices, presenter: any PanelPresenting, putsTextInApps: Bool = true) {
         self.services = services
         self.presenter = presenter
+        self.putsTextInApps = putsTextInApps
     }
 
     // MARK: Session
@@ -389,7 +394,7 @@ public final class PanelViewModel {
     private func route() {
         hasAPIKey = (try? services.apiKeys.hasAPIKey()) ?? false
         isAccessibilityGranted = services.system.isAccessibilityGranted
-        guard isKeyStepDone, isAccessibilityGranted else {
+        guard !putsTextInApps || (isKeyStepDone && isAccessibilityGranted) else {
             screen = .setup
             startSetupPolling()
             return

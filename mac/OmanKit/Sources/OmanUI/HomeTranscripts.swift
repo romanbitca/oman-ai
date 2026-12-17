@@ -134,7 +134,8 @@ struct HomeTranscripts: View {
                     showsLine: index > 0 && !isHovered && hovered != above,
                     copy: { model.copy(dictation) },
                     toggle: { model.toggleExpanded(dictation.id) },
-                    delete: { model.delete(id: dictation.id) }
+                    delete: { model.delete(id: dictation.id) },
+                    openInWrite: { model.openWrite(with: dictation.text) }
                 )
                 .equatable()
                 .onHover { inside in

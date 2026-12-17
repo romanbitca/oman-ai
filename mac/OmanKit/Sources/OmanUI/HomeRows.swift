@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The rows of Home's Recent and of the Dictation page, one grammar for a dictation and a meeting: when, the app, the
 /// words or the meeting's name, its folder, and a place kept free at the end for Copy, so that nothing moves when it
-/// shows.
+/// shows. A dictation's Open in Write shows beside Copy, over the end of its words, which fade out before it.
 enum HomeRow {
     static let horizontalPadding: CGFloat = 14
     static let verticalPadding: CGFloat = 12
@@ -13,6 +13,8 @@ enum HomeRow {
     static let timeGap: CGFloat = 12
     static let badgeGap: CGFloat = 11
     static let copySize: CGFloat = 26
+    /// How far a row's words take to fade out before Open in Write.
+    static let fade: CGFloat = 28
     static let radius: CGFloat = 10
     /// Half the height of a capital at the rows' 14 points: a badge's middle sits this far above the line's baseline.
     static let capMiddle: CGFloat = 5
@@ -29,21 +31,32 @@ extension View {
         alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + HomeRow.capMiddle }
     }
 
-    /// The row's padding, its highlight under the pointer, the line over it, and Copy in the place kept for it.
+    /// The row's padding, its highlight under the pointer, the line over it, and Copy in the place kept for it, with
+    /// Open in Write beside it under the pointer.
     fileprivate func homeRow(
-        timeWidth: CGFloat, isHovered: Bool, isCopied: Bool, showsLine: Bool, canCopy: Bool, copy: @escaping () -> Void
+        timeWidth: CGFloat, isHovered: Bool, isCopied: Bool, showsLine: Bool, canCopy: Bool, copy: @escaping () -> Void,
+        openInWrite: (() -> Void)? = nil
     ) -> some View {
-        padding(.horizontal, HomeRow.horizontalPadding)
+        let opens = isHovered ? openInWrite : nil
+        return padding(.horizontal, HomeRow.horizontalPadding)
             .padding(.vertical, HomeRow.verticalPadding)
             .background {
                 RoundedRectangle(cornerRadius: HomeRow.radius, style: .continuous).fill(isHovered ? HomePalette.hover : .clear)
             }
             .overlay(alignment: .topTrailing) {
                 if canCopy, isHovered || isCopied {
-                    HomeRowCopyButton(isCopied: isCopied, action: copy)
-                        // Level with the badge, on the first line.
-                        .padding(.top, HomeRow.verticalPadding + HomeRow.badgeSize / 2 - HomeRow.copySize / 2)
-                        .padding(.trailing, HomeRow.horizontalPadding)
+                    HStack(spacing: 6) {
+                        if let opens {
+                            HomeRowTextButton(title: "Open in Write", action: opens)
+                                .help("Proofread, rewrite or explain it on the Write page")
+                        }
+                        HomeRowCopyButton(isCopied: isCopied, action: copy)
+                    }
+                    .padding(.leading, opens == nil ? 0 : HomeRow.fade)
+                    .background { if opens != nil { HomeRowFade() } }
+                    // Level with the badge, on the first line.
+                    .padding(.top, HomeRow.verticalPadding + HomeRow.badgeSize / 2 - HomeRow.copySize / 2)
+                    .padding(.trailing, HomeRow.horizontalPadding)
                 }
             }
             .overlay(alignment: .top) {
@@ -73,6 +86,46 @@ private struct HomeRowTime: View {
     }
 }
 
+/// What hides a row's words under the buttons that show on it: the row's own colour under the pointer, the card with
+/// the highlight over it, faded in from the left.
+private struct HomeRowFade: View {
+    var body: some View {
+        ZStack {
+            layer(HomePalette.card)
+            layer(HomePalette.hover)
+        }
+    }
+
+    private func layer(_ color: Color) -> some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [color.opacity(0), color], startPoint: .leading, endPoint: .trailing)
+                .frame(width: HomeRow.fade)
+            color
+        }
+    }
+}
+
+/// A word on a row, as a small button the size of Copy.
+private struct HomeRowTextButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(HomePalette.ink)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .frame(height: HomeRow.copySize)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(HomePalette.chip))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Copy at the end of a row, as a small button with its symbol; a tick for a moment once copied.
 private struct HomeRowCopyButton: View {
     let isCopied: Bool
@@ -93,8 +146,8 @@ private struct HomeRowCopyButton: View {
     }
 }
 
-/// One dictation: its words on one line, or all of them once clicked. It is drawn again only when what it shows
-/// changed, not each time the pointer moves along the list.
+/// One dictation: its words on one line, or all of them once clicked, and under the pointer Open in Write and Copy.
+/// It is drawn again only when what it shows changed, not each time the pointer moves along the list.
 struct HomeDictationRow: View, Equatable {
     let dictation: SavedDictation
     let timeWidth: CGFloat
@@ -106,6 +159,7 @@ struct HomeDictationRow: View, Equatable {
     let copy: () -> Void
     let toggle: () -> Void
     let delete: () -> Void
+    let openInWrite: () -> Void
 
     /// What the row shows. Its actions are left out: they act on the same dictation.
     nonisolated static func == (lhs: HomeDictationRow, rhs: HomeDictationRow) -> Bool {
@@ -144,10 +198,14 @@ struct HomeDictationRow: View, Equatable {
             // The place kept for Copy.
             Color.clear.frame(width: HomeRow.copySize, height: 1).padding(.leading, 10)
         }
-        .homeRow(timeWidth: timeWidth, isHovered: isHovered, isCopied: isCopied, showsLine: showsLine, canCopy: true, copy: copy)
+        .homeRow(
+            timeWidth: timeWidth, isHovered: isHovered, isCopied: isCopied, showsLine: showsLine, canCopy: true, copy: copy,
+            openInWrite: openInWrite
+        )
         .contentShape(Rectangle())
         .onTapGesture(perform: toggle)
         .contextMenu {
+            Button("Open in Write", action: openInWrite)
             Button("Copy", action: copy)
             Button(isExpanded ? "Show Less" : "Show All of It", action: toggle)
             Divider()
@@ -155,6 +213,7 @@ struct HomeDictationRow: View, Equatable {
         }
         .help(dictation.appName.map { "Dictated into \($0). Click to see all of it." } ?? "Click to see all of it.")
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Open in Write", openInWrite)
         .accessibilityAction(named: "Copy", copy)
     }
 }

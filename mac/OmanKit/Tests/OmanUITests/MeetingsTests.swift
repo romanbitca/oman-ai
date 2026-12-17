@@ -796,7 +796,7 @@ import Testing
         #expect(home.openRecording == nil)
     }
 
-    @Test func theToolbarHasRecordBeforeSettingsWhenMeetingsCanBeRecorded() throws {
+    @Test func theToolbarHasWriteThenRecordThenSettingsWhenMeetingsCanBeRecorded() throws {
         let harness = MeetingHarness()
         let controller = harness.makeController()
         let home = HomeViewModel(services: harness.services)
@@ -805,13 +805,14 @@ import Testing
         let window = HomeWindowController(model: home)
         let toolbar = try #require(window.window?.toolbar)
         if #available(macOS 26.0, *) {
-            // Apart, as two pieces of glass.
-            #expect(Array(toolbar.items.map(\.itemIdentifier).suffix(3)) == [
-                HomeWindowController.recordItem, .space, HomeWindowController.settingsItem,
+            // Apart, as three pieces of glass.
+            #expect(Array(toolbar.items.map(\.itemIdentifier).suffix(5)) == [
+                HomeWindowController.writeItem, .space, HomeWindowController.recordItem, .space,
+                HomeWindowController.settingsItem,
             ])
         } else {
-            #expect(Array(toolbar.items.map(\.itemIdentifier).suffix(2)) == [
-                HomeWindowController.recordItem, HomeWindowController.settingsItem,
+            #expect(Array(toolbar.items.map(\.itemIdentifier).suffix(3)) == [
+                HomeWindowController.writeItem, HomeWindowController.recordItem, HomeWindowController.settingsItem,
             ])
         }
     }

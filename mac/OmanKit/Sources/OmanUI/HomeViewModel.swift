@@ -73,10 +73,19 @@ public final class HomeViewModel {
     @ObservationIgnored private var summaries: [HomeSummary.Period: HomeSummary] = [:]
     @ObservationIgnored private var activityObserver: (any NSObjectProtocol)?
 
-    /// The page on show. Each page starts without a search.
+    /// The page on show. Each page starts without a search. Choosing a page leaves Write.
     public var page = Page.home {
-        didSet { if page != oldValue { search = "" } }
+        didSet {
+            if page != oldValue { search = "" }
+            isWriting = false
+        }
     }
+    /// Whether the Write page is on show, over the page it was opened from, which the sidebar and the tabs keep.
+    var isWriting = false {
+        didSet { if oldValue, !isWriting { write?.leave() } }
+    }
+    /// The Write page's text, result and choices, made the first time it opens and kept while OmanAI runs.
+    private(set) var write: WriteModel?
     /// Where the window puts its pages, as chosen in Settings.
     public private(set) var layout = HomeLayout.sidebar
     private(set) var summary = HomeSummary()
@@ -204,6 +213,7 @@ public final class HomeViewModel {
     private func preferencesChanged() {
         guard let preferences = try? services.settings.preferences() else { return }
         apply(preferences)
+        write?.panel.reloadChoices()
     }
 
     /// What the window shows from the settings.
@@ -492,6 +502,32 @@ public final class HomeViewModel {
         }
         expanded.formIntersection(transcripts.map(\.id))
         listTranscripts()
+    }
+
+    // MARK: Write
+
+    /// The Write page, as it was left, or empty the first time: the toolbar's Write.
+    public func openWrite() {
+        writeModel().open()
+        isWriting = true
+    }
+
+    /// The Write page on a text of the person's: a dictation, or turns of a meeting.
+    func openWrite(with text: String) {
+        writeModel().begin(with: text)
+        isWriting = true
+    }
+
+    /// Back to the page Write was opened from.
+    func closeWrite() {
+        isWriting = false
+    }
+
+    private func writeModel() -> WriteModel {
+        if let write { return write }
+        let made = WriteModel(services: services) { [weak self] in self?.openSettings() }
+        write = made
+        return made
     }
 
     // MARK: Searching

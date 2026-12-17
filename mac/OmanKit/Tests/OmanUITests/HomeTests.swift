@@ -580,7 +580,7 @@ import Testing
         #expect(home.proofreadKeys == "⌃⌥P")
     }
 
-    @Test func theWindowsToolbarOpensSettingsAndNothingElse() throws {
+    @Test func theWindowsToolbarOpensWriteAndSettings() throws {
         let harness = Harness()
         let home = HomeViewModel(services: harness.services)
         var opened = 0
@@ -590,11 +590,17 @@ import Testing
         let toolbar = try #require(controller.window?.toolbar)
 
         #expect(controller.window?.title == "OmanAI")
-        // The default layout, Sidebar: the sidebar's button, the period centred while Home shows, and Settings.
+        // The default layout, Sidebar: the sidebar's button, the period centred while Home shows, Write and Settings.
+        // A build that doesn't record meetings has no Record.
+        let buttons: [NSToolbarItem.Identifier]
+        if #available(macOS 26.0, *) {
+            buttons = [HomeWindowController.writeItem, .space, HomeWindowController.settingsItem]
+        } else {
+            buttons = [HomeWindowController.writeItem, HomeWindowController.settingsItem]
+        }
         #expect(toolbar.items.map(\.itemIdentifier) == [
             .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, HomeWindowController.periodItem, .flexibleSpace,
-            HomeWindowController.settingsItem,
-        ])
+        ] + buttons)
         let settings = try #require(toolbar.items.last)
         #expect(settings.target === controller)
         controller.openSettings()
@@ -637,6 +643,13 @@ import Testing
         try await Task.sleep(for: .milliseconds(200))
         #expect(!toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
         home.page = .home
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
+        // Write has no stretch to choose. Back on Home, they are there again.
+        home.openWrite()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
+        home.closeWrite()
         try await Task.sleep(for: .milliseconds(200))
         #expect(toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
     }
