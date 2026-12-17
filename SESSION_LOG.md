@@ -4,6 +4,16 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.21: Write, and a call's recording stops by itself (W30 step 3)
+
+- Branch `claude/project-thread-pf7r9j`, from `main` at 8c0fdd1 (0.4.20)
+- Step 3: Write, a page over the page it was opened from, from a toolbar button left of Record. Proofread, Rewrite, Explain and the person's actions are one switch beside the title and run as soon as one is picked; Your Text is on the left, the Result on the right, and Describe your change sits in a floating glass bar. Open in Write is on a dictation's row and on a meeting's selected turns. The page runs on a panel model of its own that keeps every result on the page
+- During a call, the maintainer asked to choose how a recording shows in the menu bar; after it, for the recording to stop by itself when the call ends. Settings › Meetings › Recording has While recording (Dot and Time, Dot Only, Time Only, Off) and Stop when the call ends (after 10 seconds, the new default, 30 seconds, a minute, or never). A recording started by hand takes the call found while it runs and stops with it (DECISIONS.md, 2026-12-17)
+- Checked on the maintainer's Mac: the tests passed and the Mac and iPhone apps built. Pictures drawn off screen with invented text showed a result being written starting at the foot of its pane, the buttons under the panes breaking onto two rows in a narrow window, two of the talk time's three voices alike in Dark Mode, and a subtitle in Settings that read badly. All fixed
+- On GitHub's Mac (macOS 26), 80 tests failed at once while the test process stalled; a pasteboard test read a promise off the main thread (KNOWN_ISSUES.md, 2026-12-17). After the fix, 1,107 tests in 131 suites pass there and the app builds
+
+---
+
 ## 2026-12-17 — 0.4.20: Recent lists dictations and meetings together (W30 step 2)
 
 - Branch `claude/project-thread-pf7r9j`, from `main` at b93ffd2 (0.4.19)

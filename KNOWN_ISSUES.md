@@ -4,6 +4,13 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — Reading a pasteboard promise off the main thread stalls every test
+
+- `PasteboardSnapshotTests` weren't on the main actor, so reading text written as a promise (`writeTransientString`) asked AppKit to hand it over at once from a background thread. The log says "NSPasteboard: synchronous promise fulfillment requested from a background thread", and the whole test process stops for about 10 seconds: on GitHub's Mac, 80 dictation tests that wait up to 15 s failed in one run. The suite runs on the main actor now. The stall that failed 0.4.19's release check (below) was most likely the same
+- When tests that wait fail in a bunch, look for that line in the log first
+
+---
+
 ## 2026-12-17 — A release's tests can fail on a stalled GitHub Mac
 
 - 0.4.19's release check failed once in three `ClipboardRouteTests` (`eventually { app.pastes == 1 }`), then passed when run again with no change. The test process had stalled for about 7 seconds: dozens of tests that take milliseconds took 9.4 s, so a wait limited to 5 s ran out before the paste began. The limit is 15 s now; it only has to not run out
