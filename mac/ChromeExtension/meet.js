@@ -2,8 +2,9 @@
 // stretches to OmanAI through the extension's background worker. It also tells OmanAI when a screen is shared. Meet's
 // class names change often, so only the tiles' data-participant-id is relied on; the indicator is found as the part of
 // a tile that keeps changing while its person talks. While the tab is in the background Meet stops updating its
-// tiles, so then who speaks is heard from the call's sound streams instead (audio-hook.js), each matched to a tile
-// while the tab is in front. Set localStorage.omanaiDebug = "1" on the Meet page to see what it finds in the console.
+// tiles, and while the call is in Meet's picture-in-picture window the tab has none, so then who speaks is heard from
+// the call's sound streams instead (audio-hook.js), each matched to a tile while the tiles show. Set
+// localStorage.omanaiDebug = "1" on the Meet page to see what it finds in the console.
 "use strict";
 
 (function () {
@@ -11,7 +12,7 @@
   const TILE = "[data-participant-id]";
   const TICK_MS = 250;
   const SEND_MS = 5000;
-  // Meet redraws every tile at once when the tab comes back to the front, which reads as everyone speaking.
+  // Meet redraws every tile at once when the tiles show again, which reads as everyone speaking.
   const QUIET_MS = 1500;
   // The tiles show speech about this late, so they are matched with the sound heard this long before.
   const TILE_LAG_MS = 500;
@@ -73,13 +74,19 @@
     return entry || { name: "", self: false };
   }
 
-  let quietUntil = 0;
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) quietUntil = Date.now() + QUIET_MS;
-  });
+  // Meet moves the call into a picture-in-picture window when the person switches tabs, starts a share or opens it
+  // themselves, and the tab shows a placeholder instead, even while it's in front.
+  function inPictureInPicture() {
+    try {
+      return !!(window.documentPictureInPicture && window.documentPictureInPicture.window);
+    } catch {
+      return false;
+    }
+  }
 
+  const view = new S.TileView(QUIET_MS);
   function tilesReadable(now) {
-    return !document.hidden && now >= quietUntil;
+    return view.readable(now, !document.hidden && !inPictureInPicture() && document.querySelector(TILE) !== null);
   }
 
   const observer = new MutationObserver((records) => {
