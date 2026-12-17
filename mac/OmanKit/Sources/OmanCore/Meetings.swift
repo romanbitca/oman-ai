@@ -195,11 +195,20 @@ public enum MeetingTurns {
 
     /// Each side is cut into turns at its pauses, and the turns of both are put in the order they began. When both
     /// begin together, the person's comes first. With `voices`, the stretches of the call's sound in which each
-    /// other voice spoke, the others' words are told apart as Speaker 1, 2, 3.
-    public static func build(you: [TimedWord], others: [TimedWord], voices: [VoiceStretch] = []) -> [MeetingTurn] {
+    /// other voice spoke, the others' words are told apart as Speaker 1, 2, 3. With `speech`, who the call's page
+    /// showed speaking from the browser extension, the words no voice took go to those people by name.
+    public static func build(
+        you: [TimedWord], others: [TimedWord], voices: [VoiceStretch] = [], speech: [MeetSpeech] = [],
+        startedAt: Date? = nil
+    ) -> [MeetingTurn] {
         var all = turns(of: MeetingEcho.remove(from: you, heard: others), speaker: .you)
+        let heard = startedAt.flatMap { speech.isEmpty ? nil : HeardSpeakers(speech, startedAt: $0, you: all) }
         for (speaker, words) in MeetingVoices.split(others, by: voices) {
-            all += turns(of: words, speaker: speaker)
+            if speaker == .others, let heard, !heard.stretches.isEmpty {
+                for (person, part) in heard.split(words) { all += turns(of: part, speaker: person) }
+            } else {
+                all += turns(of: words, speaker: speaker)
+            }
         }
         return all.enumerated().sorted { first, second in
             if first.element.start != second.element.start { return first.element.start < second.element.start }

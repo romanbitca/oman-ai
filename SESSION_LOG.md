@@ -4,6 +4,17 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — Names and screen pictures after a real Meet call (0.4.22)
+
+- Branch `claude/project-thread-jos9za`, from `main` at 8c0fdd1 (0.4.20)
+- The maintainer's six-person Meet call left most of the others' lines as "Others" and pictured the people's tiles, not their own share. Read from the call's notes on their Mac: Meet stopped updating its tiles while its tab was hidden, redrew all of them on each look back, no longer marks the person's own tile, and the browser ran a day-old helper from a deleted test build that ignored share messages (KNOWN_ISSUES.md, 2026-12-17)
+- Names: `HeardSpeakers` in MeetNames.swift gives each of the others' words, and then each unnamed turn, the person Meet showed speaking, finds the person at this Mac by their showing, and leaves out presentation tiles and redraws. `MeetNames.nameAgain` names the last week's meetings again when OmanAI starts. Replayed on that call's notes: 14 of its "Others" lines take names; the 9 minutes with no notes stay "Others"
+- Extension 1.2.0: audio-hook.js hears who speaks from the call's sound streams while the Meet tab is hidden; presentation tiles never speak; the 1.5 s after the tab comes back are ignored; a Meet page that shows the call's tiles says "nobody shares"; the person's own share is pictured whatever it is; the extension reloads itself after an update while no Meet or Teams page is open
+- The app: in Meet, while the extension is heard, no word on shares means no pictures; the whole screen is pictured when shared. The browser's helper ends once its file is replaced or deleted (`FileStamp`)
+- Checked in the cloud only, the maintainer's Mac being asleep: OmanCore and the helper build in Swift 6 mode on Linux, where 21 name, share and helper tests pass; 18 extension tests pass under node; a simulated Meet page (jsdom) gives the right names through a hidden tab, a tab hidden from the start, a slide change and a redraw. The Mac's `swift test`, the app's build and a real call are still to come
+
+---
+
 ## 2026-12-17 — 0.4.21: Write, and a call's recording stops by itself (W30 step 3)
 
 - Branch `claude/project-thread-pf7r9j`, from `main` at 8c0fdd1 (0.4.20)

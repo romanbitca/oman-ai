@@ -417,6 +417,7 @@ final class FakeMeetingPeople: MeetingPeopleStore, @unchecked Sendable {
 /// Meet's speech, given as times from the recording's start (written as seconds since 1970).
 struct FakeMeetNames: MeetNameSource {
     let relative: [MeetSpeech]
+    var heard: Date? = nil
 
     func speech(from start: Date, to end: Date) -> [MeetSpeech] {
         relative.map { item in
@@ -427,5 +428,5 @@ struct FakeMeetNames: MeetNameSource {
         }
     }
 
-    func lastHeard() -> Date? { nil }
+    func lastHeard() -> Date? { heard }
 }

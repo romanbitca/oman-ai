@@ -4,6 +4,25 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — A test waiting for Home's read can be cut short by another test
+
+- A `HomeViewModel` made without an `activity` center of its own listens on `NotificationCenter.default`, where every database in the tests running alongside says it changed. Such a notice starts a new read and cancels the one a test was waiting for, which then shows nothing: on GitHub's Mac, with all 1,116 tests starting at once, `homeCountsTheMeetingsAndReadsThemAgainWhenOneMoves` saw no top folder. `readingSettled()` now waits for the read that replaced it too
+
+---
+
+## 2026-12-17 — What a real six-person Meet call showed about names and pictures
+
+Read from the call's notes on the maintainer's Mac (OmanAI 0.4.19, extension 1.1.0 in a Chromium browser).
+
+- **Meet stops updating its tiles while its tab is hidden.** For about 9 minutes, while the maintainer was in another tab, the notes have no speech at all. Each look back made Meet redraw every tile at once for 0.5 to 1.5 s, which reads as everyone speaking. Extension 1.2.0 hears who speaks from the call's sound streams then (DECISIONS.md, 2026-12-17); not yet seen working in a real call
+- **Meet no longer marks the person's own tile** (`data-self-name`): their name came with `self: false`, and their "(Your presentation)" tile counted as a speaker
+- **The tiles show speech about half a second after it is said**
+- **The voice split placed few of the others' words** in a six-person call: most stayed "Others", and one voice took a name. Unchanged; the names now come from Meet word by word
+- **A browser keeps the helper it started:** one from a deleted test build ran for a day. It was older than the share messages and ignored them, so nothing was noted about shares: the call's window was pictured by its text, the people's tiles included, and the maintainer's own share never. A helper now ends once its file is replaced or deleted, but one started before that has to be ended once, or the browser restarted
+- **In Teams the extension still can't say that nobody shares,** so a Teams call's window is pictured whenever it shows 20 words or more, as without the extension
+
+---
+
 ## 2026-12-17 — Reading a pasteboard promise off the main thread stalls every test
 
 - `PasteboardSnapshotTests` weren't on the main actor, so reading text written as a promise (`writeTransientString`) asked AppKit to hand it over at once from a background thread. The log says "NSPasteboard: synchronous promise fulfillment requested from a background thread", and the whole test process stops for about 10 seconds: on GitHub's Mac, 80 dictation tests that wait up to 15 s failed in one run. The suite runs on the main actor now. The stall that failed 0.4.19's release check (below) was most likely the same

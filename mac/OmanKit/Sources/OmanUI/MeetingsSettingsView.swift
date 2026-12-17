@@ -118,8 +118,8 @@ struct MeetingsSettingsView: View {
             Text("Screen pictures")
         } footer: {
             Text(
-                "Pictures never leave this Mac, but chat can send their text to Claude. When you share a window or "
-                    + "tab in Meet or Teams, only that is pictured, never your whole screen."
+                "Pictures never leave this Mac, but chat can send their text to Claude. When you share in Meet or "
+                    + "Teams, what you share is pictured, your whole screen too."
             )
         }
     }
