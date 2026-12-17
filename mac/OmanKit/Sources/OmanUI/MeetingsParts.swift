@@ -129,6 +129,10 @@ struct MeetingHeading<Extra: View>: View {
     }
 
     var body: some View {
+        let suggested = model.suggestedFolder(for: meeting.id)
+        let reason = suggested.flatMap { folder in
+            model.folderSuggestions[meeting.id]?.reasonText(folderName: folder.name)
+        }
         VStack(alignment: .leading, spacing: 6) {
             Text(meeting.title)
                 .font(.system(size: 26, weight: .bold))
@@ -142,7 +146,19 @@ struct MeetingHeading<Extra: View>: View {
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 extra
+                if let suggested, let reason {
+                    MeetingSuggestionChip(folderName: suggested.name, reason: reason) {
+                        model.fileSuggested(meeting.id)
+                    }
+                }
                 MeetingFolderPicker(model: model, meeting: meeting)
+            }
+            if let reason {
+                Text(reason)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(HomePalette.soft)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
     }

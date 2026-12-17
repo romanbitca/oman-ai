@@ -65,6 +65,9 @@ public struct Meeting: Identifiable, Equatable, Sendable {
     public var state: MeetingState
     /// Why no transcript could be written, as a sentence for the person.
     public var problem: String?
+    /// The repeating Google Calendar event its event is one of, by that event's id, or nil when it had none or none
+    /// was found. Saving a meeting without one keeps the one saved.
+    public var calendarSeries: String?
 
     public init(
         id: UUID = UUID(),
@@ -74,7 +77,8 @@ public struct Meeting: Identifiable, Equatable, Sendable {
         app: MeetingApp? = nil,
         folderID: UUID? = nil,
         state: MeetingState = .ready,
-        problem: String? = nil
+        problem: String? = nil,
+        calendarSeries: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -84,6 +88,7 @@ public struct Meeting: Identifiable, Equatable, Sendable {
         self.folderID = folderID
         self.state = state
         self.problem = problem
+        self.calendarSeries = calendarSeries
     }
 
     /// How long it ran, or has run until `now` while it is recorded.

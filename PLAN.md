@@ -378,7 +378,7 @@ Steps:
 5. A suggested folder for a meeting, from its calendar series, its people or its name, only ever suggested; Settings › Meetings can turn it off
 6. Your words correct meeting transcripts as they correct dictations
 
-Step 1 is in 0.4.19, step 2 in 0.4.20, step 3 in 0.4.21, step 4 in 0.4.23.
+Step 1 is in 0.4.19, step 2 in 0.4.20, step 3 in 0.4.21, step 4 in 0.4.23, step 5 in 0.4.24.
 
 Acceptance (step 1):
 - Home shows the stretch's words and time in meetings side by side, with the next call from Google Calendar
@@ -404,6 +404,11 @@ Acceptance (step 4):
 - Several meetings can be selected and moved, copied or deleted together; selected rows that touch are one block, there and among a meeting's turns
 - A meeting dragged onto a folder or Unfiled goes there, and folders are dragged into order
 - A search in the Meetings list shows the words found under each meeting
+
+Acceptance (step 5):
+- A meeting in no folder shows "Move to" the folder its calendar series, people, company or name points to, with why; one click moves it
+- Unfiled shows each meeting's reason, a folder pop-up and Move, and File N Suggested moves them all
+- Nothing moves by itself, and Settings can turn suggestions off
 
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 

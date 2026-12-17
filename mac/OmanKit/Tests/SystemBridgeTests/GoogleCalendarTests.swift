@@ -152,7 +152,7 @@ final class MemorySecret: SecretStoring, @unchecked Sendable {
               {"id": "teams", "summary": "Vendor call",
                "start": {"dateTime": "2026-12-16T14:00:00.000Z"}, "end": {"dateTime": "2026-12-16T15:00:00.000Z"},
                "description": "<p>Join: <a href=\\"https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=x\\">Join the meeting now</a></p> https://teams.microsoft.com/l/channel/general"},
-              {"id": "zoom", "summary": "Contract call",
+              {"id": "zoom", "summary": "Contract call", "recurringEventId": "contracts",
                "start": {"dateTime": "2026-12-16T17:00:00Z"}, "end": {"dateTime": "2026-12-16T17:45:00Z"},
                "conferenceData": {"entryPoints": [{"entryPointType": "phone", "uri": "tel:+1-555"},
                                                   {"entryPointType": "video", "uri": "https://us02web.zoom.us/j/123456"}]}},
@@ -176,6 +176,9 @@ final class MemorySecret: SecretStoring, @unchecked Sendable {
         #expect(events[1].callApp == .teams)
         #expect(events[1].callLink?.absoluteString.hasPrefix("https://teams.microsoft.com/l/meetup-join/") == true)
         #expect(events[2].callLink?.absoluteString == "https://us02web.zoom.us/j/123456")
+        // One time of a repeating event knows the repeating one; the others don't repeat.
+        #expect(events[2].seriesID == "contracts")
+        #expect(events[0].seriesID == nil)
         #expect(events[3].title.isEmpty)
         #expect(events[3].callLink == nil)
     }

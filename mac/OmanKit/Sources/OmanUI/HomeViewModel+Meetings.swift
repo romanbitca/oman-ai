@@ -153,11 +153,12 @@ extension HomeViewModel {
         guard let store = services.meetings?.store else { return }
         meetings = try store.meetings()
         folders = try store.meetingFolders()
-        let people = HomeRecentList.people(
-            invited: (try? services.calendar?.people.peopleByMeeting()) ?? [:],
-            speakers: (try? store.speakerNamesByMeeting()) ?? [:]
-        )
+        let invited = (try? services.calendar?.people.peopleByMeeting()) ?? [:]
+        let speakers = (try? store.speakerNamesByMeeting()) ?? [:]
+        let people = HomeRecentList.people(invited: invited, speakers: speakers)
         if people != meetingPeople { meetingPeople = people }
+        suggestionPeople = (invited, speakers)
+        suggestFolders()
         if case .folder(let id) = meetingShelf, folder(id) == nil {
             meetingShelf = .all
         }
@@ -309,6 +310,75 @@ extension HomeViewModel {
             }
         }
         meetingsController?.exportMeetings()
+    }
+
+    // MARK: Suggested folders
+
+    /// Works out a folder for each meeting in none from the meetings in folders, or none while Settings says not to,
+    /// and forgets what was chosen on Unfiled for meetings now in a folder.
+    func suggestFolders() {
+        var found: [UUID: FolderSuggestion] = [:]
+        if suggestsFolders {
+            found = FolderSuggestions.suggestions(
+                for: meetings,
+                folders: folders,
+                invited: suggestionPeople.invited,
+                speakers: suggestionPeople.speakers,
+                ownEmail: meetingsController?.calendar?.account?.email,
+                skipping: Set([meetingsController?.recording?.id].compactMap { $0 })
+            )
+        }
+        if found != folderSuggestions { folderSuggestions = found }
+        if !filingChoices.isEmpty {
+            let unfiled = Set(meetings.filter { folder($0.folderID) == nil }.map(\.id))
+            let kept = filingChoices.filter { unfiled.contains($0.key) }
+            if kept.count != filingChoices.count { filingChoices = kept }
+        }
+    }
+
+    /// The folder suggested for a meeting, while it is still there.
+    func suggestedFolder(for id: UUID) -> MeetingFolder? {
+        folder(folderSuggestions[id]?.folderID)
+    }
+
+    /// Puts a meeting in the folder suggested for it.
+    func fileSuggested(_ id: UUID) {
+        guard let folder = suggestedFolder(for: id) else { return }
+        moveMeetings([id], to: folder.id)
+    }
+
+    /// The folder Unfiled shows for a meeting, to move it to: the one chosen there, else the one suggested.
+    func filingTarget(_ id: UUID) -> MeetingFolder? {
+        if let chosen = filingChoices[id] { return folder(chosen) }
+        return suggestedFolder(for: id)
+    }
+
+    /// Chooses the folder Unfiled shows for a meeting, or Choose Folder with nil. Nothing moves until Move.
+    func chooseFiling(_ folder: UUID?, for id: UUID) {
+        filingChoices[id] = .some(folder)
+    }
+
+    /// Moves a meeting on Unfiled to the folder shown for it.
+    func file(_ id: UUID) {
+        guard let folder = filingTarget(id) else { return }
+        moveMeetings([id], to: folder.id)
+    }
+
+    /// The meetings listed on Unfiled that have a folder shown to move them to.
+    var fileableMeetings: [UUID] {
+        guard meetingShelf == .unfiled else { return [] }
+        return shownMeetings.map(\.id).filter { filingTarget($0) != nil }
+    }
+
+    /// Moves every meeting listed on Unfiled to the folder shown for it, as File Suggested does.
+    func fileAllShown() {
+        let moves = fileableMeetings.compactMap { id in filingTarget(id).map { (id, $0.id) } }
+        let byFolder = Dictionary(grouping: moves) { $0.1 }
+        // Folder by folder in the sidebar's order, so the same moves always happen the same way.
+        for folder in folders {
+            guard let ids = byFolder[folder.id]?.map({ $0.0 }) else { continue }
+            moveMeetings(ids, to: folder.id)
+        }
     }
 
     /// The meetings a drag from a meeting's row carries: the selected ones, in the list's order, when it is one of

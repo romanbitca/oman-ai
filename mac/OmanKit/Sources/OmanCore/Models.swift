@@ -477,6 +477,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var meetingExportFolders: [UUID] = []
     /// Claude Code may read the meetings through OmanAI's MCP helper.
     public var meetingClaudeAccess = false
+    /// A meeting in no folder shows the folder its earlier meetings suggest, to file it with one click.
+    public var meetingSuggestsFolders = true
     /// How often pictures of the call's window are taken during a meeting.
     public var meetingPictures = MeetingPictureTiming.whenChanged
     /// How long those pictures are kept on this Mac; their text stays.
@@ -589,6 +591,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             (try? values.decodeIfPresent([UUID].self, forKey: .meetingExportFolders)) ?? defaults.meetingExportFolders
         meetingClaudeAccess =
             (try? values.decodeIfPresent(Bool.self, forKey: .meetingClaudeAccess)) ?? defaults.meetingClaudeAccess
+        meetingSuggestsFolders =
+            (try? values.decodeIfPresent(Bool.self, forKey: .meetingSuggestsFolders)) ?? defaults.meetingSuggestsFolders
         meetingPictures =
             (try? values.decodeIfPresent(MeetingPictureTiming.self, forKey: .meetingPictures)) ?? defaults.meetingPictures
         meetingPictureKeeping = (try? values.decodeIfPresent(MeetingPictureKeeping.self, forKey: .meetingPictureKeeping))

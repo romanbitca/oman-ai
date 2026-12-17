@@ -193,6 +193,7 @@ public enum SyncRecords {
         record.encryptedValues["appID"] = meeting.app?.id
         record.encryptedValues["appName"] = meeting.app?.name
         record.encryptedValues["folderID"] = meeting.folderID?.uuidString
+        record.encryptedValues["series"] = meeting.calendarSeries
         record.encryptedValues["turns"] = packed(
             turns.map { Turn(start: $0.start, end: $0.end, speaker: $0.speaker.rawValue, text: $0.text) }
         )
@@ -228,7 +229,8 @@ public enum SyncRecords {
             endedAt: (record.encryptedValues["endedAt"] as? Double).map(Date.init(timeIntervalSince1970:)),
             app: appID.map { MeetingApp(id: $0, name: appName ?? $0) },
             folderID: (record.encryptedValues["folderID"] as? String).flatMap(UUID.init(uuidString:)),
-            state: .ready
+            state: .ready,
+            calendarSeries: record.encryptedValues["series"] as? String
         )
         return (meeting, turns.map {
             MeetingTurn(start: $0.start, end: $0.end, speaker: MeetingSpeaker(rawValue: $0.speaker), text: $0.text)

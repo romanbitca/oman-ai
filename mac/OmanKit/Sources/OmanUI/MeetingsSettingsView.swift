@@ -258,6 +258,18 @@ struct MeetingsSettingsView: View {
         }
 
         Section {
+            Toggle(isOn: model.preference(\.meetingSuggestsFolders)) {
+                Text("Suggest folders")
+                Text("For a meeting in no folder, from your earlier meetings: the same calendar series, the same "
+                    + "people or company, or a similar name.")
+            }
+        } header: {
+            Text("Folders")
+        } footer: {
+            Text("Worked out on this Mac. Nothing moves until you say so.")
+        }
+
+        Section {
             Toggle(isOn: model.preference(\.meetingClaudeAccess)) {
                 Text("Let Claude Code read meetings")
                 Text("It can list, search and read transcripts. It can't change anything.")

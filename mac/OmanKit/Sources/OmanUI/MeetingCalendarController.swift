@@ -177,13 +177,20 @@ public final class MeetingCalendarController {
               var current = try? store.meeting(id: id)
         else { return false }
         let automatic = Set([(current.app ?? .mac).untitledCall, windowTitle, givenTitles[id]].compactMap { $0 })
+        var changed = false
         if !event.title.isEmpty, current.title == event.title || automatic.contains(current.title) {
             givenTitles[id] = event.title
             if current.title != event.title {
                 current.title = event.title
-                try? store.saveMeeting(current)
+                changed = true
             }
         }
+        // A repeating event's other times suggest the folder.
+        if let series = event.seriesID, current.calendarSeries != series {
+            current.calendarSeries = series
+            changed = true
+        }
+        if changed { try? store.saveMeeting(current) }
         try? parts.people.setPeople(event.people, ofMeeting: id)
         peopleChanges += 1
         onChange()

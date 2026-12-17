@@ -103,13 +103,15 @@ struct HomeRecent: View {
                     meeting, people: model.meetingPeople[meeting.id] ?? [], isRecording: isRecording
                 ),
                 folderName: model.folder(meeting.folderID)?.name,
+                suggestion: suggestion(for: meeting),
                 timeWidth: timeWidth,
                 isRecording: isRecording,
                 isHovered: isHovered,
                 isCopied: model.copiedID == meeting.id,
                 showsLine: showsLine,
                 open: { model.showMeeting(meeting.id) },
-                copy: { model.copyMeeting(meeting) }
+                copy: { model.copyMeeting(meeting) },
+                fileSuggested: { model.fileSuggested(meeting.id) }
             )
             .equatable()
             .contextMenu {
@@ -117,6 +119,14 @@ struct HomeRecent: View {
                 MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
             }
         }
+    }
+
+    /// The folder suggested for a meeting in none, and why.
+    private func suggestion(for meeting: Meeting) -> (folderName: String, reason: String)? {
+        guard let folder = model.suggestedFolder(for: meeting.id), let found = model.folderSuggestions[meeting.id] else {
+            return nil
+        }
+        return (folder.name, found.reasonText(folderName: folder.name))
     }
 
     /// Under the card: Show More on the left, how many of how many show on the right. Only the drawn rows are laid

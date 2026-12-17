@@ -3,7 +3,8 @@ import GRDB
 import OmanCore
 
 extension OmanDatabase: MeetingStore {
-    private static let meetingColumns = "id, title, started_at, ended_at, app_id, app_name, folder_id, state, problem"
+    private static let meetingColumns =
+        "id, title, started_at, ended_at, app_id, app_name, folder_id, state, problem, calendar_series"
 
     public func meetings() throws -> [Meeting] {
         try writer.read { db in
@@ -25,17 +26,19 @@ extension OmanDatabase: MeetingStore {
         try writer.write { db in
             try db.execute(
                 sql: """
-                    INSERT INTO meetings (id, title, started_at, ended_at, app_id, app_name, folder_id, state, problem)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO meetings
+                        (id, title, started_at, ended_at, app_id, app_name, folder_id, state, problem, calendar_series)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         title = excluded.title, started_at = excluded.started_at, ended_at = excluded.ended_at,
                         app_id = excluded.app_id, app_name = excluded.app_name, folder_id = excluded.folder_id,
-                        state = excluded.state, problem = excluded.problem
+                        state = excluded.state, problem = excluded.problem,
+                        calendar_series = COALESCE(excluded.calendar_series, meetings.calendar_series)
                     """,
                 arguments: [
                     meeting.id.uuidString, meeting.title, meeting.startedAt.timeIntervalSince1970,
                     meeting.endedAt?.timeIntervalSince1970, meeting.app?.id, meeting.app?.name,
-                    meeting.folderID?.uuidString, meeting.state.rawValue, meeting.problem,
+                    meeting.folderID?.uuidString, meeting.state.rawValue, meeting.problem, meeting.calendarSeries,
                 ]
             )
         }
@@ -224,7 +227,8 @@ extension OmanDatabase: MeetingStore {
             folderID: try folder.map(uuid(from:)),
             // A state written by a later version reads as ready, so the meeting still opens.
             state: MeetingState(rawValue: state) ?? .ready,
-            problem: row["problem"]
+            problem: row["problem"],
+            calendarSeries: row["calendar_series"]
         )
     }
 }

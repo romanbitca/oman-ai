@@ -66,6 +66,15 @@ private struct MeetingsList: View {
                             .buttonStyle(.bordered)
                             .disabled(model.shownMeetings.isEmpty)
                             .help("Select meetings to move, copy or delete them together")
+                        if model.meetingShelf == .unfiled, model.suggestsFolders {
+                            let count = model.fileableMeetings.count
+                            if count > 0 {
+                                Button("File \(count.formatted()) Suggested") { model.fileAllShown() }
+                                    .buttonStyle(.borderedProminent)
+                                    .fixedSize()
+                                    .help("Moves each meeting listed to the folder shown beside it")
+                            }
+                        }
                     }
                 }
                 if layout == .tabs {
@@ -76,6 +85,14 @@ private struct MeetingsList: View {
                     MeetingsComingUp(calendar: calendar)
                 }
                 sheet
+                if model.meetingShelf == .unfiled, model.suggestsFolders, !model.meetingDays.isEmpty {
+                    Text("A suggestion comes from your earlier meetings: the same calendar series, the same people or "
+                        + "company, or a similar name. It is worked out on this Mac, and nothing moves until you say so.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(HomePalette.soft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 8)
+                }
                 if let error = model.error {
                     Text(error).font(.callout).foregroundStyle(.red)
                 }
@@ -189,11 +206,22 @@ private struct MeetingsList: View {
         let isHovered = hovered == meeting.id
         let isSelected = selected.contains(meeting.id)
         let isRecording = model.meetingsController?.recording?.id == meeting.id
-        var detail = MeetingRow.Detail.text(
-            HomeFormat.meetingListDetail(meeting, people: model.meetingPeople[meeting.id] ?? [], isRecording: isRecording)
-        )
+        let filing = rowFiling(of: meeting, isRecording: isRecording)
+        let people = model.meetingPeople[meeting.id] ?? []
+        // On Unfiled how long it ran joins who was there, as the row's end holds the folder to move it to.
+        var detail = MeetingRow.Detail.text(filing == nil
+            ? HomeFormat.meetingListDetail(meeting, people: people, isRecording: isRecording)
+            : HomeFormat.meetingRowDetail(meeting, people: people, isRecording: isRecording))
         if let turn = model.meetingLines[meeting.id], let line = HomeFormat.searchLine(turn, matching: model.appliedSearch) {
             detail = .search(line)
+        }
+        let folderName = model.meetingShelf == .all ? model.folder(meeting.folderID)?.name : nil
+        var suggestion: MeetingRow.Suggestion?
+        if model.meetingShelf == .all, folderName == nil, !model.isSelectingMeetings,
+           let suggested = model.suggestedFolder(for: meeting.id), let found = model.folderSuggestions[meeting.id] {
+            suggestion = MeetingRow.Suggestion(
+                folderName: suggested.name, reason: found.reasonText(folderName: suggested.name)
+            )
         }
         var selection: MeetingRow.Selection?
         if model.isSelectingMeetings {
@@ -208,7 +236,9 @@ private struct MeetingsList: View {
         return MeetingRow(
             meeting: meeting,
             detail: detail,
-            folderName: model.meetingShelf == .all ? model.folder(meeting.folderID)?.name : nil,
+            folderName: folderName,
+            suggestion: suggestion,
+            filing: filing,
             timeWidth: timeWidth,
             isRecording: isRecording,
             isHovered: isHovered,
@@ -217,7 +247,10 @@ private struct MeetingsList: View {
             showsLine: aboveIsQuiet && !isHovered && !isSelected,
             open: { model.showMeeting(meeting.id) },
             copy: { model.copyMeeting(meeting) },
-            toggle: { model.toggleMeeting(meeting.id, extending: $0) }
+            toggle: { model.toggleMeeting(meeting.id, extending: $0) },
+            fileSuggested: { model.fileSuggested(meeting.id) },
+            chooseFiling: { model.chooseFiling($0, for: meeting.id) },
+            file: { model.file(meeting.id) }
         )
         .equatable()
         .onHover { inside in
@@ -230,6 +263,23 @@ private struct MeetingsList: View {
             Button("Open") { model.showMeeting(meeting.id) }
             MeetingMenuItems(model: model, meeting: meeting, naming: $naming)
         }
+    }
+
+    /// What a row on Unfiled offers: why a folder is suggested, or that none fits, and the folder to move it to. None
+    /// while selecting, and none for the meeting being recorded.
+    private func rowFiling(of meeting: Meeting, isRecording: Bool) -> MeetingRow.Filing? {
+        guard model.meetingShelf == .unfiled, !model.isSelectingMeetings, !isRecording else { return nil }
+        let target = model.filingTarget(meeting.id)
+        var reason: String?
+        if model.suggestsFolders {
+            if let suggested = model.suggestedFolder(for: meeting.id), let found = model.folderSuggestions[meeting.id] {
+                // Once another folder is chosen, the reason no longer speaks of the one shown.
+                reason = target?.id == suggested.id ? found.reasonText(folderName: suggested.name, there: true) : nil
+            } else if target == nil {
+                reason = "No folder fits yet"
+            }
+        }
+        return MeetingRow.Filing(reason: reason, target: target, folders: model.folders)
     }
 
     private var emptyText: String {
@@ -353,9 +403,26 @@ private struct MeetingRow: View, Equatable {
         let joinsBelow: Bool
     }
 
+    /// A folder suggested for a meeting in none, as "Move to Clients" where its folder would show.
+    struct Suggestion: Equatable {
+        let folderName: String
+        let reason: String
+    }
+
+    /// The row on Unfiled: why a folder is suggested, the folder to move it to, and Move, in place of how long it ran.
+    struct Filing: Equatable {
+        /// Nil while Settings says not to suggest folders.
+        let reason: String?
+        let target: MeetingFolder?
+        let folders: [MeetingFolder]
+    }
+
     let meeting: Meeting
     let detail: Detail
     let folderName: String?
+    let suggestion: Suggestion?
+    /// Nil but on Unfiled.
+    let filing: Filing?
     let timeWidth: CGFloat
     let isRecording: Bool
     let isHovered: Bool
@@ -367,6 +434,11 @@ private struct MeetingRow: View, Equatable {
     let copy: () -> Void
     /// Selects the meeting or lets it go; true when Shift is held, to select every meeting from the one clicked last.
     let toggle: (_ extending: Bool) -> Void
+    /// Puts the meeting in the folder suggested for it.
+    let fileSuggested: () -> Void
+    /// Chooses the folder Unfiled shows for it, and moves it there.
+    let chooseFiling: (UUID?) -> Void
+    let file: () -> Void
 
     /// The place kept at the end for Copy or the selection's circle, so that nothing moves when either shows.
     private static let slotWidth: CGFloat = 26
@@ -376,6 +448,7 @@ private struct MeetingRow: View, Equatable {
     /// What the row shows. Its actions are left out: they act on the same meeting.
     nonisolated static func == (lhs: MeetingRow, rhs: MeetingRow) -> Bool {
         lhs.meeting == rhs.meeting && lhs.detail == rhs.detail && lhs.folderName == rhs.folderName
+            && lhs.suggestion == rhs.suggestion && lhs.filing == rhs.filing
             && lhs.timeWidth == rhs.timeWidth && lhs.isRecording == rhs.isRecording && lhs.isHovered == rhs.isHovered
             && lhs.isCopied == rhs.isCopied && lhs.selection == rhs.selection && lhs.showsLine == rhs.showsLine
     }
@@ -409,14 +482,30 @@ private struct MeetingRow: View, Equatable {
                     .font(.system(size: 12.5))
                     .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let folderName {
-                MeetingFolderChip(name: folderName)
+            .frame(maxWidth: filing == nil ? CGFloat.infinity : nil, alignment: .leading)
+            // On Unfiled the name keeps its room, and the reason after it shows only where the rest has room for it.
+            .layoutPriority(filing == nil ? 0 : 1)
+            if let filing {
+                Spacer(minLength: 0)
+                    .layoutPriority(-1)
+                if let reason = filing.reason {
+                    MeetingFilingReason(text: reason)
+                }
+                MeetingFilingPicker(target: filing.target?.id, folders: filing.folders, choose: chooseFiling)
+                MeetingFilingMove(folderName: filing.target?.name, move: file)
+            } else {
+                if let folderName {
+                    MeetingFolderChip(name: folderName)
+                } else if let suggestion {
+                    MeetingSuggestionChip(
+                        folderName: suggestion.folderName, reason: suggestion.reason, file: fileSuggested
+                    )
+                }
+                trailing
+                    .frame(minWidth: 64, alignment: .trailing)
+                slot
+                    .frame(width: Self.slotWidth, height: Self.slotWidth)
             }
-            trailing
-                .frame(minWidth: 64, alignment: .trailing)
-            slot
-                .frame(width: Self.slotWidth, height: Self.slotWidth)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -441,6 +530,20 @@ private struct MeetingRow: View, Equatable {
         // A tap gesture isn't a press to VoiceOver, so without this the row read as a button that did nothing.
         .accessibilityAction(.default, click)
         .accessibilityAction(named: "Copy", copy)
+        // The row's parts read as one, so Move to is an action of the row's own.
+        .accessibilityActions {
+            if let folder = moveTarget {
+                Button("Move to \(folder)") {
+                    if filing == nil { fileSuggested() } else { file() }
+                }
+            }
+        }
+    }
+
+    /// The folder the row offers to move the meeting to: the one shown on Unfiled, else the one suggested.
+    private var moveTarget: String? {
+        if let filing { return filing.target?.name }
+        return suggestion?.folderName
     }
 
     @ViewBuilder private var secondLine: some View {

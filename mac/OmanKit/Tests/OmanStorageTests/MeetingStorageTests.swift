@@ -149,6 +149,23 @@ import Testing
         #expect(MeetingFolder.moving(folders, from: [0, 2], to: 4).map(\.name) == ["Customers", "1:1s", "Hiring", "Team"])
     }
 
+    @Test func aMeetingKeepsItsCalendarSeriesWhenSavedWithoutOne() throws {
+        let database = try OmanDatabase.inMemory()
+        var standUp = meeting("Stand-up", at: 1_000)
+        try database.saveMeeting(standUp)
+        #expect(try database.meeting(id: standUp.id)?.calendarSeries == nil)
+
+        standUp.calendarSeries = "standup"
+        try database.saveMeeting(standUp)
+        #expect(try database.meeting(id: standUp.id)?.calendarSeries == "standup")
+        // As the recording saves the meeting it began with, or an older OmanAI syncs it.
+        let stopped = Meeting(
+            id: standUp.id, title: standUp.title, startedAt: standUp.startedAt, endedAt: standUp.endedAt, app: standUp.app
+        )
+        try database.saveMeeting(stopped)
+        #expect(try database.meetings().first?.calendarSeries == "standup")
+    }
+
     @Test func aDeletedMeetingTakesItsTranscriptWithIt() throws {
         let database = try OmanDatabase.inMemory()
         let pricing = meeting("Pricing review", at: 5_000)

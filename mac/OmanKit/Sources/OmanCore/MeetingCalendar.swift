@@ -61,6 +61,9 @@ public struct CalendarEvent: Identifiable, Equatable, Sendable {
     public var people: [CalendarPerson]
     /// The link that joins the event's call, when it has one.
     public var callLink: URL?
+    /// For one time of a repeating event, that event's id, the same for every time; nil for an event that doesn't
+    /// repeat.
+    public var seriesID: String?
 
     public init(
         id: String,
@@ -69,7 +72,8 @@ public struct CalendarEvent: Identifiable, Equatable, Sendable {
         start: Date,
         end: Date,
         people: [CalendarPerson] = [],
-        callLink: URL? = nil
+        callLink: URL? = nil,
+        seriesID: String? = nil
     ) {
         self.id = id
         self.calendarID = calendarID
@@ -78,6 +82,7 @@ public struct CalendarEvent: Identifiable, Equatable, Sendable {
         self.end = end
         self.people = people
         self.callLink = callLink
+        self.seriesID = seriesID
     }
 
     /// The app the call link opens, when OmanAI knows it.

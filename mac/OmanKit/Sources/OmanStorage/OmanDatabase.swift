@@ -303,6 +303,10 @@ public final class OmanDatabase: StyleStore, AppSettingsStore, UsageStore, Dicta
             // Where the person dragged a folder among the others; empty until they first move one.
             try db.execute(sql: "ALTER TABLE meeting_folders ADD COLUMN position INTEGER")
         }
+        migrator.registerMigration("v15-meeting-calendar-series") { db in
+            // The repeating Google Calendar event a meeting's event is one of, to suggest the folder of its others.
+            try db.execute(sql: "ALTER TABLE meetings ADD COLUMN calendar_series TEXT")
+        }
         return migrator
     }
 

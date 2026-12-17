@@ -17,7 +17,12 @@ final class FakeMeetingStore: MeetingStore, @unchecked Sendable {
     }
 
     func saveMeeting(_ meeting: Meeting) throws {
-        lock.withLock { stored[meeting.id] = meeting }
+        lock.withLock {
+            var meeting = meeting
+            // As the database does: a meeting saved without its series keeps the one saved.
+            if meeting.calendarSeries == nil { meeting.calendarSeries = stored[meeting.id]?.calendarSeries }
+            stored[meeting.id] = meeting
+        }
     }
 
     func deleteMeeting(id: UUID) throws {

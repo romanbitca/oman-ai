@@ -14,11 +14,11 @@ private let four = Date(timeIntervalSince1970: 1_797_436_800)
 
 private func event(
     _ id: String, _ title: String, from minutes: Double, to end: Double, at time: Date = four,
-    people: [CalendarPerson] = [], link: URL? = nil
+    people: [CalendarPerson] = [], link: URL? = nil, series: String? = nil
 ) -> CalendarEvent {
     CalendarEvent(
         id: id, calendarID: "primary", title: title, start: time.addingTimeInterval(minutes * 60),
-        end: time.addingTimeInterval(end * 60), people: people, callLink: link
+        end: time.addingTimeInterval(end * 60), people: people, callLink: link, seriesID: series
     )
 }
 
@@ -229,7 +229,9 @@ private func event(
     @Test func aNameThePersonGaveIsKept() async throws {
         let harness = MeetingHarness()
         let now = Date()
-        signedIn(harness, events: [event("sync", "Design sync", from: -2, to: 28, at: now, people: [dana], link: meetLink)])
+        signedIn(harness, events: [
+            event("sync", "Design sync", from: -2, to: 28, at: now, people: [dana], link: meetLink, series: "syncs"),
+        ])
         let meeting = Meeting(title: "Pricing with Dana", startedAt: now, app: .meet, state: .recording)
         try harness.store.saveMeeting(meeting)
         let controller = try #require(harness.makeController().calendar)
@@ -237,6 +239,8 @@ private func event(
         #expect(await controller.nameMeeting(meeting.id, windowTitle: "Sprint review"))
         #expect(try harness.store.meeting(id: meeting.id)?.title == "Pricing with Dana")
         #expect(try harness.people.people(ofMeeting: meeting.id) == [dana])
+        // The repeating event it is one of is kept, for the folder its other times are in.
+        #expect(try harness.store.meeting(id: meeting.id)?.calendarSeries == "syncs")
     }
 
     @Test func aBetterEventFoundAtTheEndRenamesTheRecording() async throws {

@@ -661,6 +661,85 @@ import Testing
         #expect(home.folders.last?.id == oneOnOnes)
     }
 
+    @Test func aMeetingInNoFolderIsOfferedTheFolderItsNameSuggestsAndMovesWithOneClick() throws {
+        let harness = MeetingHarness()
+        let first = meeting("Weekly sync", at: 1_000, app: .meet)
+        let second = meeting("Weekly sync", at: 3_000, app: .meet)
+        let third = meeting("Weekly sync", at: 5_000, app: .meet)
+        let lumen = meeting("Call with Lumen Books", at: 4_000)
+        for item in [first, second, third, lumen] { try harness.store.saveMeeting(item) }
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        #expect(home.folderSuggestions.isEmpty)
+        let team = try #require(home.newFolder(named: "Team"))
+        home.moveMeetings([first.id, second.id], to: team)
+
+        #expect(home.suggestedFolder(for: third.id)?.id == team)
+        let found = try #require(home.folderSuggestions[third.id])
+        #expect(found.reasonText(folderName: "Team") == "Named like 2 meetings in Team")
+        #expect(home.suggestedFolder(for: lumen.id) == nil)
+        #expect(home.suggestedFolder(for: first.id) == nil)
+
+        home.fileSuggested(third.id)
+        #expect(home.meetings.first { $0.id == third.id }?.folderID == team)
+        #expect(home.folderSuggestions.isEmpty)
+
+        // Settings can turn suggestions off.
+        try harness.store.saveMeeting(meeting("Weekly sync", at: 7_000, app: .meet))
+        home.meetingsChanged()
+        #expect(home.folderSuggestions.count == 1)
+        var preferences = try harness.base.settings.preferences()
+        preferences.meetingSuggestsFolders = false
+        try harness.base.settings.setPreferences(preferences)
+        home.reload()
+        #expect(!home.suggestsFolders)
+        #expect(home.folderSuggestions.isEmpty)
+    }
+
+    @Test func unfiledShowsTheFolderToMoveEachMeetingToAndFilesThemTogether() throws {
+        let harness = MeetingHarness()
+        let syncs = [meeting("Weekly sync", at: 1_000), meeting("Weekly sync", at: 2_000)]
+        let backend = meeting("Interview: backend engineer", at: 3_000)
+        let weekly = meeting("Weekly sync", at: 6_000)
+        let frontend = meeting("Interview: frontend engineer", at: 5_000)
+        let lumen = meeting("Call with Lumen Books", at: 4_000)
+        for item in syncs + [backend, weekly, frontend, lumen] { try harness.store.saveMeeting(item) }
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        let team = try #require(home.newFolder(named: "Team"))
+        let hiring = try #require(home.newFolder(named: "Hiring"))
+        home.moveMeetings(syncs.map(\.id), to: team)
+        home.moveMeetings([backend.id], to: hiring)
+        home.showMeetings(.unfiled)
+
+        #expect(home.shownMeetings.map(\.title) == ["Weekly sync", "Interview: frontend engineer", "Call with Lumen Books"])
+        #expect(home.filingTarget(weekly.id)?.id == team)
+        // "Interview" and "engineer" are only in Hiring's meetings.
+        #expect(home.filingTarget(frontend.id)?.id == hiring)
+        #expect(home.folderSuggestions[frontend.id]?.reason == .name(count: 1))
+        #expect(home.filingTarget(lumen.id) == nil)
+        #expect(home.fileableMeetings == [weekly.id, frontend.id])
+
+        // Choosing a folder moves nothing until Move; Choose Folder takes the suggestion's place too.
+        home.chooseFiling(hiring, for: lumen.id)
+        home.chooseFiling(nil, for: frontend.id)
+        #expect(home.filingTarget(lumen.id)?.id == hiring)
+        #expect(home.filingTarget(frontend.id) == nil)
+        #expect(home.meetingCount(.unfiled) == 3)
+        home.file(lumen.id)
+        #expect(home.meetings.first { $0.id == lumen.id }?.folderID == hiring)
+        #expect(home.filingChoices[lumen.id] == nil)
+
+        home.fileAllShown()
+        #expect(home.meetings.first { $0.id == weekly.id }?.folderID == team)
+        #expect(home.shownMeetings.map(\.title) == ["Interview: frontend engineer"])
+        #expect(home.fileableMeetings.isEmpty)
+        // Only Unfiled files them.
+        home.showMeetings(.all)
+        home.chooseFiling(team, for: frontend.id)
+        #expect(home.fileableMeetings.isEmpty)
+    }
+
     @Test func searchShowsTheTurnWithTheWordsAndKeepsOnlyListedMeetingsSelected() async throws {
         let harness = MeetingHarness()
         let pricing = meeting("Pricing review", at: 5_000)

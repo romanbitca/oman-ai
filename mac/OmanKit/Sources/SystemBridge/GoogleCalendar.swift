@@ -228,7 +228,8 @@ public final class GoogleCalendar: CalendarProviding, @unchecked Sendable {
             start: start,
             end: end,
             people: people,
-            callLink: link
+            callLink: link,
+            seriesID: item.recurringEventId.flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 
@@ -490,6 +491,8 @@ struct EventsReply: Decodable {
         let location: String?
         let description: String?
         let eventType: String?
+        /// For one time of a repeating event, the repeating event's id.
+        let recurringEventId: String?
     }
 
     /// The calendar's name.

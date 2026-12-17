@@ -225,6 +225,8 @@ struct HomeRecentMeetingRow: View, Equatable {
     /// "56 min · Dana Kim, Theo Park", or how far it got.
     let detail: String
     let folderName: String?
+    /// For a meeting in no folder, the folder suggested for it and why, as "Move to Clients" in the folder's place.
+    let suggestion: (folderName: String, reason: String)?
     let timeWidth: CGFloat
     let isRecording: Bool
     let isHovered: Bool
@@ -232,10 +234,12 @@ struct HomeRecentMeetingRow: View, Equatable {
     let showsLine: Bool
     let open: () -> Void
     let copy: () -> Void
+    let fileSuggested: () -> Void
 
     /// What the row shows. Its actions are left out: they act on the same meeting.
     nonisolated static func == (lhs: HomeRecentMeetingRow, rhs: HomeRecentMeetingRow) -> Bool {
         lhs.meeting == rhs.meeting && lhs.detail == rhs.detail && lhs.folderName == rhs.folderName
+            && lhs.suggestion?.folderName == rhs.suggestion?.folderName && lhs.suggestion?.reason == rhs.suggestion?.reason
             && lhs.timeWidth == rhs.timeWidth && lhs.isRecording == rhs.isRecording && lhs.isHovered == rhs.isHovered
             && lhs.isCopied == rhs.isCopied && lhs.showsLine == rhs.showsLine
     }
@@ -258,6 +262,9 @@ struct HomeRecentMeetingRow: View, Equatable {
             if let folderName {
                 MeetingFolderChip(name: folderName)
                     .padding(.leading, 10)
+            } else if let suggestion {
+                MeetingSuggestionChip(folderName: suggestion.folderName, reason: suggestion.reason, file: fileSuggested)
+                    .padding(.leading, 10)
             }
             // The place kept for Copy.
             Color.clear.frame(width: HomeRow.copySize, height: 1).padding(.leading, 10)
@@ -274,6 +281,11 @@ struct HomeRecentMeetingRow: View, Equatable {
         // A tap gesture isn't a press to VoiceOver, so without this the row would read as a button that did nothing.
         .accessibilityAction(.default, open)
         .accessibilityAction(named: "Copy", copy)
+        .accessibilityActions {
+            if let suggestion {
+                Button("Move to \(suggestion.folderName)", action: fileSuggested)
+            }
+        }
     }
 }
 #endif

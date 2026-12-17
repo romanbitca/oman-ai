@@ -111,6 +111,16 @@ public final class HomeViewModel {
     private(set) var recentTotal = 0
     /// Who was in each meeting, for its row.
     var meetingPeople: [UUID: [String]] = [:]
+    /// The folder suggested for each meeting in none, from the meetings in folders, while Settings lets it suggest.
+    var folderSuggestions: [UUID: FolderSuggestion] = [:]
+    /// The folder chosen on Unfiled for a meeting, in place of the one suggested, until the meeting is moved. Nil is
+    /// Choose Folder.
+    var filingChoices: [UUID: UUID?] = [:]
+    /// Whether Settings lets the window suggest folders.
+    private(set) var suggestsFolders = true
+    /// Who each meeting's event invited and the names its call gave, as read last, to suggest folders again from.
+    @ObservationIgnored var suggestionPeople: (invited: [UUID: [CalendarPerson]], speakers: [UUID: [String]])
+        = ([:], [:])
     private(set) var history: DictationHistory = .all
     var error: String?
     var copiedID: UUID?
@@ -242,6 +252,10 @@ public final class HomeViewModel {
         dictationKeysAreHeld = preferences.dictationHoldKey != nil
             || (preferences.dictationLongKey == nil && preferences.combo(for: .dictateHold) != nil)
         meetingChat?.preferencesChanged()
+        if preferences.meetingSuggestsFolders != suggestsFolders {
+            suggestsFolders = preferences.meetingSuggestsFolders
+            suggestFolders()
+        }
     }
 
     /// How many matching transcripts Show More would still reveal.
