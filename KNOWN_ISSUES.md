@@ -4,6 +4,12 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — A test waiting for Home's read can be cut short by another test
+
+- A `HomeViewModel` made without an `activity` center of its own listens on `NotificationCenter.default`, where every database in the tests running alongside says it changed. Such a notice starts a new read and cancels the one a test was waiting for, which then shows nothing: on GitHub's Mac, with all 1,116 tests starting at once, `homeCountsTheMeetingsAndReadsThemAgainWhenOneMoves` saw no top folder. `readingSettled()` now waits for the read that replaced it too
+
+---
+
 ## 2026-12-17 — What a real six-person Meet call showed about names and pictures
 
 Read from the call's notes on the maintainer's Mac (OmanAI 0.4.19, extension 1.1.0 in a Chromium browser).
