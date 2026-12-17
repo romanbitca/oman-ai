@@ -4,6 +4,17 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.19: Home shows dictation and meetings together (W30 step 1)
+
+- Branch `claude/project-thread-pf7r9j`, from `main` at 0c72442 (0.4.18)
+- The maintainer asked for the app redesigned around dictation and meetings together, approved the drawings and picked the recommended option of each of four choices; built in six steps, each released on its own (PLAN.md, W30; DECISIONS.md, 2026-12-17)
+- Step 1: Home has a Dictation card and a Meetings card (with the next call from Google Calendar), four tiles (Streak, Speed, You Spoke, Top Folder), the year map with Meetings beside Words and Fixes, and the stretch's dates in its title. The Dictations page is the Dictation page, with Time Saved, Fixes, Your English and Where You Dictate. The window opens 900 points wide
+- New: `MeetingStore.talkByMeeting()`, one query for how long each meeting's speakers talked
+- Checked on the maintainer's Mac in two rounds: the first found one test failing every time (KNOWN_ISSUES.md, 2026-12-17), the days' labels off their days and running together at 700 points, a flat line drawn over an empty week, units after a dash, and the next call's app never fitting at 900. All fixed; after the second round, 1,084 tests pass and the Mac and iPhone apps build. The shortest Fixes note and a narrower margin for the labels came after that round, checked in the cloud only
+- Not changed: the site's picture of the window still shows the old Home; it is redrawn once the redesign's pages settle
+
+---
+
 ## 2026-12-17 — 0.4.18: a faster window and clearer Settings (W29)
 
 - Branch `claude/project-thread-2z6r7a`, from `main` at cf73c6a (0.4.17)

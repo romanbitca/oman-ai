@@ -752,13 +752,16 @@ enum HomeFormat {
         return parts.isEmpty ? nothing("None put back", in: period) : parts.joined(separator: " · ")
     }
 
-    /// Under the fixes, longest first: each kind, then the first kind and how many more.
+    /// Under the fixes, longest first: each kind, then the first kind and how many more, then all of them.
     static func fixesNotes(_ fixes: HomeSummary.Fixes, period: HomeSummary.Period) -> [String] {
         let full = fixesDetail(fixes, period: period)
         let kinds = [(fixes.proofread, "proofread"), (fixes.rewritten, "rewritten"), (fixes.composed, "composed")]
             .filter { $0.0 > 0 }
         guard kinds.count > 1, let first = kinds.first else { return [full] }
-        return [full, "\(first.0.formatted()) \(first.1), \((fixes.total - first.0).formatted()) more"]
+        return [
+            full, "\(first.0.formatted()) \(first.1), \((fixes.total - first.0).formatted()) more",
+            "\(fixes.total.formatted()) put back",
+        ]
     }
 
     /// Under the streak's days, longest first: since when it runs, or how to start or keep it.

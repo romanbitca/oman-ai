@@ -206,9 +206,9 @@ import Testing
         #expect(HomeFormat.fixesDetail(HomeSummary.Fixes(), period: .all) == "None put back yet")
         // A narrow tile has a shorter form when more than one kind was put back.
         #expect(HomeFormat.fixesNotes(HomeSummary.Fixes(proofread: 1, rewritten: 1), period: .week)
-            == ["1 proofread · 1 rewritten", "1 proofread, 1 more"])
+            == ["1 proofread · 1 rewritten", "1 proofread, 1 more", "2 put back"])
         #expect(HomeFormat.fixesNotes(HomeSummary.Fixes(rewritten: 2, composed: 3), period: .week)
-            == ["2 rewritten · 3 composed", "2 rewritten, 3 more"])
+            == ["2 rewritten · 3 composed", "2 rewritten, 3 more", "5 put back"])
         #expect(HomeFormat.fixesNotes(HomeSummary.Fixes(proofread: 2), period: .week) == ["2 proofread"])
         #expect(HomeSummary.Period.allCases.map(\.pageTitle) == ["This Week", "This Month", "All Time"])
     }

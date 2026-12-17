@@ -378,6 +378,8 @@ Steps:
 5. A suggested folder for a meeting, from its calendar series, its people or its name, only ever suggested; Settings › Meetings can turn it off
 6. Your words correct meeting transcripts as they correct dictations
 
+Step 1 is in 0.4.19.
+
 Acceptance (step 1):
 - Home shows the stretch's words and time in meetings side by side, with the next call from Google Calendar
 - You Spoke and Top Folder follow the meetings of the stretch; a meeting counts once it ends

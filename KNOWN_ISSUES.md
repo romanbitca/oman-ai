@@ -4,6 +4,17 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-17 — Home with dictation and meetings (W30 step 1): what the Mac check found
+
+Drawn off screen on the maintainer's Mac (macOS 27.3) with invented data, at 900 and 700 points, light and dark.
+
+- **A test that waits for the window's toolbar must let the main actor run.** The toolbar follows the page from a task on the main actor; `RunLoop.main.run(until:)` inside a main-actor test spins without running it, so the toolbar never changed. Wait with `try await Task.sleep(for:)` instead
+- **The stretch's dates and a tile's date can read differently** on an English Mac whose region writes the day first: the title said "December 14 – 20" while the Streak tile said "since 13 Dec". The interval comes from Foundation's interval format, the tile's date from a plain date format, and the two follow different patterns for such a region. Not changed: both are the system's own formats
+- **A chart's note covers the chart beside the pointer:** the line's note hides a few days of the line, and the year map's note about 18 squares. As before step 1
+- **At 700 points some words take shorter forms** chosen in the code: "a minute" without "words", "Apps" for Where You Dictate, the next call without its app. Nothing ends in "…" at 900
+
+---
+
 ## 2026-12-17 — Parakeet's word times leave no gap between words
 
 - Parakeet Ultra, through FluidAudio, times each word to start where the one before it ended, so two words' times show no gap even across a pause. In a 44-second take spoken by macOS's `say`, read on the maintainer's Mac, the pause after a sentence lay inside the last word's time ("Thursday." 4.88 to 5.60 s, silent from about 5.5 s) or the next word's ("I" 1.28 to 1.44 s, silent around 1.37 s). A rule on gaps between word times never finds a pause, so `Rereading` looks for it in the sound (DECISIONS.md, 2026-12-17)

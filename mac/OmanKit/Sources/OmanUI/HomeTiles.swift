@@ -232,7 +232,7 @@ struct HomeStepLabels: View {
     let width: CGFloat
 
     var body: some View {
-        HomeStepLabelsLayout(steps: labels.map { $0.step }, count: count, overflow: 12) {
+        HomeStepLabelsLayout(steps: labels.map { $0.step }, count: count, overflow: 6) {
             ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
                 HomeStepLabel(label: label)
             }
