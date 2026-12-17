@@ -81,9 +81,8 @@ public struct MeetingCardView: View {
                 .lineLimit(1)
                 .frame(maxWidth: Self.titleWidth)
             if case .recording = card {
-                MeetingLevelBars(
-                    level: max(controller.levels.you, controller.levels.others), color: .primary, barWidth: 2.5,
-                    spacing: 2, height: 14
+                MeetingLiveLevelBars(
+                    controller: controller, side: \.louder, color: .primary, barWidth: 2.5, spacing: 2, height: 14
                 )
             }
         }

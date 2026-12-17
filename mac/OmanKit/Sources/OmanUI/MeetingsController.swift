@@ -305,8 +305,11 @@ public final class MeetingsController {
         levelTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self, let parts = self.parts, self.recording != nil else { return }
-                self.levels = parts.recorder.levels
-                self.recordingProblem = parts.recorder.problem
+                // Set only when they changed: each set redraws what shows them, even with the same value.
+                let levels = parts.recorder.levels
+                if levels != self.levels { self.levels = levels }
+                let problem = parts.recorder.problem
+                if problem != self.recordingProblem { self.recordingProblem = problem }
                 try? await Task.sleep(for: .milliseconds(150))
             }
         }

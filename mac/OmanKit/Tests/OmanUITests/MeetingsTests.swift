@@ -527,10 +527,25 @@ import Testing
         home.copyTurn(home.shownTurns[1])
         #expect(harness.base.system.copied.last == "Forty seats.")
         #expect(home.copiedTurn == 1)
+        #expect(home.openTalkTime.map(\.speaker.name) == ["Others", "You"])
         home.transcriptSearch = "thanks"
         #expect(home.shownTurns.map(\.id) == [0])
+        #expect(home.openTalkTime.map(\.speaker.name) == ["Others", "You"], "The search hides turns, not their talk")
         home.openMeetingID = nil
         #expect(home.openTurns.isEmpty)
+        #expect(home.shownTurns.isEmpty)
+        #expect(home.openTalkTime.isEmpty)
+    }
+
+    /// A turn's row is drawn again only when what it shows changed, not because the page made its actions again.
+    @Test func aTurnRowIsTheSameWhileWhatItShowsIs() {
+        let shown = HomeViewModel.ShownTurn(id: 0, turn: Self.callTurns[0])
+        let row = MeetingTurnRow(shown: shown, timeWidth: 46, isCopied: false, copy: {})
+        #expect(row == MeetingTurnRow(shown: shown, timeWidth: 46, isCopied: false, toggle: { _ in }, copy: {}))
+        #expect(row != MeetingTurnRow(shown: shown, timeWidth: 46, isCopied: true, copy: {}))
+        #expect(row != MeetingTurnRow(shown: shown, timeWidth: 46, isCopied: false, isSelecting: true, copy: {}))
+        let other = HomeViewModel.ShownTurn(id: 1, turn: Self.callTurns[1])
+        #expect(row != MeetingTurnRow(shown: other, timeWidth: 46, isCopied: false, copy: {}))
     }
 
     @Test func aMeetingIsRenamedAndDeletedWithItsSound() throws {
@@ -585,6 +600,7 @@ import Testing
         #expect(home.openTurns.map(\.speaker.name) == ["You", "Ana Lee", "Speaker 2", "Ana Lee"])
         #expect(try harness.store.turns(ofMeeting: call.id).map(\.text) == turns.map(\.text), "Only names change")
         #expect(MeetingTalkTime.of(home.openTurns).map(\.speaker.name) == ["Ana Lee", "Speaker 2", "You"])
+        #expect(home.openTalkTime == MeetingTalkTime.of(home.openTurns), "The page's talk time follows the new name")
 
         // Speaker 2 was Ana too, heard as another voice: one name makes them one person.
         home.renameSpeaker(.speaker(2), to: "ana lee")

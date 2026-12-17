@@ -87,18 +87,19 @@ extension HomeViewModel {
     /// The Meetings page's title: the folder's name, or All Meetings.
     var meetingsTitle: String { folder(meetingFolder)?.name ?? "All Meetings" }
 
-    /// The open meeting's turns that hold the words searched for, or all of them.
-    var shownTurns: [ShownTurn] {
+    /// Works out what the open meeting's page shows: the turns that hold the search, the pictures under each turn
+    /// and the talk time. Done when the transcript, its pictures or the search change, never while the page is drawn.
+    func listTurns() {
         let query = transcriptSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-        return openTurns.enumerated().compactMap { index, turn in
+        let shown = openTurns.enumerated().compactMap { index, turn -> ShownTurn? in
             guard query.isEmpty || turn.text.localizedCaseInsensitiveContains(query) else { return nil }
             return ShownTurn(id: index, turn: turn)
         }
-    }
-
-    /// The pictures shown with each turn, by the turn's index.
-    var picturesByTurn: [Int: [MeetingPicture]] {
-        ScreenText.byTurn(openPictures, turns: openTurns)
+        if shown != shownTurns { shownTurns = shown }
+        let byTurn = ScreenText.byTurn(openPictures, turns: openTurns)
+        if byTurn != picturesByTurn { picturesByTurn = byTurn }
+        let talk = MeetingTalkTime.of(openTurns)
+        if talk != openTalkTime { openTalkTime = talk }
     }
 
     /// Where a picture's file is, while this Mac keeps it.

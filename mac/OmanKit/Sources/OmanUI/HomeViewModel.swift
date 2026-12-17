@@ -104,14 +104,28 @@ public final class HomeViewModel {
         didSet { if openMeetingID != oldValue { openMeetingChanged() } }
     }
     /// The open meeting's transcript.
-    var openTurns: [MeetingTurn] = []
+    var openTurns: [MeetingTurn] = [] {
+        didSet { if openTurns != oldValue { listTurns() } }
+    }
     /// The open meeting's screen pictures, in the order they were taken.
-    var openPictures: [MeetingPicture] = []
+    var openPictures: [MeetingPicture] = [] {
+        didSet { if openPictures != oldValue { listTurns() } }
+    }
     /// Words to find in the open meeting's transcript. Turns selected that it hides are let go, so that Delete only
     /// deletes turns on show.
     var transcriptSearch = "" {
-        didSet { if transcriptSearch != oldValue { keepShownSelection() } }
+        didSet {
+            guard transcriptSearch != oldValue else { return }
+            listTurns()
+            keepShownSelection()
+        }
     }
+    /// The open meeting's turns that hold the words searched for, or all of them.
+    var shownTurns: [ShownTurn] = []
+    /// The pictures shown with each turn, by the turn's index.
+    var picturesByTurn: [Int: [MeetingPicture]] = [:]
+    /// How long each side talked in the open meeting.
+    var openTalkTime: [MeetingTalkTime] = []
     /// Whether the open meeting's page is selecting turns, to delete them together.
     var isSelectingTurns = false
     /// The turns selected, by their place in the transcript.

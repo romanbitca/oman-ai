@@ -1065,3 +1065,9 @@ The maintainer asked for a plan to make the app faster and Settings easier to us
 - **Settings › Meetings › Recording has no note card.** Where calls are noticed, Parakeet's English and download, and the sound being deleted are the footer of the first group; the screen pictures' privacy is the footer of theirs. The row under "Screen pictures" is "Take pictures", so the heading and the row no longer read the same.
 - **The Chrome extension is a section of its own.** Its row says only where it stands (Not installed, Set up, Installed and when it was last heard from), and the footer says what it does, or, while it waits to be loaded by hand, how to load it.
 - **The Mac's iCloud switch has its explanation in the footer,** as the iPhone has.
+
+- **A meeting's page is worked out when it changes, not when it's drawn.** The turns that hold the search, the pictures under each turn and the talk time are kept in `HomeViewModel` and made again when the transcript, its pictures or the search change. Whether the browser extension was ever heard from, which opens a file, is read once for a Meet or Teams meeting, off the main thread.
+- **A turn keeps its own hover and is drawn again only when what it shows changed,** as the meetings list's rows are since step 2. Before, the pointer moving along a transcript redrew the whole page, with its talk time, its pictures and that file read.
+- **The level bars read the levels themselves.** The recording page and the corner card no longer redraw every 150 ms: only the bars do. The levels are set only when they changed, so silence redraws nothing.
+- **A screen picture's small copy is made off the main thread and kept,** up to 300 of them, so a turn scrolled back into view shows it at once.
+- **`MeetingsPages.swift` is in four files:** the list, `MeetingPage`, `MeetingRecordingPage`, and `MeetingsParts` for what the pages share. The types they share are internal now; nothing else changed.
