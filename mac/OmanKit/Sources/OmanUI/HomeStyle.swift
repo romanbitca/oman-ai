@@ -82,7 +82,8 @@ extension Color {
 }
 
 enum HomeMetrics {
-    static let windowSize = CGSize(width: 780, height: 880)
+    /// As wide as the page's content gets, so Home's two cards and row of four tiles show as drawn.
+    static let windowSize = CGSize(width: 900, height: 880)
     static let minWindowSize = CGSize(width: 700, height: 520)
     static let maxContentWidth: CGFloat = 900
     static let sideMargin: CGFloat = 24
@@ -91,6 +92,8 @@ enum HomeMetrics {
     static let heroHeight: CGFloat = 262
     static let smallHeight: CGFloat = 125
     static let wideHeight: CGFloat = 160
+    /// A tile in a row of four on the Mac.
+    static let smallTileHeight: CGFloat = 108
 }
 
 /// One row on a grid of equal columns with gaps: each subview takes the number of columns it is given, and all are

@@ -7,11 +7,11 @@ import OmanCore
 import SwiftUI
 
 /// Everything dictated and kept, day by day, each a click away from the clipboard. On Home only the newest few
-/// show, with Show More; the Dictations page shows them all.
+/// show, with Show More; the Dictation page shows them all.
 struct HomeTranscripts: View {
     @Bindable var model: HomeViewModel
     let title: String
-    /// The Dictations page: its title is the page's, and every matching transcript is in the list.
+    /// The Dictation page: every matching transcript is in the list.
     let isFullPage: Bool
     @State private var hovered: UUID?
 
@@ -50,9 +50,7 @@ struct HomeTranscripts: View {
     }
 
     private var titleText: some View {
-        Text(title)
-            .font(.system(size: isFullPage ? 26 : 19, weight: .bold))
-            .tracking(isFullPage ? -0.4 : 0)
+        Text(title).font(.system(size: 19, weight: .bold))
     }
 
     var body: some View {
@@ -68,11 +66,10 @@ struct HomeTranscripts: View {
             #else
             HStack(alignment: .center, spacing: 10) {
                 titleText
+                keepMenu
                 Spacer(minLength: 8)
                 HomeSearchField(text: $model.search)
-                keepMenu
             }
-            .padding(.bottom, isFullPage ? 6 : 0)
             #endif
             sheet
             if let error = model.error {
@@ -201,11 +198,19 @@ struct HomeTranscripts: View {
                 Text(keptText)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
             }
+            #if os(macOS)
+            // Quiet beside the heading, as a note on it, that opens a menu.
+            .font(.system(size: 13.5))
+            .foregroundStyle(HomePalette.soft)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            #else
             .font(.system(size: 12.5, weight: .medium))
             .foregroundStyle(HomePalette.dim)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(Capsule().fill(HomePalette.chip))
+            #endif
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

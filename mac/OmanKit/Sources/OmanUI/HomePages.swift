@@ -12,7 +12,7 @@ struct HomePages: View {
         Group {
             switch model.page {
             case .home: HomeView(model: model, showsPeriodChips: layout == .tabs)
-            case .dictations: HomeDictationsPage(model: model)
+            case .dictations: HomeDictationsPage(model: model, showsPeriodChips: layout == .tabs)
             case .meetings: MeetingsPage(model: model, layout: layout)
             }
         }
@@ -21,18 +21,37 @@ struct HomePages: View {
     }
 }
 
-/// Every transcript kept, with the search and the menu of how many to keep beside the page's title.
+/// The Dictation page: four numbers of the stretch's dictating and writing, then every transcript kept, with the
+/// menu of how many to keep beside the list's heading and the search at its right.
 struct HomeDictationsPage: View {
     @Bindable var model: HomeViewModel
+    /// Week, Month and All Time sit beside the title when the toolbar holds the pages' tabs.
+    var showsPeriodChips = false
+
+    private var summary: HomeSummary { model.summary }
 
     var body: some View {
         ScrollView {
-            HomeTranscripts(model: model, title: "Dictations", isFullPage: true)
-                .padding(.horizontal, HomeMetrics.sideMargin)
-                .padding(.top, 6)
-                .padding(.bottom, 24)
-                .frame(maxWidth: HomeMetrics.maxContentWidth)
-                .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 0) {
+                HomePageTitle(
+                    title: HomeViewModel.Page.dictations.title, detail: summary.period.title,
+                    period: showsPeriodChips ? $model.period : nil
+                )
+                .padding(.bottom, 14)
+                HomeColumns(spans: [1, 1, 1, 1], columns: 4) {
+                    HomeSmallTile.timeSaved(summary)
+                    HomeSmallTile.fixes(summary)
+                    HomeSmallTile.english(summary)
+                    HomeSmallTile.apps(summary)
+                }
+                HomeTranscripts(model: model, title: "Dictations", isFullPage: true)
+                    .padding(.top, 22)
+            }
+            .padding(.horizontal, HomeMetrics.sideMargin)
+            .padding(.top, 6)
+            .padding(.bottom, 24)
+            .frame(maxWidth: HomeMetrics.maxContentWidth)
+            .frame(maxWidth: .infinity)
         }
         .foregroundStyle(HomePalette.ink)
         .background(HomePalette.page)

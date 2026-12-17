@@ -366,6 +366,24 @@ Acceptance:
 
 Checked on the maintainer's Mac with tests, timings and Settings drawn off the screen, in 0.4.18. The window hasn't been tried on screen with thousands of dictations.
 
+## W30: Dictation and meetings together [IN PROGRESS]
+
+The maintainer asked for the app to show how dictation and meetings work together, with a place to proofread and explain a text, a better meetings list and folders, and a folder proposed for each meeting (2026-12-17). They approved the drawings and picked the recommended option of each choice. Built in six steps, each released on its own. See DECISIONS.md, 2026-12-17.
+
+Steps:
+1. Home shows both: a Dictation card and a Meetings card, You Spoke and Top Folder, Meetings on the year map; the Dictations page is the Dictation page, with Time Saved, Fixes, Your English and Where You Dictate
+2. Recent on Home is one list of dictations and meetings, with All, Dictations and Meetings, and no search
+3. Write: a page opened from the toolbar, with Proofread, Rewrite, Explain and the person's actions in its title row; Open in Write from a dictation and from selected turns
+4. The meetings list: people under each name, Unfiled, Select for several meetings, selected rows that touch drawn as one block, meetings dragged onto a folder, folders dragged into order
+5. A suggested folder for a meeting, from its calendar series, its people or its name, only ever suggested; Settings › Meetings can turn it off
+6. Your words correct meeting transcripts as they correct dictations
+
+Acceptance (step 1):
+- Home shows the stretch's words and time in meetings side by side, with the next call from Google Calendar
+- You Spoke and Top Folder follow the meetings of the stretch; a meeting counts once it ends
+- The year map counts minutes in meetings
+- The Dictation page shows its four tiles for the stretch chosen, over every transcript
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8 (DECISIONS.md, 2026-12-15). The iPhone half is in 0.4.16 (DECISIONS.md, 2026-12-16).

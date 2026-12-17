@@ -314,6 +314,42 @@ public protocol MeetingStore: Sendable {
     func saveMeetingFolder(_ folder: MeetingFolder) throws
     /// The folder's meetings stay, in no folder.
     func deleteMeetingFolder(id: UUID) throws
+    /// How long the person and everyone together talked in each meeting that has turns, for the window's numbers.
+    func talkByMeeting() throws -> [UUID: MeetingTalk]
+}
+
+extension MeetingStore {
+    /// Reads each meeting's turns. The database sums them in one query instead.
+    public func talkByMeeting() throws -> [UUID: MeetingTalk] {
+        var talk: [UUID: MeetingTalk] = [:]
+        for meeting in try meetings() {
+            let turns = try turns(ofMeeting: meeting.id)
+            if !turns.isEmpty { talk[meeting.id] = MeetingTalk.of(turns) }
+        }
+        return talk
+    }
+}
+
+/// How long the person, and everyone together, talked in a meeting: the length of the turns, so silence doesn't count,
+/// as talk time counts it.
+public struct MeetingTalk: Equatable, Sendable {
+    public var you: TimeInterval
+    public var all: TimeInterval
+
+    public init(you: TimeInterval, all: TimeInterval) {
+        self.you = you
+        self.all = all
+    }
+
+    public static func of(_ turns: [MeetingTurn]) -> MeetingTalk {
+        var talk = MeetingTalk(you: 0, all: 0)
+        for turn in turns {
+            let seconds = max(turn.end - turn.start, 0)
+            talk.all += seconds
+            if turn.speaker == .you { talk.you += seconds }
+        }
+        return talk
+    }
 }
 
 /// How loud each side of a recording is now, from 0 to 1.

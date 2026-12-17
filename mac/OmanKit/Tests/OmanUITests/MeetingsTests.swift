@@ -469,6 +469,32 @@ import Testing
         #expect(home.meetingsTitle == "All Meetings")
     }
 
+    @Test func homeCountsTheMeetingsAndReadsThemAgainWhenOneMoves() async throws {
+        let harness = MeetingHarness()
+        let start = Date().addingTimeInterval(-3 * 3_600)
+        let pricing = Meeting(title: "Pricing review", startedAt: start, endedAt: start.addingTimeInterval(1_800))
+        try harness.store.saveMeeting(pricing)
+        try harness.store.setTurns([
+            MeetingTurn(start: 0, end: 30, speaker: .you, text: "Shall we start?"),
+            MeetingTurn(start: 30, end: 120, speaker: .speaker(1), text: "Yes, the numbers first."),
+        ], ofMeeting: pricing.id)
+        let home = HomeViewModel(services: harness.services)
+        home.period = .all
+        home.reload()
+        #expect(home.summary.everMet)
+        #expect(home.summary.meetings.count == 1)
+        #expect(home.summary.meetings.seconds == 1_800)
+        #expect(home.summary.meetings.yourShare == 0.25)
+        #expect(home.summary.meetings.topFolder == nil)
+
+        // The open window reads Home's numbers again once a meeting moved into a folder.
+        home.isShown = true
+        let clients = try #require(home.newFolder(named: "Clients"))
+        home.moveMeeting(pricing.id, to: clients)
+        await home.readingSettled()
+        #expect(home.summary.meetings.topFolder == HomeSummary.TopFolder(name: "Clients", seconds: 1_800))
+    }
+
     @Test func searchFindsMeetingsByNameAppOrWhatWasSaid() async throws {
         let harness = MeetingHarness()
         let pricing = meeting("Pricing review", at: 5_000)

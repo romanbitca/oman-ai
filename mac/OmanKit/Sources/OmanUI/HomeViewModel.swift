@@ -17,7 +17,7 @@ public final class HomeViewModel {
         var title: String {
             switch self {
             case .home: "Home"
-            case .dictations: "Dictations"
+            case .dictations: "Dictation"
             case .meetings: "Meetings"
             }
         }
@@ -150,6 +150,8 @@ public final class HomeViewModel {
     /// The keys that proofread a selection and that dictate, as Settings shows them, for the tiles that invite.
     private(set) var proofreadKeys: String?
     private(set) var dictationKeys: String?
+    /// Whether `dictationKeys` is held while speaking, or pressed once to start and again to stop.
+    private(set) var dictationKeysAreHeld = true
     /// Transcripts shown in full.
     var expanded: Set<UUID> = []
     /// What is typed in the page's search field. The lists follow it once typing pauses.
@@ -198,6 +200,8 @@ public final class HomeViewModel {
         proofreadKeys = preferences.combo(for: .proofread)?.displayString
         dictationKeys = (preferences.dictationHoldKey ?? preferences.dictationLongKey)?.displayName
             ?? (preferences.combo(for: .dictateHold) ?? preferences.combo(for: .dictateLong))?.displayString
+        dictationKeysAreHeld = preferences.dictationHoldKey != nil
+            || (preferences.dictationLongKey == nil && preferences.combo(for: .dictateHold) != nil)
         meetingChat?.preferencesChanged()
     }
 
@@ -301,10 +305,13 @@ public final class HomeViewModel {
         reading?.cancel()
         let dictations = services.dictations
         let actions = services.actions
+        let meetings = services.meetings?.store
         let signpost = Signposts.begin(.windowRead)
         let read = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try HomeData.read(dictations: dictations, actions: actions, now: now, calendar: calendar) }
+                Result {
+                    try HomeData.read(dictations: dictations, actions: actions, meetings: meetings, now: now, calendar: calendar)
+                }
             }.value
             Signposts.end(.windowRead, signpost)
             guard !Task.isCancelled, let self else { return }
@@ -329,7 +336,10 @@ public final class HomeViewModel {
         reading = nil
         isStale = false
         do {
-            let data = try HomeData.read(dictations: services.dictations, actions: services.actions, now: now, calendar: calendar)
+            let data = try HomeData.read(
+                dictations: services.dictations, actions: services.actions, meetings: services.meetings?.store,
+                now: now, calendar: calendar
+            )
             show(data, now: now, calendar: calendar)
             try reloadMeetings()
             error = nil
@@ -352,9 +362,13 @@ public final class HomeViewModel {
 
     /// Data came from iCloud or a backup: the meetings are read again at once, the rest off the main thread.
     public func savedDataChanged() {
+        meetingsChanged()
+    }
+
+    /// A meeting ended, moved or went: Home's numbers are read again off the main thread, as after a dictation.
+    func meetingNumbersChanged() {
         isStale = true
         refresh()
-        meetingsChanged()
     }
 
     /// Puts what was read on show.
@@ -507,16 +521,23 @@ struct HomeData: Sendable {
     var transcripts: [SavedDictation] = []
     var summaries: [HomeSummary.Period: HomeSummary] = [:]
 
-    /// The transcripts kept, and every stretch's summary of everything counted.
+    /// The transcripts kept, and every stretch's summary of everything counted and of the meetings.
     static func read(
-        dictations: (any DictationStore)?, actions: (any ActionStore)?, now: Date, calendar: Calendar
+        dictations: (any DictationStore)?, actions: (any ActionStore)?, meetings: (any MeetingStore)? = nil,
+        now: Date, calendar: Calendar
     ) throws -> HomeData {
         let transcripts = try dictations?.savedDictations() ?? []
         let counts = try dictations?.dictationCounts(since: .distantPast) ?? []
         let written = try actions?.actions(since: .distantPast) ?? []
+        let met = try meetings?.meetings() ?? []
+        let folders = try meetings?.meetingFolders() ?? []
+        let talk = try meetings?.talkByMeeting() ?? [:]
         var summaries: [HomeSummary.Period: HomeSummary] = [:]
         for period in HomeSummary.Period.allCases {
-            summaries[period] = HomeSummary.make(counts: counts, actions: written, period: period, now: now, calendar: calendar)
+            summaries[period] = HomeSummary.make(
+                counts: counts, actions: written, meetings: met, talk: talk, folders: folders,
+                period: period, now: now, calendar: calendar
+            )
         }
         return HomeData(transcripts: transcripts, summaries: summaries)
     }

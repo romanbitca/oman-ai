@@ -104,6 +104,33 @@ import Testing
         let left = try database.writer.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM meeting_turns") }
         #expect(left == 0)
     }
+
+    @Test func talkIsSummedForEachMeetingAsItsTurnsAre() throws {
+        let database = try OmanDatabase.inMemory()
+        let pricing = meeting("Pricing review", at: 5_000)
+        let standUp = meeting("Stand-up", at: 1_000)
+        let silent = meeting("Nobody spoke", at: 9_000)
+        try database.saveMeeting(pricing)
+        try database.saveMeeting(standUp)
+        try database.saveMeeting(silent)
+        try database.setTurns([
+            MeetingTurn(start: 0, end: 30, speaker: .you, text: "Hello."),
+            MeetingTurn(start: 30, end: 120, speaker: .speaker(1), text: "Thanks."),
+            MeetingTurn(start: 120, end: 150, speaker: .you, text: "Forty seats."),
+            // A turn whose end came before its start counts for nothing, as talk time has it.
+            MeetingTurn(start: 160, end: 150, speaker: .others, text: "Odd."),
+        ], ofMeeting: pricing.id)
+        try database.setTurns([MeetingTurn(start: 1, end: 11, speaker: .others, text: "Morning.")], ofMeeting: standUp.id)
+
+        let talk = try database.talkByMeeting()
+        #expect(talk == [pricing.id: MeetingTalk(you: 60, all: 150), standUp.id: MeetingTalk(you: 0, all: 10)])
+        // The same as reading each meeting's turns.
+        let byTurns = try database.meetings().reduce(into: [UUID: MeetingTalk]()) { talk, meeting in
+            let turns = try database.turns(ofMeeting: meeting.id)
+            if !turns.isEmpty { talk[meeting.id] = MeetingTalk.of(turns) }
+        }
+        #expect(talk == byTurns)
+    }
 }
 
 @Suite struct MeetingChatStorageTests {

@@ -36,6 +36,7 @@ public final class SyncingMeetingStores: MeetingStore, MeetingChatStore, Meeting
     public func turns(ofMeeting id: UUID) throws -> [MeetingTurn] { try meetingStore.turns(ofMeeting: id) }
     public func meetingIDs(saying text: String) throws -> Set<UUID> { try meetingStore.meetingIDs(saying: text) }
     public func meetingFolders() throws -> [MeetingFolder] { try meetingStore.meetingFolders() }
+    public func talkByMeeting() throws -> [UUID: MeetingTalk] { try meetingStore.talkByMeeting() }
 
     public func saveMeeting(_ meeting: Meeting) throws {
         let before = try? meetingStore.meeting(id: meeting.id)

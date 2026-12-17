@@ -113,13 +113,14 @@ extension HomeViewModel {
         return recording
     }
 
-    /// Reads the meetings again after the recording changed one, without the rest of the window.
+    /// Reads the meetings again after the recording changed one, at once, and Home's numbers off the main thread.
     public func meetingsChanged() {
         do {
             try reloadMeetings()
         } catch {
             self.error = error.localizedDescription
         }
+        meetingNumbersChanged()
     }
 
     func reloadMeetings() throws {
@@ -232,7 +233,8 @@ extension HomeViewModel {
 
     // MARK: Changing meetings
 
-    /// Changes the meetings or their folders, then reads them again. The transcripts and the numbers stay as read.
+    /// Changes the meetings or their folders, then reads them again, and Home's numbers after them. The transcripts
+    /// stay as read.
     private func changeMeetings(_ body: () throws -> Void) {
         do {
             try body()

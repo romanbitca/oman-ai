@@ -6,8 +6,8 @@ import os
 import SwiftUI
 
 /// OmanAI's own window, opened from the menu bar icon's menu or by opening OmanAI again. Its pages, Home,
-/// Dictations and Meetings, are listed in a sidebar or as tabs in the toolbar, as chosen in Settings, and the toolbar
-/// records a meeting and opens Settings. Search is in each page, over what it lists.
+/// Dictation and Meetings, are listed in a sidebar or as tabs in the toolbar, as chosen in Settings, and the toolbar
+/// records a meeting and opens Settings. Search is in the Dictation and Meetings pages, over what they list.
 @MainActor
 public final class HomeWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
     private let model: HomeViewModel
@@ -222,16 +222,22 @@ public final class HomeWindowController: NSWindowController, NSToolbarDelegate, 
         model.openSettings()
     }
 
-    /// Keeps the toolbar in step with the page: Week, Month and All Time belong to Home, and in the sidebar layout
-    /// they are in the toolbar only while Home is on show.
+    /// Whether a page counts over a stretch of time, which Week, Month and All Time choose.
+    static func showsPeriod(_ page: HomeViewModel.Page) -> Bool {
+        page != .meetings
+    }
+
+    /// Keeps the toolbar in step with the page: Week, Month and All Time belong to Home and Dictation, and in the
+    /// sidebar layout they are in the toolbar only while one of those is on show.
     private func updateToolbar() {
         guard let toolbar = window?.toolbar else { return }
         if layout == .sidebar {
             let index = toolbar.items.firstIndex { $0.itemIdentifier == Self.periodItem }
-            if model.page == .home, index == nil,
+            let shows = Self.showsPeriod(model.page)
+            if shows, index == nil,
                let space = toolbar.items.firstIndex(where: { $0.itemIdentifier == .flexibleSpace }) {
                 toolbar.insertItem(withItemIdentifier: Self.periodItem, at: space + 1)
-            } else if model.page != .home, let index {
+            } else if !shows, let index {
                 toolbar.removeItem(at: index)
             }
         }

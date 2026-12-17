@@ -601,6 +601,28 @@ import Testing
         #expect(opened == 1)
     }
 
+    @Test func weekMonthAndAllTimeShowWithThePagesThatCountOverThem() throws {
+        #expect(HomeWindowController.showsPeriod(.home))
+        #expect(HomeWindowController.showsPeriod(.dictations))
+        #expect(!HomeWindowController.showsPeriod(.meetings))
+        #expect(HomeViewModel.Page.allCases.map(\.title) == ["Home", "Dictation", "Meetings"])
+
+        let harness = Harness()
+        let home = HomeViewModel(services: harness.services)
+        // Made, and never shown.
+        let controller = HomeWindowController(model: home)
+        let toolbar = try #require(controller.window?.toolbar)
+        home.page = .dictations
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
+        home.page = .meetings
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(!toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
+        home.page = .home
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(toolbar.items.contains { $0.itemIdentifier == HomeWindowController.periodItem })
+    }
+
     @Test func thePageKeepsItsWidthWhenTheSidebarComesAndGoes() throws {
         let harness = Harness()
         let home = HomeViewModel(services: harness.services)
@@ -638,7 +660,7 @@ import Testing
 
         // The row on show is highlighted.
         #expect(list.selectedRow == 0)
-        // Home, Dictations, the Meetings heading, then All Meetings.
+        // Home, Dictation, the Meetings heading, then All Meetings.
         list.selectRowIndexes([1], byExtendingSelection: false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         #expect(home.page == .dictations)

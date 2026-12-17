@@ -2,7 +2,8 @@ import Foundation
 import OmanCore
 
 /// What OmanAI's own window says about a stretch of time: what was dictated and fixed, how fast, how often, where,
-/// and how the person's writing goes. All of it from counts kept on this Mac, never from the words.
+/// how the person's writing goes, and the time spent in meetings. All of it from counts and meetings kept on this Mac,
+/// never from the words.
 struct HomeSummary: Equatable {
     enum Period: String, CaseIterable, Identifiable, Sendable {
         case week, month, all
@@ -14,6 +15,15 @@ struct HomeSummary: Equatable {
             case .week: "This week"
             case .month: "This month"
             case .all: "All time"
+            }
+        }
+
+        /// Home's title on the Mac.
+        var pageTitle: String {
+            switch self {
+            case .week: "This Week"
+            case .month: "This Month"
+            case .all: "All Time"
             }
         }
 
@@ -35,6 +45,9 @@ struct HomeSummary: Equatable {
         var words = 0
         var fixes = 0
         var seconds: TimeInterval = 0
+        /// The meetings that started in the step, and how long they ran.
+        var meetings = 0
+        var meetingSeconds: TimeInterval = 0
         var id: Date { start }
 
         /// Minutes typing the step's words would have taken beyond the time spent speaking them.
@@ -52,6 +65,8 @@ struct HomeSummary: Equatable {
         /// The seven days of this week, its first day first: whether OmanAI was used.
         var week: [Bool] = []
         var todayIndex = 0
+        /// The first day of the run that `days` counts.
+        var since: Date?
     }
 
     struct AppShare: Equatable, Identifiable {
@@ -86,6 +101,8 @@ struct HomeSummary: Equatable {
         var words = 0
         var fixes = 0
         var seconds: TimeInterval = 0
+        /// How long the meetings that started on the day ran.
+        var meetingSeconds: TimeInterval = 0
         var id: Date { date }
 
         /// Minutes typing the day's words would have taken beyond the time spent speaking them.
@@ -95,10 +112,35 @@ struct HomeSummary: Equatable {
     }
 
     enum MapMetric: String, CaseIterable, Identifiable, Sendable {
-        case words, fixes
+        case words, fixes, meetings
 
         var id: String { rawValue }
-        var title: String { self == .words ? "Words" : "Fixes" }
+
+        var title: String {
+            switch self {
+            case .words: "Words"
+            case .fixes: "Fixes"
+            case .meetings: "Meetings"
+            }
+        }
+    }
+
+    /// The stretch's meetings: how many, how long, how much of the talk was the person's, and the folder that took
+    /// most of the time. A meeting counts once it has ended, on the day it started.
+    struct Meetings: Equatable {
+        var count = 0
+        var seconds: TimeInterval = 0
+        /// The person's share of the talk in the stretch's meetings with a transcript, from 0 to 1. Nil when nobody
+        /// talked in them.
+        var yourShare: Double?
+        var topFolder: TopFolder?
+
+        var average: TimeInterval? { count > 0 ? seconds / Double(count) : nil }
+    }
+
+    struct TopFolder: Equatable {
+        let name: String
+        let seconds: TimeInterval
     }
 
     enum Hero: Equatable { case words, fixes, welcome }
@@ -129,8 +171,9 @@ struct HomeSummary: Equatable {
     var english: English?
     /// The year map: a week in each column, its first day first. The current week stops at today.
     var map: [[MapDay]] = []
-    /// The first day anything was counted. Squares before it are drawn empty: nothing is known of them.
+    /// The first day anything was counted or a meeting kept. Squares before it are drawn empty: nothing is known of them.
     var countedSince: Date?
+    var meetings = Meetings()
 
     /// Whether anything of the kind was ever counted, which decides the tiles, so they don't come and go with
     /// every quiet week.
@@ -138,6 +181,8 @@ struct HomeSummary: Equatable {
     var everFixed = false
     var everWrote = false
     var everMeasured = false
+    /// Whether a meeting was ever kept.
+    var everMet = false
 
     /// Words a minute while dictating, pauses included.
     var speed: Int? {
@@ -162,6 +207,11 @@ struct HomeSummary: Equatable {
         map.joined().reduce(0) { $0 + Self.value(of: $1, metric) }
     }
 
+    /// The time in meetings on the whole map.
+    var mapMeetingSeconds: TimeInterval {
+        map.joined().reduce(0) { $0 + $1.meetingSeconds }
+    }
+
     /// The most of any day on the map.
     func mapPeak(_ metric: MapMetric) -> Int {
         map.joined().map { Self.value(of: $0, metric) }.max() ?? 0
@@ -177,8 +227,13 @@ struct HomeSummary: Equatable {
         return min(mapLevels, 1 + Int(Double(value) / Double(peak) * (Double(mapLevels) - 0.001)))
     }
 
+    /// A day's words, fixes, or minutes in meetings.
     static func value(of day: MapDay, _ metric: MapMetric) -> Int {
-        metric == .words ? day.words : day.fixes
+        switch metric {
+        case .words: day.words
+        case .fixes: day.fixes
+        case .meetings: Int((day.meetingSeconds / 60).rounded())
+        }
     }
 
     var hero: Hero {
@@ -213,6 +268,9 @@ struct HomeSummary: Equatable {
     static func make(
         counts: [DictationCount],
         actions: [WritingAction],
+        meetings: [Meeting] = [],
+        talk: [UUID: MeetingTalk] = [:],
+        folders: [MeetingFolder] = [],
         period: Period,
         now: Date,
         calendar: Calendar
@@ -258,7 +316,14 @@ struct HomeSummary: Equatable {
             .map { AppShare(name: $0.key, count: $0.value.count) }
             .sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
 
-        let first = [counts.first?.date, actions.first?.date].compactMap { $0 }.min() ?? now
+        // A meeting being recorded counts once it ends.
+        let met = meetings.filter { $0.endedAt != nil }
+        summary.everMet = !met.isEmpty
+        let metInSpan = met.filter { within(span, $0.startedAt) }
+        summary.meetings = summarize(metInSpan, talk: talk, folders: folders, now: now)
+        let firstMeeting = met.map(\.startedAt).min()
+
+        let first = [counts.first?.date, actions.first?.date, firstMeeting].compactMap { $0 }.min() ?? now
         let (starts, length) = stepStarts(of: period, from: first, now: now, calendar: calendar)
         summary.stepLength = length
         summary.steps = starts.map { Step(start: $0) }
@@ -270,15 +335,55 @@ struct HomeSummary: Equatable {
         for action in fixed {
             if let index = index(of: action.date, in: starts) { summary.steps[index].fixes += 1 }
         }
+        for meeting in metInSpan {
+            guard let index = index(of: meeting.startedAt, in: starts) else { continue }
+            summary.steps[index].meetings += 1
+            summary.steps[index].meetingSeconds += meeting.duration(now: now)
+        }
         summary.todayStep = index(of: now, in: starts)
 
         summary.streak = streak(dates: counts.map(\.date) + actions.map(\.date), now: now, calendar: calendar)
-        summary.countedSince = [counts.first?.date, actions.first?.date].compactMap { $0 }.min().map(calendar.startOfDay(for:))
-        summary.map = map(counts: counts, fixed: actions.filter(\.applied), now: now, calendar: calendar)
+        summary.countedSince = [counts.first?.date, actions.first?.date, firstMeeting].compactMap { $0 }.min()
+            .map(calendar.startOfDay(for:))
+        summary.map = map(counts: counts, fixed: actions.filter(\.applied), met: met, now: now, calendar: calendar)
         return summary
     }
 
-    private static func map(counts: [DictationCount], fixed: [WritingAction], now: Date, calendar: Calendar) -> [[MapDay]] {
+    /// The meetings' numbers: their time, the person's share of the talk, and the folder that held most of the time.
+    /// Two folders that held as much go by name.
+    private static func summarize(
+        _ meetings: [Meeting], talk: [UUID: MeetingTalk], folders: [MeetingFolder], now: Date
+    ) -> Meetings {
+        var result = Meetings()
+        result.count = meetings.count
+        result.seconds = meetings.reduce(0) { $0 + $1.duration(now: now) }
+        let talked = meetings.compactMap { talk[$0.id] }
+        let all = talked.reduce(0) { $0 + $1.all }
+        if all > 0 { result.yourShare = talked.reduce(0) { $0 + $1.you } / all }
+
+        var names: [UUID: String] = [:]
+        for folder in folders { names[folder.id] = folder.name }
+        var byFolder: [UUID: TimeInterval] = [:]
+        for meeting in meetings {
+            guard let folder = meeting.folderID, names[folder] != nil else { continue }
+            byFolder[folder, default: 0] += meeting.duration(now: now)
+        }
+        let top = byFolder.max { first, second in
+            if first.value != second.value { return first.value < second.value }
+            let firstName = names[first.key] ?? ""
+            let secondName = names[second.key] ?? ""
+            if firstName != secondName { return firstName.localizedStandardCompare(secondName) == .orderedDescending }
+            return first.key.uuidString > second.key.uuidString
+        }
+        if let top, top.value > 0 {
+            result.topFolder = TopFolder(name: names[top.key] ?? "", seconds: top.value)
+        }
+        return result
+    }
+
+    private static func map(
+        counts: [DictationCount], fixed: [WritingAction], met: [Meeting], now: Date, calendar: Calendar
+    ) -> [[MapDay]] {
         guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start,
               let first = calendar.date(byAdding: .weekOfYear, value: -(mapWeekCount - 1), to: thisWeek)
         else { return [] }
@@ -294,6 +399,10 @@ struct HomeSummary: Equatable {
         for action in fixed {
             guard let index = index(of: action.date, in: starts) else { continue }
             days[index].fixes += 1
+        }
+        for meeting in met {
+            guard let index = index(of: meeting.startedAt, in: starts) else { continue }
+            days[index].meetingSeconds += meeting.duration(now: now)
         }
         return stride(from: 0, to: days.count, by: 7).map { Array(days[$0..<min($0 + 7, days.count)]) }
     }
@@ -387,6 +496,7 @@ struct HomeSummary: Equatable {
         var cursor = streak.includesToday ? today : day(-1, from: today)
         while let date = cursor, days.contains(date) {
             streak.days += 1
+            streak.since = date
             cursor = day(-1, from: date)
         }
 
@@ -533,10 +643,9 @@ enum HomeFormat {
         }
     }
 
-    /// What pointing at a step of the first tile's line says: when it was, and what it held.
-    static func lineStep(_ summary: HomeSummary, at index: Int, calendar: Calendar) -> (when: String, what: String) {
-        guard summary.steps.indices.contains(index) else { return ("", "") }
-        let step = summary.steps[index]
+    /// When a step of the line or the bars was: "Thu, 17 Dec", "Week of 7 Dec" or "Dec 2026".
+    static func stepWhen(_ summary: HomeSummary, at index: Int, calendar: Calendar) -> String {
+        guard summary.steps.indices.contains(index) else { return "" }
         var style: Date.FormatStyle
         switch summary.stepLength {
         case .day: style = .dateTime.weekday(.abbreviated).day().month(.abbreviated)
@@ -545,19 +654,185 @@ enum HomeFormat {
         }
         style.calendar = calendar
         style.timeZone = calendar.timeZone
-        let date = step.start.formatted(style)
-        let when = summary.stepLength == .week ? "Week of \(date)" : date
+        let date = summary.steps[index].start.formatted(style)
+        return summary.stepLength == .week ? "Week of \(date)" : date
+    }
+
+    /// Whether a step is a day of this week or month that hasn't come yet.
+    static func isToCome(_ summary: HomeSummary, at index: Int) -> Bool {
+        guard summary.stepLength == .day, let today = summary.todayStep else { return false }
+        return index > today
+    }
+
+    /// What pointing at a step of the first tile's line says: when it was, and what it held. The line counts fixes
+    /// where `countsFixes` says so, and by default where the first tile shows fixes.
+    static func lineStep(
+        _ summary: HomeSummary, at index: Int, calendar: Calendar, countsFixes: Bool? = nil
+    ) -> (when: String, what: String) {
+        guard summary.steps.indices.contains(index) else { return ("", "") }
+        let step = summary.steps[index]
+        let when = stepWhen(summary, at: index, calendar: calendar)
         // Days of this week or month that haven't come yet have nothing to say.
-        if summary.stepLength == .day, let today = summary.todayStep, index > today {
+        if isToCome(summary, at: index) {
             return (when, "Still to come")
         }
-        if summary.hero == .fixes {
+        if countsFixes ?? (summary.hero == .fixes) {
             guard step.fixes > 0 else { return (when, "No fixes") }
             return (when, step.fixes == 1 ? "1 fix" : "\(step.fixes.formatted()) fixes")
         }
         guard step.words > 0 else { return (when, index == summary.todayStep ? "No words yet" : "No words") }
         let words = step.words == 1 ? "1 word" : "\(step.words.formatted()) words"
         return (when, step.minutesSaved >= 1 ? "\(words) · \(step.minutesSaved.formatted()) min saved" : words)
+    }
+
+    /// What pointing at a bar of the Meetings card says: when it was, and its meetings.
+    static func meetingStep(_ summary: HomeSummary, at index: Int, calendar: Calendar) -> (when: String, what: String) {
+        guard summary.steps.indices.contains(index) else { return ("", "") }
+        let step = summary.steps[index]
+        let when = stepWhen(summary, at: index, calendar: calendar)
+        if isToCome(summary, at: index) { return (when, "Still to come") }
+        guard step.meetings > 0 else { return (when, "No meetings") }
+        return (when, "\(meetingCount(step.meetings)) · \(spoken(step.meetingSeconds))")
+    }
+
+    static func meetingCount(_ count: Int) -> String {
+        count == 1 ? "1 meeting" : "\(count.formatted()) meetings"
+    }
+
+    /// The Meetings card's figure as its numbers and their units: "5 h 44 min", "44 min" under an hour, "2 h".
+    static func durationParts(_ seconds: TimeInterval) -> [(value: String, unit: String)] {
+        let minutes = Int((seconds / 60).rounded())
+        guard minutes >= 60 else { return [(minutes.formatted(), "min")] }
+        let rest = minutes % 60
+        let hours = (minutes / 60).formatted()
+        return rest == 0 ? [(hours, "h")] : [(hours, "h"), (rest.formatted(), "min")]
+    }
+
+    /// Under the Meetings card's figure: "9 meetings · 38 min on average", or that there were none.
+    static func meetingsDetail(_ summary: HomeSummary) -> String {
+        let meetings = summary.meetings
+        guard meetings.count > 0, let average = meetings.average else {
+            guard summary.everMet else { return "No meetings recorded yet" }
+            return nothing("No meetings", in: summary.period)
+        }
+        guard meetings.count > 1 else { return "1 meeting" }
+        return "\(meetingCount(meetings.count)) · \(spoken(average)) on average"
+    }
+
+    /// "No meetings this week", "this month", or "yet" for all time.
+    static func nothing(_ what: String, in period: HomeSummary.Period) -> String {
+        switch period {
+        case .week: "\(what) this week"
+        case .month: "\(what) this month"
+        case .all: "\(what) yet"
+        }
+    }
+
+    /// Under the Dictation card's figure: "23 dictations · 11 min of speaking · 7 fixes".
+    static func dictationDetail(_ summary: HomeSummary) -> String {
+        var parts: [String] = []
+        if summary.dictations > 0 {
+            parts.append(dictations(summary.dictations))
+            parts.append("\(spoken(summary.seconds)) of speaking")
+        } else {
+            parts.append(nothing("Nothing dictated", in: summary.period))
+        }
+        let fixes = summary.fixes.total
+        if fixes > 0 { parts.append(fixes == 1 ? "1 fix" : "\(fixes.formatted()) fixes") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The kinds of fixes, as "4 proofread · 3 rewritten", or that none were put back.
+    static func fixesDetail(_ fixes: HomeSummary.Fixes, period: HomeSummary.Period) -> String {
+        let parts = [
+            fixes.proofread > 0 ? "\(fixes.proofread.formatted()) proofread" : nil,
+            fixes.rewritten > 0 ? "\(fixes.rewritten.formatted()) rewritten" : nil,
+            fixes.composed > 0 ? "\(fixes.composed.formatted()) composed" : nil,
+        ].compactMap { $0 }
+        return parts.isEmpty ? nothing("None put back", in: period) : parts.joined(separator: " · ")
+    }
+
+    /// Under the streak's days, longest first: since when it runs, or how to start or keep it.
+    static func streakNotes(_ streak: HomeSummary.Streak, calendar: Calendar) -> [String] {
+        guard streak.days > 0, let since = streak.since else { return ["Dictate or write today to start one", "Start today"] }
+        guard streak.includesToday else { return ["Dictate or write today to keep it", "Keep it going"] }
+        guard streak.days > 1 else { return ["Started today", "Day one"] }
+        var style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        let date = since.formatted(style)
+        return ["Every day since \(date)", "Since \(date)"]
+    }
+
+    /// Under the speed, longest first.
+    static func speedNotes(_ summary: HomeSummary) -> [String] {
+        guard summary.speed != nil else { return [nothing("Nothing dictated", in: summary.period), "Nothing yet"] }
+        guard let times = summary.timesFasterThanTyping else { return ["About as fast as typing", "As typing"] }
+        return ["\(HomeFormat.times(times)) faster than typing", "\(HomeFormat.times(times)) typing"]
+    }
+
+    /// The person's share of the talk, as "38%".
+    static func percent(_ share: Double) -> String {
+        "\(Int((share * 100).rounded()))%"
+    }
+
+    /// Under You Spoke, longest first.
+    static func youSpokeNotes(_ summary: HomeSummary) -> [String] {
+        guard summary.meetings.yourShare != nil else {
+            guard summary.meetings.count > 0 else { return [nothing("No meetings", in: summary.period), "No meetings"] }
+            return ["No transcript to count from", "No transcript"]
+        }
+        switch summary.period {
+        case .week: return ["In this week's meetings", "This week"]
+        case .month: return ["In this month's meetings", "This month"]
+        case .all: return ["In all your meetings", "All meetings"]
+        }
+    }
+
+    /// Under Top Folder, longest first.
+    static func topFolderNotes(_ summary: HomeSummary) -> [String] {
+        guard let top = summary.meetings.topFolder else {
+            guard summary.meetings.count > 0 else { return [nothing("No meetings", in: summary.period), "No meetings"] }
+            return [nothing("No meeting filed", in: summary.period), "None filed"]
+        }
+        return ["\(spoken(top.seconds)) of \(spoken(summary.meetings.seconds))", spoken(top.seconds)]
+    }
+
+    /// Under Where You Dictate, longest first: "11 of 23, then Claude 8".
+    static func appNotes(_ summary: HomeSummary) -> [String] {
+        guard let top = summary.apps.first else { return [nothing("Nothing", in: summary.period), "Nothing yet"] }
+        let total = summary.hero == .fixes ? summary.fixes.total : summary.dictations
+        let share = "\(top.count.formatted()) of \(max(total, top.count).formatted())"
+        guard summary.apps.count > 1 else { return [share] }
+        let next = summary.apps[1]
+        return ["\(share), then \(next.name) \(next.count.formatted())", share]
+    }
+
+    /// Under Your English, longest first: "Corrections, down from 3.1".
+    static func englishNotes(_ summary: HomeSummary) -> [String] {
+        guard let english = summary.english else {
+            guard summary.everMeasured else { return ["Proofread a text to see this", "Proofread to see it"] }
+            return [nothing("No proofread", in: summary.period), "None yet"]
+        }
+        guard let previous = english.previous else { return ["Corrections a proofread", "Corrections"] }
+        if abs(english.average - previous) < 0.05 { return ["Corrections, as before", "As before"] }
+        let way = english.average < previous ? "down" : "up"
+        return ["Corrections, \(way) from \(corrections(previous))", "\(way.capitalized) from \(corrections(previous))"]
+    }
+
+    /// The year map's total, as its figure and the words after it: "91.594 words" and "in the last 12 months".
+    static func mapTotal(_ summary: HomeSummary, metric: HomeSummary.MapMetric) -> (figure: String, rest: String) {
+        let rest = "in the last 12 months"
+        switch metric {
+        case .words:
+            let total = summary.mapTotal(.words)
+            return (total == 1 ? "1 word" : "\(total.formatted()) words", rest)
+        case .fixes:
+            let total = summary.mapTotal(.fixes)
+            return (total == 1 ? "1 fix" : "\(total.formatted()) fixes", rest)
+        case .meetings:
+            return (spoken(summary.mapMeetingSeconds), "in meetings " + rest)
+        }
     }
 
     /// What pointing at a day of the year map says.
@@ -575,6 +850,9 @@ enum HomeFormat {
         case .fixes:
             guard day.fixes > 0 else { return "No fixes · \(date)" }
             return "\(day.fixes == 1 ? "1 fix" : "\(day.fixes.formatted()) fixes") · \(date)"
+        case .meetings:
+            guard day.meetingSeconds > 0 else { return "No meetings · \(date)" }
+            return "\(spoken(day.meetingSeconds)) in meetings · \(date)"
         }
     }
 

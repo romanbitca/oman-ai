@@ -101,6 +101,26 @@ extension OmanDatabase: MeetingStore {
         }
     }
 
+    public func talkByMeeting() throws -> [UUID: MeetingTalk] {
+        try writer.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT meeting_id,
+                        SUM(CASE WHEN speaker = ? THEN MAX(end_seconds - start_seconds, 0) ELSE 0 END) AS you,
+                        SUM(MAX(end_seconds - start_seconds, 0)) AS everyone
+                    FROM meeting_turns GROUP BY meeting_id
+                    """,
+                arguments: [MeetingSpeaker.you.rawValue]
+            )
+            var talk: [UUID: MeetingTalk] = [:]
+            for row in rows {
+                talk[try Self.uuid(from: row["meeting_id"])] = MeetingTalk(you: row["you"], all: row["everyone"])
+            }
+            return talk
+        }
+    }
+
     public func meetingFolders() throws -> [MeetingFolder] {
         try writer.read { db in
             let rows = try Row.fetchAll(db, sql: "SELECT id, name, created_at FROM meeting_folders ORDER BY created_at, rowid")

@@ -7,6 +7,11 @@ struct HomeMapCard: View {
     let summary: HomeSummary
     @Binding var metric: HomeSummary.MapMetric
     let calendar: Calendar
+    /// What the map can count, as chips.
+    let metrics: [HomeSummary.MapMetric]
+    /// The Mac's form: "The Last 12 Months" over the map and the total under it, without the days' names. The
+    /// phone's puts the total over it, and when counting began under it.
+    let isLabelled: Bool
     @State private var hovered: Hovered?
 
     struct Hovered: Equatable {
@@ -15,16 +20,21 @@ struct HomeMapCard: View {
     }
 
     /// `pointingAt` starts with the pointer on a square, for drawing the card with its note showing.
-    init(summary: HomeSummary, metric: Binding<HomeSummary.MapMetric>, calendar: Calendar, pointingAt: Hovered? = nil) {
+    init(
+        summary: HomeSummary, metric: Binding<HomeSummary.MapMetric>, calendar: Calendar,
+        metrics: [HomeSummary.MapMetric] = [.words, .fixes], isLabelled: Bool = false, pointingAt: Hovered? = nil
+    ) {
         self.summary = summary
         _metric = metric
         self.calendar = calendar
+        self.metrics = metrics
+        self.isLabelled = isLabelled
         _hovered = State(initialValue: pointingAt)
     }
 
     /// A square's gap, as a share of the square and its gap together.
     private static let gapShare: CGFloat = 0.19
-    private static let labelsWidth: CGFloat = 30
+    private var labelsWidth: CGFloat { isLabelled ? 0 : 30 }
 
     private var weeks: Int { max(summary.map.count, 1) }
 
@@ -33,17 +43,14 @@ struct HomeMapCard: View {
 
     private func shades(_ metric: HomeSummary.MapMetric) -> [Color] {
         switch metric {
-        case .words: [HomePalette.off, HomePalette.map1, HomePalette.map2, HomePalette.map3, HomePalette.map4]
+        case .words, .meetings: [HomePalette.off, HomePalette.map1, HomePalette.map2, HomePalette.map3, HomePalette.map4]
         case .fixes: [HomePalette.off, HomePalette.fix1, HomePalette.fix2, HomePalette.fix3, HomePalette.fix4]
         }
     }
 
     private var title: String {
-        let total = summary.mapTotal(metric)
-        switch metric {
-        case .words: return "\(total == 1 ? "1 word" : "\(total.formatted()) words") in the last 12 months"
-        case .fixes: return "\(total == 1 ? "1 fix" : "\(total.formatted()) fixes") in the last 12 months"
-        }
+        let total = HomeFormat.mapTotal(summary, metric: metric)
+        return "\(total.figure) \(total.rest)"
     }
 
     private func isCounted(_ day: HomeSummary.MapDay) -> Bool {
@@ -80,13 +87,26 @@ struct HomeMapCard: View {
         let shape = RoundedRectangle(cornerRadius: HomeMetrics.tileRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(title).font(.system(size: 14.5, weight: .semibold)).contentTransition(.numericText())
+                if isLabelled {
+                    HomeLabel(symbol: "square.grid.2x2", title: "The Last 12 Months")
+                } else {
+                    Text(title).font(.system(size: 14.5, weight: .semibold)).contentTransition(.numericText())
+                }
                 Spacer(minLength: 8)
-                HomeChips(values: HomeSummary.MapMetric.allCases, selection: $metric, isSmall: true) { $0.title }
+                HomeChips(values: metrics, selection: $metric, isSmall: true) { $0.title }
             }
             grid.padding(.top, 10)
             HStack(spacing: 3) {
-                if let since = summary.countedSince {
+                if isLabelled {
+                    let total = HomeFormat.mapTotal(summary, metric: metric)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(total.figure).fontWeight(.semibold).foregroundStyle(HomePalette.ink)
+                            .contentTransition(.numericText())
+                        Text(total.rest)
+                    }
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                } else if let since = summary.countedSince {
                     Text("Counted since \(since.formatted(sinceStyle))")
                 }
                 Spacer(minLength: 8)
@@ -98,8 +118,8 @@ struct HomeMapCard: View {
             }
             .font(.system(size: 11))
             .foregroundStyle(HomePalette.soft)
-            .padding(.leading, Self.labelsWidth)
-            .padding(.top, 9)
+            .padding(.leading, labelsWidth)
+            .padding(.top, isLabelled ? 12 : 9)
         }
         .padding(.horizontal, 18)
         .padding(.top, 16)
@@ -131,7 +151,8 @@ struct HomeMapCard: View {
                         .position(x: 12, y: 16 + step * (CGFloat(weekday.row) + 0.5 - Self.gapShare / 2))
                 }
             }
-            .frame(width: Self.labelsWidth)
+            .frame(width: labelsWidth)
+            .opacity(isLabelled ? 0 : 1)
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {

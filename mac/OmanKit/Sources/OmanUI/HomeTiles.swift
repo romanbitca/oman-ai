@@ -49,6 +49,9 @@ struct HomeVoice: View {
     let values: [Int]
     let nowIndex: Int?
     let labels: [(step: Int, text: String, isNow: Bool)]
+    /// Whether the line runs on to the tile's edges, as on a phone, or starts and stops at its steps, as in a card's
+    /// margins on the Mac.
+    let reachesEdges: Bool
     /// What a step says while the pointer is on it: when it was, and what it held.
     let tip: (Int) -> (when: String, what: String)
     @State private var hovered: Int?
@@ -63,12 +66,13 @@ struct HomeVoice: View {
 
     /// `pointingAt` starts with the pointer on a step, for drawing the line with its note showing.
     init(
-        values: [Int], nowIndex: Int?, labels: [(step: Int, text: String, isNow: Bool)], pointingAt: Int? = nil,
-        tip: @escaping (Int) -> (when: String, what: String)
+        values: [Int], nowIndex: Int?, labels: [(step: Int, text: String, isNow: Bool)], reachesEdges: Bool = true,
+        pointingAt: Int? = nil, tip: @escaping (Int) -> (when: String, what: String)
     ) {
         self.values = values
         self.nowIndex = nowIndex
         self.labels = labels
+        self.reachesEdges = reachesEdges
         self.tip = tip
         _hovered = State(initialValue: pointingAt)
     }
@@ -82,11 +86,13 @@ struct HomeVoice: View {
         }
     }
 
-    /// Through `points`, from the tile's left edge, and on to its right edge only when `reachesEnd`.
+    /// Through `points`, from the tile's left edge, and on to its right edge only when `reachesEnd`; from the first
+    /// point to the last where the line doesn't reach the edges.
     private func curve(_ points: [CGPoint], width: CGFloat, reachesEnd: Bool) -> Path {
         var path = Path()
         guard let first = points.first, let last = points.last else { return path }
-        let all = [CGPoint(x: 0, y: first.y)] + points + (reachesEnd ? [CGPoint(x: width, y: last.y)] : [])
+        let all = (reachesEdges ? [CGPoint(x: 0, y: first.y)] : []) + points
+            + (reachesEnd && reachesEdges ? [CGPoint(x: width, y: last.y)] : [])
         path.move(to: all[0])
         for (from, to) in zip(all, all.dropFirst()) {
             let middle = (from.x + to.x) / 2
@@ -103,13 +109,14 @@ struct HomeVoice: View {
             let drawn = nowIndex.map { Array(points.prefix($0 + 1)) } ?? points
             let reachesEnd = drawn.count == points.count
             let line = curve(drawn, width: width, reachesEnd: reachesEnd)
-            let lineEnd = reachesEnd ? width : (drawn.last?.x ?? 0)
+            let lineEnd = reachesEnd && reachesEdges ? width : (drawn.last?.x ?? 0)
+            let lineStart = reachesEdges ? 0 : (drawn.first?.x ?? 0)
             ZStack(alignment: .topLeading) {
                 Group {
                     Path { path in
                         path.addPath(line)
                         path.addLine(to: CGPoint(x: lineEnd, y: Self.lineHeight))
-                        path.addLine(to: CGPoint(x: 0, y: Self.lineHeight))
+                        path.addLine(to: CGPoint(x: lineStart, y: Self.lineHeight))
                         path.closeSubpath()
                     }
                     .fill(LinearGradient(colors: [HomePalette.accent.opacity(0.14), HomePalette.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
@@ -117,7 +124,7 @@ struct HomeVoice: View {
 
                     Path { path in
                         path.move(to: CGPoint(x: 0, y: Self.lineHeight))
-                        path.addLine(to: CGPoint(x: lineEnd, y: Self.lineHeight))
+                        path.addLine(to: CGPoint(x: reachesEnd ? width : lineEnd, y: Self.lineHeight))
                     }
                     .stroke(HomePalette.line, lineWidth: 1)
                     if !reachesEnd {
