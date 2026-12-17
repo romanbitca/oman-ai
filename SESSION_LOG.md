@@ -4,6 +4,16 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-17 — 0.4.20: Recent lists dictations and meetings together (W30 step 2)
+
+- Branch `claude/project-thread-pf7r9j`, from `main` at b93ffd2 (0.4.19)
+- Home's Recent is one list of dictations and meetings, newest first, with All, Dictations and Meetings and no search. A meeting's row says how long it ran and who was there and shows its folder; a click opens it. Every row keeps a place for Copy. The Mac's Dictation page uses the same rows. Settings › General › Dictations shown is Shown in Recent
+- New: `MeetingPeopleStore.peopleByMeeting()` and `MeetingStore.speakerNamesByMeeting()`, every meeting's invited people and named speakers in one query each
+- 0.4.19's release ran four times: GitHub had no macOS runner twice, then three clipboard tests timed out while its machine stalled for about 7 seconds (KNOWN_ISSUES.md, 2026-12-17). Their wait limit is 15 s now
+- Checked on the maintainer's Mac in one round: 1,091 tests pass, the Mac and iPhone apps build, and 15 pictures drawn off screen with invented data show one line per row at 900 and 700 points, the people and folders on meeting rows, Copy in the same place on every row with nothing moving, the three empty texts, and Dark Mode. The folder chips share the row's baseline, so they sit about 1 point lower than the badges, which are centred on the line
+
+---
+
 ## 2026-12-17 — 0.4.19: Home shows dictation and meetings together (W30 step 1)
 
 - Branch `claude/project-thread-pf7r9j`, from `main` at 0c72442 (0.4.18)
