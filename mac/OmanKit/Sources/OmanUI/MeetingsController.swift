@@ -122,6 +122,12 @@ public final class MeetingsController {
 
     public var isRecording: Bool { recording != nil }
 
+    /// The name of the meeting being recorded, as it is saved now: a call's, its event's, or the person's.
+    public var recordingTitle: String? {
+        guard let recording, let meeting = try? parts?.store.meeting(id: recording.id) else { return nil }
+        return meeting.title
+    }
+
     private var preferences: AppPreferences {
         (try? services.settings.preferences()) ?? AppPreferences()
     }
@@ -140,6 +146,7 @@ public final class MeetingsController {
         nameRecentMeetings()
         guard let parts, parts.recorder.canRecord else { return }
         parts.watcher?.onChange = { [weak self] call in self?.callChanged(call) }
+        parts.watcher?.clues = { [weak self] in self?.browserClues() ?? BrowserCallClues() }
         parts.watcher?.start()
         finishLeftovers()
     }
@@ -159,43 +166,66 @@ public final class MeetingsController {
         }
         callEndTask?.cancel()
         callEndTask = nil
-        let isNew = call?.app != found.app
+        let previous = call
+        // The same call, said again with more: its app's sound is the same.
+        let isSame = previous?.soundSources == found.soundSources
         call = found
-        if let recording, let recorded = recording.call, recorded.app == found.app {
-            nameRecording(after: found)
+        if let recording, let recorded = recording.call, recorded.soundSources == found.soundSources {
+            refineRecording(with: found)
             return
         }
         if recording != nil, recording?.call == nil {
             adopt(found)
             return
         }
-        if case .offer = card { show(.offer(found)) }
-        guard isNew, recording == nil else { return }
-        switch preferences.meetingCallStart {
-        case .ask:
-            show(.offer(found))
-        case .recordRightAway:
+        var isOffered = false
+        if case .offer = card { isOffered = true }
+        if isOffered { show(.offer(found)) }
+        guard recording == nil else { return }
+        let start = preferences.meetingCallStart
+        if !isSame {
+            switch start {
+            case .ask:
+                show(.offer(found))
+            case .recordRightAway:
+                // A call only the microphone told of is offered: it may be no call at all.
+                if found.evidence.isSure { record(found, startedByItself: true) } else { show(.offer(found)) }
+            case .doNothing:
+                break
+            }
+        } else if isOffered, start == .recordRightAway, found.evidence.isSure, previous?.evidence.isSure == false {
+            // Offered while only the microphone told of it, and now something says it is a call.
             record(found, startedByItself: true)
-        case .doNothing:
-            break
         }
     }
 
-    /// A call's name, found once its window shows it, replaces the name the recording started with.
-    private func nameRecording(after found: DetectedCall) {
-        guard var active = recording, let title = found.title, active.call?.title == nil else { return }
+    /// A surer or fuller word on the call being recorded, from its app's sound, says its app, and names it while it
+    /// still has the name OmanAI gave it: an untitled call's, or the name the call had.
+    private func refineRecording(with found: DetectedCall) {
+        guard var active = recording, let recorded = active.call, found != recorded else { return }
         let untitled = active.app.untitledCall
+        let given = Set([untitled, recorded.title].compactMap { $0 })
         active.call = found
+        active.app = found.app
         recording = active
         change(active.id) { meeting in
-            if meeting.title == untitled { meeting.title = title }
+            meeting.app = found.app
+            if let title = found.title, given.contains(meeting.title) {
+                meeting.title = title
+            } else if meeting.title == untitled {
+                meeting.title = found.app.untitledCall
+            }
+        }
+        if found.app != recorded.app || found.title != recorded.title {
+            nameFromCalendar(active.id, windowTitle: found.title)
         }
     }
 
     /// A recording started before OmanAI noticed the call, or with no call going on, takes the call found while it
-    /// runs: it is named after the call, unless it has a name, and stops when the call ends.
+    /// runs: it is named after the call, unless it has a name, and stops when the call ends. A call only the
+    /// microphone told of isn't taken: an in-person meeting recorded by hand doesn't stop because a browser listened.
     private func adopt(_ found: DetectedCall) {
-        guard var active = recording, active.call == nil else { return }
+        guard var active = recording, active.call == nil, found.evidence.isSure else { return }
         let untitled = active.app.untitledCall
         active.app = found.app
         active.call = found
@@ -205,6 +235,12 @@ public final class MeetingsController {
             if meeting.title == untitled { meeting.title = found.title ?? found.app.untitledCall }
         }
         nameFromCalendar(active.id, windowTitle: found.title)
+    }
+
+    /// What tells a browser's call apart when none of its windows names one: the Meet pages OmanAI's extension heard
+    /// from, and the calendar's calls.
+    private func browserClues() -> BrowserCallClues {
+        BrowserCallClues(meetCodes: parts?.shares?.meetingCodes(now: now()) ?? [], events: calendar?.upcoming ?? [])
     }
 
     private func callEnded() async {

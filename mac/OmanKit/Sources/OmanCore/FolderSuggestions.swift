@@ -68,7 +68,8 @@ public enum FolderSuggestions {
         let unfiled = meetings.filter {
             $0.folderID.map(folderIDs.contains) != true && !skipping.contains($0.id) && $0.state != .recording
         }
-        guard !filed.isEmpty, !unfiled.isEmpty else { return [:] }
+        // A folder with no meetings yet can still be named in a meeting's title.
+        guard !folders.isEmpty, !unfiled.isEmpty else { return [:] }
         let index = Index(
             filed: filed, folders: folders, invited: invited, speakers: speakers,
             ownDomain: ownEmail.flatMap(domain(of:))
@@ -104,6 +105,12 @@ public enum FolderSuggestions {
     /// The words of a title that can say which folder it belongs in.
     static func telling(_ words: [String]) -> Set<String> {
         Set(words.filter { $0.count >= 3 && !commonWords.contains($0) })
+    }
+
+    /// Whether a meeting still has the name OmanAI gave it for want of one, such as "Safari call" for a call in a
+    /// browser that nothing named.
+    static func isUntitled(_ meeting: Meeting) -> Bool {
+        meeting.title == (meeting.app ?? .mac).untitledCall
     }
 
     /// The names OmanAI gives a call it couldn't name, which say nothing of what it was.
@@ -170,6 +177,7 @@ public enum FolderSuggestions {
                 peopleCount[meeting.id] = people.count
                 for key in union { byKey[key, default: []].append(meeting.id) }
                 for domain in companies(of: meeting.id) { byDomain[domain, default: []].append(meeting.id) }
+                guard !FolderSuggestions.isUntitled(meeting) else { continue }
                 let words = FolderSuggestions.words(of: meeting.title)
                 let title = words.joined(separator: " ")
                 if !title.isEmpty, !FolderSuggestions.untitled.contains(title) {
@@ -227,7 +235,8 @@ public enum FolderSuggestions {
         private func byName(_ meeting: Meeting) -> FolderSuggestion? {
             let words = FolderSuggestions.words(of: meeting.title)
             let title = words.joined(separator: " ")
-            guard !title.isEmpty, !FolderSuggestions.untitled.contains(title) else { return nil }
+            guard !title.isEmpty, !FolderSuggestions.untitled.contains(title), !FolderSuggestions.isUntitled(meeting)
+            else { return nil }
             if let winner = clearWinner(byTitle[title] ?? []) {
                 return FolderSuggestion(folderID: winner.folder, reason: .name(count: winner.count))
             }

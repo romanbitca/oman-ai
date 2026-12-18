@@ -2,26 +2,48 @@
 import OmanCore
 import SwiftUI
 
-/// "Move to Clients" where a meeting's folder would show, for a meeting in none: one click puts it in the folder
-/// suggested for it.
-struct MeetingSuggestionChip: View {
+/// The folder offered to a meeting in no folder: one suggested from the meetings in folders, or one to make.
+struct FolderOffer: Equatable {
     let folderName: String
-    /// Why, as the pointer's help: "Same people as 6 meetings in Clients".
+    /// Why: "Same people as 6 meetings in Clients", "Repeats in your calendar".
     let reason: String
+    /// The folder isn't made yet: a click makes it.
+    let isNew: Bool
+    /// What a click on a folder to make does: "Makes the folder “Stand-up” and moves 3 meetings into it."
+    var action: String?
+
+    /// "Move to Clients", or "New Folder “Stand-up”".
+    var title: String {
+        isNew ? "New Folder “\(folderName)”" : "Move to \(folderName)"
+    }
+
+    /// The pointer's help.
+    var help: String {
+        isNew ? "\(reason). \(action ?? "Click to make it.")" : "\(reason). Click to move it there."
+    }
+}
+
+/// "Move to Clients" where a meeting's folder would show, for a meeting in none: one click puts it in the folder
+/// suggested for it. Or "New Folder “Stand-up”", which makes the folder proposed for it and moves it in.
+struct MeetingSuggestionChip: View {
+    let offer: FolderOffer
     let file: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: file) {
             HStack(spacing: 4) {
-                Image(systemName: "folder").font(.system(size: 10.5, weight: .semibold))
-                Text("Move to \(folderName)").lineLimit(1)
+                Image(systemName: offer.isNew ? "folder.badge.plus" : "folder")
+                    .font(.system(size: 10.5, weight: .semibold))
+                // A long name ends in "…", so the row keeps its room.
+                CappedWidth(maxWidth: 190) {
+                    Text(offer.title).lineLimit(1)
+                }
             }
             .font(.system(size: 12.5, weight: .semibold))
             .foregroundStyle(HomePalette.accent)
             .padding(.horizontal, 8)
             .frame(height: 22)
-            .frame(maxWidth: 200)
             .fixedSize()
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -31,9 +53,9 @@ struct MeetingSuggestionChip: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help("\(reason). Click to move it there.")
-        .accessibilityLabel("Move to \(folderName)")
-        .accessibilityHint(reason)
+        .help(offer.help)
+        .accessibilityLabel(offer.title)
+        .accessibilityHint(offer.isNew ? offer.help : offer.reason)
     }
 }
 

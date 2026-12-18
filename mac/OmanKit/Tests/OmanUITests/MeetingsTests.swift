@@ -762,6 +762,49 @@ import Testing
         #expect(home.fileableMeetings.isEmpty)
     }
 
+    /// On 18 December 2026 the maintainer asked for a folder to be proposed, with a name, when none fits: for a
+    /// repeating calendar meeting such as a developer stand-up, or for a project.
+    @Test func aMeetingNoFolderFitsIsOfferedANewFolderThatOneClickMakes() throws {
+        let harness = MeetingHarness()
+        var standUps = [meeting("Developer Stand-up", at: 1_000, app: .meet), meeting("Developer Stand-up", at: 90_000, app: .meet)]
+        for index in standUps.indices { standUps[index].calendarSeries = "standup" }
+        let atlas = [meeting("Project Atlas kick-off", at: 2_000), meeting("Pricing for Project Atlas", at: 3_000)]
+        let lone = meeting("Dentist", at: 4_000)
+        for item in standUps + atlas + [lone] { try harness.store.saveMeeting(item) }
+        let home = HomeViewModel(services: harness.services)
+        home.reload()
+        #expect(home.folderSuggestions.isEmpty)
+        let offer = try #require(home.folderOffer(for: standUps[0].id))
+        #expect(offer == FolderOffer(
+            folderName: "Developer Stand-up", reason: "Repeats in your calendar, 2 meetings so far", isNew: true,
+            action: "Makes the folder “Developer Stand-up” and moves 2 meetings into it."
+        ))
+        #expect(offer.title == "New Folder “Developer Stand-up”")
+        #expect(home.folderOffer(for: atlas[0].id)?.folderName == "Project Atlas")
+        #expect(home.folderOffer(for: lone.id) == nil)
+
+        home.fileSuggested(standUps[1].id)
+        let folder = try #require(home.folders.first { $0.name == "Developer Stand-up" })
+        #expect(home.meetings.filter { $0.folderID == folder.id }.count == 2)
+        // The stand-up's next time is offered the folder now made.
+        var next = meeting("Developer Stand-up", at: 180_000, app: .meet)
+        next.calendarSeries = "standup"
+        try harness.store.saveMeeting(next)
+        home.meetingsChanged()
+        #expect(home.folderOffer(for: next.id) == FolderOffer(
+            folderName: "Developer Stand-up", reason: "Same calendar series as 2 meetings in Developer Stand-up", isNew: false
+        ))
+
+        // Unfiled counts the folders to make in File Suggested, which makes them.
+        home.showMeetings(.unfiled)
+        #expect(Set(home.fileableMeetings) == Set([next.id] + atlas.map(\.id)))
+        home.fileAllShown()
+        let project = try #require(home.folders.first { $0.name == "Project Atlas" })
+        #expect(home.meetings.filter { $0.folderID == project.id }.count == 2)
+        #expect(home.meetings.first { $0.id == next.id }?.folderID == folder.id)
+        #expect(home.shownMeetings.map(\.title) == ["Dentist"])
+    }
+
     @Test func searchShowsTheTurnWithTheWordsAndKeepsOnlyListedMeetingsSelected() async throws {
         let harness = MeetingHarness()
         let pricing = meeting("Pricing review", at: 5_000)

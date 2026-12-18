@@ -134,7 +134,7 @@ struct MeetingsSettingsView: View {
     private var callStartDetail: String {
         switch model.preferences.meetingCallStart {
         case .ask: "A small window in the corner offers to record."
-        case .recordRightAway: "Recording starts by itself. A small window says so."
+        case .recordRightAway: "Recording starts by itself. A browser call OmanAI can't name is offered first."
         case .doNothing: "Record from the panel or OmanAI's window when you want to."
         }
     }
@@ -260,8 +260,8 @@ struct MeetingsSettingsView: View {
         Section {
             Toggle(isOn: model.preference(\.meetingSuggestsFolders)) {
                 Text("Suggest folders")
-                Text("For a meeting in no folder, from your earlier meetings: the same calendar series, the same "
-                    + "people or company, or a similar name.")
+                Text("For a meeting in no folder: the folder its calendar series, people or name points to, or a "
+                    + "new one for a repeating meeting or a project.")
             }
         } header: {
             Text("Folders")

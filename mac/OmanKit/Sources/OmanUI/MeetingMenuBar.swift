@@ -115,20 +115,22 @@ public enum MeetingMenuBar {
         }
     }
 
-    /// The item's help tag: the whole name of the next call with its times and app, as a name may be cut short.
-    public static func help(of label: Label) -> String? {
+    /// The item's help tag: the whole name of the next call with its times and app, as a name may be cut short, or
+    /// the name of the meeting being recorded.
+    public static func help(of label: Label, recording title: String? = nil) -> String? {
         switch label {
         case .hidden: nil
         case .symbolOnly: "Meetings"
         case .noMeetings: "No more meetings today"
         case .next(let event, _, _):
             MeetingsComingUp.title(event) + ", " + MeetingsComingUp.times(event) + " · " + MeetingsComingUp.appName(event)
-        case .recording: "Recording a meeting"
+        case .recording: title.map { "Recording “\($0)”" } ?? "Recording a meeting"
         }
     }
 
-    /// What VoiceOver says for the item. The next call's name is said with Time Only too.
-    public static func spoken(_ label: Label) -> String {
+    /// What VoiceOver says for the item. The next call's name is said with Time Only too, and the name of the
+    /// meeting being recorded.
+    public static func spoken(_ label: Label, recording title: String? = nil) -> String {
         switch label {
         case .hidden: return ""
         case .symbolOnly: return "Meetings"
@@ -141,8 +143,39 @@ public enum MeetingMenuBar {
             }
             return "Next meeting: \(MeetingsComingUp.title(event)), \(time)"
         case .recording(let clock, _):
-            return "Recording a meeting, \(clock)"
+            return title.map { "Recording \($0), \(clock)" } ?? "Recording a meeting, \(clock)"
         }
+    }
+
+    /// The meeting being recorded, first in the item's menu: its name, and under it its app and since when.
+    public struct RecordingRow: Equatable, Sendable {
+        /// "Developer stand-up".
+        public let title: String
+        /// "Google Meet · since 10:01 · 3 min".
+        public let detail: String
+        /// What clicking it does.
+        public let help: String
+    }
+
+    public static func recordingRow(
+        title: String,
+        app: MeetingApp?,
+        since: Date,
+        now: Date,
+        timeStyle: Date.FormatStyle = Date.FormatStyle(date: .omitted, time: .shortened)
+    ) -> RecordingRow {
+        let shown = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var parts: [String] = []
+        // A recording of the whole Mac has no app to name.
+        if let app, app != .mac { parts.append(app.name) }
+        parts.append("since " + since.formatted(timeStyle))
+        let minutes = Int(max(now.timeIntervalSince(since), 0) / 60)
+        parts.append(minutes < 1 ? "under a minute" : "\(minutes) min")
+        return RecordingRow(
+            title: shown.isEmpty ? "No title" : shown,
+            detail: parts.joined(separator: " · "),
+            help: "Open this meeting in OmanAI"
+        )
     }
 
     /// Where a label goes, by the room the menu bar leaves the item.

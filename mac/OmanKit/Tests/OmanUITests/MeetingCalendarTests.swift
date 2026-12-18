@@ -176,7 +176,10 @@ private func event(
         #expect(controller.problem == CalendarProblem.eventsNotAllowed.localizedDescription)
     }
 
-    @Test func comingUpIsReadFromTheChosenCalendarsAtMostEveryFewMinutes() async throws {
+    /// On 18 December 2026 the maintainer cancelled a call 10 to 20 minutes before it and still saw it in OmanAI:
+    /// the calls were read again only every 5 minutes. Now the calendar is asked every minute whether anything
+    /// changed, which fetches next to nothing, and read again when something did.
+    @Test func comingUpIsCheckedForChangesEveryMinuteAndReadAgainWhenOneChanged() async throws {
         let harness = MeetingHarness()
         try harness.setPreferences { $0.meetingCalendars = ["work@group.calendar.google.com"] }
         let calendar = signedIn(harness)
@@ -187,11 +190,48 @@ private func event(
         await controller.readComingUp()
         await controller.readComingUp()
         #expect(calendar.current.reads == [["work@group.calendar.google.com"]])
-        clock = clock.addingTimeInterval(5 * 60 + 1)
+        #expect(calendar.current.checks.isEmpty)
+
+        clock = clock.addingTimeInterval(61)
         await controller.readComingUp()
+        await controller.readComingUp()
+        // From a little before the reading, in case the Mac's clock runs ahead.
+        #expect(calendar.current.checks == [four.addingTimeInterval(-30)])
+        #expect(calendar.current.reads.count == 1)
+
+        calendar.update { $0.changedAt = clock }
+        clock = clock.addingTimeInterval(61)
+        await controller.readComingUp()
+        #expect(calendar.current.checks.count == 2)
         #expect(calendar.current.reads.count == 2)
-        await controller.readComingUp(force: true)
+
+        // Unchanged for half an hour, they are read anyway: the week ahead moves on.
+        clock = clock.addingTimeInterval(30 * 60)
+        await controller.readComingUp()
+        #expect(calendar.current.checks.count == 2)
         #expect(calendar.current.reads.count == 3)
+        await controller.readComingUp(force: true)
+        #expect(calendar.current.reads.count == 4)
+    }
+
+    @Test func aCancelledCallGoesFromComingUpWithinAMinute() async throws {
+        let harness = MeetingHarness()
+        let standUp = event("standup", "Stand-up", from: 15, to: 30, at: four, link: meetLink)
+        let calendar = signedIn(harness, events: [standUp, event("review", "Design review", from: 90, to: 120, at: four, link: meetLink)])
+        let controller = try #require(harness.makeController().calendar)
+        var clock = four
+        controller.now = { clock }
+        await controller.readComingUp()
+        #expect(controller.comingUp(at: clock).map(\.title) == ["Stand-up", "Design review"])
+
+        clock = clock.addingTimeInterval(20)
+        calendar.update { state in
+            state.events.removeAll { $0.id == "standup" }
+            state.changedAt = clock
+        }
+        clock = clock.addingTimeInterval(41)
+        await controller.readComingUp()
+        #expect(controller.comingUp(at: clock).map(\.title) == ["Design review"])
     }
 
     @Test func aSignInGoogleEndedShowsAsSignedOut() async throws {

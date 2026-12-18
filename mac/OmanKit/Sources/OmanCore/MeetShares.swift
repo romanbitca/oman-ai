@@ -38,6 +38,13 @@ public protocol MeetShareSource: Sendable {
     /// Asks the extension for pictures of the person's own share while recording, or stops asking and deletes any
     /// kept.
     func setWantsFrames(_ wants: Bool, now: Date)
+    /// The codes of the Meet calls whose pages said something lately, newest first: a call's page says something
+    /// every few seconds.
+    func meetingCodes(now: Date) -> [String]
+}
+
+extension MeetShareSource {
+    public func meetingCodes(now: Date) -> [String] { [] }
 }
 
 /// The extension's word on shares, in files beside its speech: each Meet tab's share, the newest picture of the
@@ -144,6 +151,15 @@ public struct MeetShareLog: MeetShareSource {
     public func share(now: Date) -> MeetShare? {
         let current = tabs().values.filter { abs(now.timeIntervalSince($0.at)) < Self.fresh }
         return current.compactMap(\.share).max { $0.weight < $1.weight }
+    }
+
+    public func meetingCodes(now: Date) -> [String] {
+        let current = tabs().values.filter { abs(now.timeIntervalSince($0.at)) < Self.fresh }
+        var codes: [String] = []
+        for tab in current.sorted(by: { $0.at > $1.at }) {
+            if let code = tab.meeting, !code.isEmpty, !codes.contains(code) { codes.append(code) }
+        }
+        return codes
     }
 
     public func ownShareFrame(after date: Date?, now: Date) -> (jpeg: Data, at: Date)? {

@@ -214,6 +214,7 @@ final class FakeMeetingRecorder: MeetingRecording {
 @MainActor
 final class FakeCallWatcher: CallWatching {
     var onChange: (@MainActor (DetectedCall?) -> Void)?
+    var clues: (@MainActor () -> BrowserCallClues)?
     private(set) var isWatching = false
 
     func start() { isWatching = true }
@@ -358,6 +359,10 @@ final class FakeCalendar: CalendarProviding, @unchecked Sendable {
         /// The calendars each reading of events asked for.
         var reads: [[String]] = []
         var signOuts = 0
+        /// When an event last changed.
+        var changedAt: Date?
+        /// The times each check for changes asked from.
+        var checks: [Date] = []
     }
 
     private let lock = NSLock()
@@ -398,6 +403,14 @@ final class FakeCalendar: CalendarProviding, @unchecked Sendable {
             state.reads.append(calendars)
             if let error = state.eventsError { throw error }
             return state.events.filter { $0.start < end && $0.end > start }
+        }
+    }
+
+    func changes(in calendars: [String], since date: Date) async throws -> Bool {
+        try lock.withLock {
+            state.checks.append(date)
+            if let error = state.eventsError { throw error }
+            return state.changedAt.map { $0 >= date } ?? false
         }
     }
 }

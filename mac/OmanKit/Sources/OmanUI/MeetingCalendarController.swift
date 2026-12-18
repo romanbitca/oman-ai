@@ -12,11 +12,19 @@ public final class MeetingCalendarController {
     /// Called after a meeting's name or people changed, so OmanAI's window reads its list again.
     @ObservationIgnored public var onChange: @MainActor () -> Void = {}
     @ObservationIgnored var now: () -> Date = Date.init
-    /// How long the calls coming up are kept before they are read again.
-    @ObservationIgnored var comingUpInterval: TimeInterval = 5 * 60
+    /// How often the calendar is asked whether an event changed, such as a call cancelled shortly before it. The
+    /// question fetches next to nothing; the calls coming up are read again only when something changed.
+    @ObservationIgnored var checkInterval: TimeInterval = 60
+    /// How long the calls coming up are kept without a change before they are read again anyway, as the week ahead
+    /// moves on.
+    @ObservationIgnored var comingUpInterval: TimeInterval = 30 * 60
+    /// A check asks for changes from this long before the last reading, in case the Mac's clock runs ahead of
+    /// Google's.
+    static let clockSlack: TimeInterval = 30
     /// How far ahead Coming Up looks.
     @ObservationIgnored var comingUpSpan: TimeInterval = 7 * 24 * 60 * 60
     @ObservationIgnored private var comingUpReadAt: Date?
+    @ObservationIgnored private var comingUpCheckedAt: Date?
     /// The name the calendar gave each meeting while OmanAI runs, so a better match found later may replace it.
     @ObservationIgnored private var givenTitles: [UUID: String] = [:]
     /// Counts each meeting's lookups, so an earlier lookup that answers late doesn't undo a later one.
@@ -77,6 +85,7 @@ public final class MeetingCalendarController {
         hasReadUpcoming = false
         problem = nil
         comingUpReadAt = nil
+        comingUpCheckedAt = nil
         await parts.calendar.signOut()
     }
 
@@ -102,7 +111,8 @@ public final class MeetingCalendarController {
 
     // MARK: Coming up
 
-    /// Reads the calls coming up, unless they were read in the last few minutes.
+    /// Reads the calls coming up: at most once a minute, and only when the calendar says an event changed since
+    /// the last reading, or that reading is half an hour old.
     public func readComingUp(force: Bool = false) async {
         guard let parts, account != nil else {
             upcoming = []
@@ -110,8 +120,21 @@ public final class MeetingCalendarController {
             return
         }
         let now = now()
-        if !force, let read = comingUpReadAt, now.timeIntervalSince(read) < comingUpInterval { return }
+        if !force, let read = comingUpReadAt {
+            if now.timeIntervalSince(comingUpCheckedAt ?? read) < checkInterval { return }
+            if now.timeIntervalSince(read) < comingUpInterval {
+                comingUpCheckedAt = now
+                do {
+                    let since = read.addingTimeInterval(-Self.clockSlack)
+                    guard try await parts.calendar.changes(in: chosenCalendars, since: since) else { return }
+                } catch {
+                    handle(error)
+                    return
+                }
+            }
+        }
         comingUpReadAt = now
+        comingUpCheckedAt = now
         do {
             let events = try await parts.calendar.events(
                 in: chosenCalendars, from: now, to: now.addingTimeInterval(comingUpSpan)
@@ -125,11 +148,11 @@ public final class MeetingCalendarController {
         }
     }
 
-    /// Keeps the calls coming up fresh while the meetings list shows them.
+    /// Keeps the calls coming up fresh: OmanAI does while it runs, and the lists that show them while they do.
     public func followComingUp() async {
         while !Task.isCancelled {
             await readComingUp()
-            try? await Task.sleep(for: .seconds(60))
+            try? await Task.sleep(for: .seconds(checkInterval))
         }
     }
 

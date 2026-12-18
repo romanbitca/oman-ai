@@ -87,6 +87,9 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
             model.meetings = meetings
             self.meetings = meetings
             meetings.start()
+            // Checked every minute, so a call cancelled shortly before it goes from the lists, and the call a
+            // browser is in can be told from its event.
+            if let calendar = meetings.calendar { Task { await calendar.followComingUp() } }
             // Made after the icon, so that it sits to the icon's left.
             let item = MeetingMenuBarItem(services: services, meetings: meetings)
             item.openMeetings = { [weak self] in self?.openAllMeetings() }
@@ -286,8 +289,13 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
         menu.addItem(withTitle: "Open OmanAI", action: #selector(openHomeFromMenu), keyEquivalent: "").target = self
         if let meetings, meetings.isAvailable {
             if meetings.isRecording {
+                menu.addItem(.separator())
+                for item in MeetingMenuBarItem.recordingItems(meetings, target: self, open: #selector(openRecordingFromMenu(_:))) {
+                    menu.addItem(item)
+                }
                 menu.addItem(withTitle: "Stop Recording", action: #selector(stopMeetingFromMenu), keyEquivalent: "")
                     .target = self
+                menu.addItem(.separator())
             } else {
                 menu.addItem(withTitle: "Record Meeting", action: #selector(recordMeetingFromMenu), keyEquivalent: "")
                     .target = self
@@ -336,6 +344,11 @@ final class MenuBarCoordinator: NSObject, PanelPresenting, DictationPresenting, 
 
     @objc private func stopMeetingFromMenu() {
         meetings?.stopRecording()
+    }
+
+    @objc private func openRecordingFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        openMeeting(id)
     }
 
     @objc private func showLastQuickFixFromMenu() {

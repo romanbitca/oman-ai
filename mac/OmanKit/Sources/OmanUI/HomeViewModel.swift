@@ -116,6 +116,8 @@ public final class HomeViewModel {
     var meetingPeople: [UUID: [String]] = [:]
     /// The folder suggested for each meeting in none, from the meetings in folders, while Settings lets it suggest.
     var folderSuggestions: [UUID: FolderSuggestion] = [:]
+    /// For the meetings in no folder that no folder fits, a folder to make, as from a repeating calendar event.
+    var newFolderSuggestions: [UUID: NewFolderSuggestion] = [:]
     /// The folder chosen on Unfiled for a meeting, in place of the one suggested, until the meeting is moved. Nil is
     /// Choose Folder.
     var filingChoices: [UUID: UUID?] = [:]

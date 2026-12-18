@@ -37,10 +37,19 @@ enum HomePalette {
     static let fix2 = map2
     static let fix3 = map3
     static let fix4 = map4
-    /// The talk time's second and third voices: in Dark Mode darker and lighter than the accent, as the map's middle
-    /// steps sit too close to it there to tell three voices apart.
-    static let voice2 = dynamic(light: 0x5E8FD6, dark: 0x2A62B8)
-    static let voice3 = dynamic(light: 0x9DBBE8, dark: 0x9EC2F2)
+    /// The talk time's colours, one per side: the accent for the person, then hues anyone can tell apart, colour
+    /// blind too, in this order, each checked against the card in both modes. Voices that couldn't be told apart
+    /// are `soft` grey.
+    static let voices: [Color] = [
+        accent,
+        dynamic(light: 0xF47230, dark: 0xE76624),
+        dynamic(light: 0x00B894, dark: 0x00A888),
+        dynamic(light: 0xF2A600, dark: 0xD28E05),
+        dynamic(light: 0xEE7FAC, dark: 0xE24D8B),
+        dynamic(light: 0x008A17, dark: 0x0AAC23),
+        dynamic(light: 0x6A4CE2, dark: 0x9887EF),
+        dynamic(light: 0xEC4647, dark: 0xEB6263),
+    ]
 
     #if os(macOS)
     static var pageNSColor: NSColor { nsDynamic(light: 0xF5F5F7, dark: 0x17181B) }

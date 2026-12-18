@@ -3,49 +3,134 @@ import AppKit
 import OmanCore
 import SwiftUI
 
-/// Who talked how long, board 4: a name with its minutes and share per side, then one bar split by share.
+/// Who talked how long, board 4: a name with its minutes and share per side, then one bar split by share. Each side
+/// keeps one colour, by who it is, and pointing at its name or its part of the bar brings it forward.
 struct MeetingTalkTimeView: View {
     let times: [MeetingTalkTime]
+    @State private var pointed: MeetingSpeaker?
 
-    private static let shades = [HomePalette.accent, HomePalette.voice2, HomePalette.voice3, HomePalette.accentPale]
+    private static let gap: CGFloat = 2
+    private static let barHeight: CGFloat = 8
+    /// The bar answers the pointer a little above and below it, as it is thin.
+    private static let reach: CGFloat = 20
+    /// The narrowest part, so that a side that barely spoke can still be pointed at.
+    private static let narrowest: CGFloat = 4
 
-    private func shade(_ index: Int) -> Color {
-        Self.shades[min(index, Self.shades.count - 1)]
+    private func color(_ slot: Int?) -> Color {
+        guard let slot, HomePalette.voices.indices.contains(slot) else { return HomePalette.soft }
+        return HomePalette.voices[slot]
+    }
+
+    /// Every side shows fully, unless the pointer is on another.
+    private func opacity(_ speaker: MeetingSpeaker) -> Double {
+        pointed == nil || pointed == speaker ? 1 : 0.3
+    }
+
+    private func help(_ time: MeetingTalkTime, percent: Int) -> String {
+        "\(time.speaker.name) · \(MeetingFormat.duration(time.seconds)) · \(percent)%"
     }
 
     var body: some View {
         let percents = MeetingTalkTime.percents(of: times)
+        let slots = MeetingTalkTime.colors(of: times, count: HomePalette.voices.count)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 16) {
+            FlowLayout(spacing: 2, lineSpacing: 4) {
                 Text("Talk time")
                     .font(.subheadline.weight(.semibold))
+                    .padding(.vertical, 3)
+                    .padding(.trailing, 6)
                 ForEach(Array(times.enumerated()), id: \.offset) { index, time in
-                    HStack(spacing: 6) {
-                        Circle().fill(shade(index)).frame(width: 8, height: 8)
-                        Text(time.speaker.name)
-                            .font(.subheadline)
-                        Text("\(MeetingFormat.duration(time.seconds)) · \(percents[index])%")
-                            .font(.subheadline)
-                            .foregroundStyle(HomePalette.dim)
-                            .monospacedDigit()
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            GeometryReader { proxy in
-                HStack(spacing: 2) {
-                    ForEach(Array(times.enumerated()), id: \.offset) { index, time in
-                        Rectangle()
-                            .fill(shade(index))
-                            .frame(width: max((proxy.size.width - CGFloat(times.count - 1) * 2) * time.share, 2))
-                    }
+                    legend(time, percent: percents[index], color: color(slots[index]))
                 }
             }
-            .frame(height: 6)
-            .clipShape(Capsule())
+            bar(slots: slots, percents: percents)
         }
+        .animation(.easeOut(duration: 0.15), value: pointed)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Talk time: \(MeetingTalkTime.summary(of: times))")
+    }
+
+    private func legend(_ time: MeetingTalkTime, percent: Int, color: Color) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(color)
+                .frame(width: 10, height: 10)
+            Text(time.speaker.name)
+                .font(.subheadline)
+            Text("\(MeetingFormat.duration(time.seconds)) · \(percent)%")
+                .font(.subheadline)
+                .foregroundStyle(HomePalette.dim)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(pointed == time.speaker ? HomePalette.hover : Color.clear))
+        .opacity(opacity(time.speaker))
+        .contentShape(Capsule())
+        .onHover { inside in
+            if inside {
+                pointed = time.speaker
+            } else if pointed == time.speaker {
+                pointed = nil
+            }
+        }
+        .help(help(time, percent: percent))
+    }
+
+    private func bar(slots: [Int?], percents: [Int]) -> some View {
+        GeometryReader { proxy in
+            // A side with no talk has no part.
+            let shown = times.indices.filter { times[$0].share > 0 }
+            let room = max(proxy.size.width - CGFloat(max(shown.count - 1, 0)) * Self.gap, 0)
+            let widths = Self.widths(of: shown.map { times[$0].share }, room: room, narrowest: Self.narrowest)
+            HStack(spacing: Self.gap) {
+                ForEach(Array(shown.enumerated()), id: \.element) { position, index in
+                    Rectangle()
+                        .fill(color(slots[index]))
+                        .frame(width: widths[position])
+                        .opacity(opacity(times[index].speaker))
+                        .help(help(times[index], percent: percents[index]))
+                }
+            }
+            .frame(width: proxy.size.width, height: Self.barHeight, alignment: .leading)
+            .clipShape(Capsule())
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point):
+                    let found = Self.part(at: point.x, widths: widths, gap: Self.gap)
+                    pointed = found.map { times[shown[$0]].speaker }
+                case .ended:
+                    pointed = nil
+                }
+            }
+        }
+        .frame(height: Self.reach)
+        .padding(.vertical, -(Self.reach - Self.barHeight) / 2)
+    }
+
+    /// Each part's width, by its share of `room`: the narrowest at least `narrowest` wide, taken from the widest.
+    nonisolated static func widths(of shares: [Double], room: CGFloat, narrowest: CGFloat) -> [CGFloat] {
+        var widths = shares.map { CGFloat($0) * room }
+        let narrow = widths.indices.filter { widths[$0] < narrowest }
+        let added = narrow.reduce(CGFloat(0)) { $0 + narrowest - widths[$1] }
+        for index in narrow { widths[index] = narrowest }
+        if added > 0, let widest = widths.indices.max(by: { widths[$0] < widths[$1] }) {
+            widths[widest] = max(widths[widest] - added, narrowest)
+        }
+        return widths
+    }
+
+    /// The part under the pointer at `x`, the gap after a part counting as the part.
+    nonisolated static func part(at x: CGFloat, widths: [CGFloat], gap: CGFloat) -> Int? {
+        guard !widths.isEmpty else { return nil }
+        var end: CGFloat = 0
+        for (index, width) in widths.enumerated() {
+            end += width + gap
+            if x < end { return index }
+        }
+        return widths.count - 1
     }
 }
 
@@ -129,10 +214,7 @@ struct MeetingHeading<Extra: View>: View {
     }
 
     var body: some View {
-        let suggested = model.suggestedFolder(for: meeting.id)
-        let reason = suggested.flatMap { folder in
-            model.folderSuggestions[meeting.id]?.reasonText(folderName: folder.name)
-        }
+        let offer = model.folderOffer(for: meeting.id)
         VStack(alignment: .leading, spacing: 6) {
             Text(meeting.title)
                 .font(.system(size: 26, weight: .bold))
@@ -146,14 +228,14 @@ struct MeetingHeading<Extra: View>: View {
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 extra
-                if let suggested, let reason {
-                    MeetingSuggestionChip(folderName: suggested.name, reason: reason) {
+                if let offer {
+                    MeetingSuggestionChip(offer: offer) {
                         model.fileSuggested(meeting.id)
                     }
                 }
                 MeetingFolderPicker(model: model, meeting: meeting)
             }
-            if let reason {
+            if let reason = offer?.reason {
                 Text(reason)
                     .font(.system(size: 12.5))
                     .foregroundStyle(HomePalette.soft)
@@ -367,7 +449,8 @@ struct MeetingAppBadge: View {
                         .font(.system(size: size * 0.5, weight: .bold))
                         .foregroundStyle(.white)
                 } else {
-                    Image(systemName: "mic.fill")
+                    // A call in a browser that nothing named, or the whole Mac.
+                    Image(systemName: app?.id == MeetingApp.browserID ? "globe" : "mic.fill")
                         .font(.system(size: size * 0.42, weight: .semibold))
                         .foregroundStyle(HomePalette.dim)
                 }

@@ -225,8 +225,9 @@ struct HomeRecentMeetingRow: View, Equatable {
     /// "56 min · Dana Kim, Theo Park", or how far it got.
     let detail: String
     let folderName: String?
-    /// For a meeting in no folder, the folder suggested for it and why, as "Move to Clients" in the folder's place.
-    let suggestion: (folderName: String, reason: String)?
+    /// For a meeting in no folder, the folder offered to it and why, as "Move to Clients" or "New Folder “Stand-up”"
+    /// in the folder's place.
+    let suggestion: FolderOffer?
     let timeWidth: CGFloat
     let isRecording: Bool
     let isHovered: Bool
@@ -239,7 +240,7 @@ struct HomeRecentMeetingRow: View, Equatable {
     /// What the row shows. Its actions are left out: they act on the same meeting.
     nonisolated static func == (lhs: HomeRecentMeetingRow, rhs: HomeRecentMeetingRow) -> Bool {
         lhs.meeting == rhs.meeting && lhs.detail == rhs.detail && lhs.folderName == rhs.folderName
-            && lhs.suggestion?.folderName == rhs.suggestion?.folderName && lhs.suggestion?.reason == rhs.suggestion?.reason
+            && lhs.suggestion == rhs.suggestion
             && lhs.timeWidth == rhs.timeWidth && lhs.isRecording == rhs.isRecording && lhs.isHovered == rhs.isHovered
             && lhs.isCopied == rhs.isCopied && lhs.showsLine == rhs.showsLine
     }
@@ -263,7 +264,7 @@ struct HomeRecentMeetingRow: View, Equatable {
                 MeetingFolderChip(name: folderName)
                     .padding(.leading, 10)
             } else if let suggestion {
-                MeetingSuggestionChip(folderName: suggestion.folderName, reason: suggestion.reason, file: fileSuggested)
+                MeetingSuggestionChip(offer: suggestion, file: fileSuggested)
                     .padding(.leading, 10)
             }
             // The place kept for Copy.
@@ -283,7 +284,7 @@ struct HomeRecentMeetingRow: View, Equatable {
         .accessibilityAction(named: "Copy", copy)
         .accessibilityActions {
             if let suggestion {
-                Button("Move to \(suggestion.folderName)", action: fileSuggested)
+                Button(suggestion.title, action: fileSuggested)
             }
         }
     }

@@ -110,6 +110,24 @@ private func measure(_ text: String) -> CGFloat {
         #expect(MeetingMenuBar.spoken(.recording(clock: "12:48", look: .dotAndTime)) == "Recording a meeting, 12:48")
     }
 
+    /// On 18 December 2026 the maintainer asked to see which meeting is recorded with a click on the red sign.
+    @Test func theMenuAndTheSignSayWhichMeetingIsRecorded() {
+        let since = ten.addingTimeInterval(-(3 * 60 + 20))
+        let style = Date.FormatStyle(date: .omitted, time: .shortened, locale: Locale(identifier: "en_GB"), timeZone: .gmt)
+        let row = MeetingMenuBar.recordingRow(title: "Developer stand-up", app: .meet, since: since, now: ten, timeStyle: style)
+        #expect(row.title == "Developer stand-up")
+        #expect(row.detail == "Google Meet · since \(since.formatted(style)) · 3 min")
+        #expect(row.help == "Open this meeting in OmanAI")
+        let mac = MeetingMenuBar.recordingRow(title: " ", app: .mac, since: ten.addingTimeInterval(-20), now: ten, timeStyle: style)
+        #expect(mac.title == "No title")
+        #expect(mac.detail == "since \(ten.addingTimeInterval(-20).formatted(style)) · under a minute")
+
+        let label = MeetingMenuBar.Label.recording(clock: "03:20", look: .dotOnly)
+        #expect(MeetingMenuBar.help(of: label, recording: "Developer stand-up") == "Recording “Developer stand-up”")
+        #expect(MeetingMenuBar.help(of: label) == "Recording a meeting")
+        #expect(MeetingMenuBar.spoken(label, recording: "Developer stand-up") == "Recording Developer stand-up, 03:20")
+    }
+
     /// On 17 December 2026 the maintainer asked to choose how the red sign looks: without the time, the time alone,
     /// or nothing at all.
     @Test func aRecordingShowsInTheLookSettingsHasOrNotAtAll() {

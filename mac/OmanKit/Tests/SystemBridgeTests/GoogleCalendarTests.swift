@@ -211,6 +211,32 @@ final class MemorySecret: SecretStoring, @unchecked Sendable {
         #expect(query.contains(URLQueryItem(name: "timeMin", value: "2026-12-11T14:40:00Z")))
     }
 
+    @Test func aCheckForChangesAsksForOneEventChangedSinceIncludingDeletedOnes() async throws {
+        let (session, id) = GoogleStub.session { request, _ in
+            if request.url?.host == "oauth2.googleapis.com" { return (200, Self.token) }
+            if request.url?.path.contains("/quiet@group") == true { return (200, "{}") }
+            if request.url?.path.contains("/gone@group") == true {
+                return (404, #"{"error": {"message": "Not Found", "errors": [{"reason": "notFound"}]}}"#)
+            }
+            return (200, #"{"items": [{"id": "cancelled-standup"}]}"#)
+        }
+        let calendar = GoogleCalendar(secrets: try secret(), session: session)
+        let since = Date(timeIntervalSince1970: 1_797_000_000)
+        #expect(try await calendar.changes(in: ["quiet@group.calendar.google.com"], since: since) == false)
+        #expect(try await calendar.changes(in: ["gone@group.calendar.google.com", "quiet@group.calendar.google.com"], since: since) == false)
+        #expect(try await calendar.changes(in: ["quiet@group.calendar.google.com", "work@group.calendar.google.com"], since: since))
+        #expect(try await calendar.changes(in: [], since: since))
+
+        let checks = GoogleStub.requests(id).filter { $0.request.url?.host != "oauth2.googleapis.com" }
+        let last = try #require(checks.last?.request.url)
+        #expect(last.path == "/calendar/v3/calendars/primary/events")
+        let query = URLComponents(url: last, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(query.contains(URLQueryItem(name: "updatedMin", value: "2026-12-11T14:40:00Z")))
+        #expect(query.contains(URLQueryItem(name: "showDeleted", value: "true")))
+        #expect(query.contains(URLQueryItem(name: "maxResults", value: "1")))
+        #expect(query.contains(URLQueryItem(name: "fields", value: "items(id)")))
+    }
+
     @Test func aSignInGoogleEndedSignsOut() async throws {
         let (session, _) = GoogleStub.session { _, _ in (400, #"{"error": "invalid_grant"}"#) }
         let secret = try secret()

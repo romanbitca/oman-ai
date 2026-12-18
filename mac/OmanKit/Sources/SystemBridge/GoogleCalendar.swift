@@ -198,6 +198,27 @@ public final class GoogleCalendar: CalendarProviding, @unchecked Sendable {
         return events
     }
 
+    public func changes(in calendars: [String], since date: Date) async throws -> Bool {
+        let times = ISO8601DateFormatter()
+        for calendar in calendars.isEmpty ? ["primary"] : calendars {
+            // One event changed since is enough to know, and only its id comes back. Deleted ones count: they are
+            // the cancelled.
+            let query = [
+                URLQueryItem(name: "updatedMin", value: times.string(from: date)),
+                URLQueryItem(name: "showDeleted", value: "true"),
+                URLQueryItem(name: "maxResults", value: "1"),
+                URLQueryItem(name: "fields", value: "items(id)"),
+            ]
+            do {
+                let reply: ChangesReply = try await get("calendars/\(Self.pathPart(calendar))/events", query: query)
+                if !reply.items.isEmpty { return true }
+            } catch GoogleCalendarError.notFound {
+                continue
+            }
+        }
+        return false
+    }
+
     /// The event as meetings use it, or nil for one that lasts all day, was cancelled, was declined, or is only time
     /// marked out, such as Focus time.
     static func event(from item: EventsReply.Item, calendarID: String) -> CalendarEvent? {
@@ -439,6 +460,22 @@ struct CalendarListReply: Decodable {
         let primary: Bool?
         let hidden: Bool?
         let deleted: Bool?
+    }
+
+    let items: [Entry]
+
+    enum CodingKeys: String, CodingKey { case items }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        items = try values.decodeIfPresent([Entry].self, forKey: .items) ?? []
+    }
+}
+
+/// The events changed since a time, by id alone.
+struct ChangesReply: Decodable {
+    struct Entry: Decodable {
+        let id: String?
     }
 
     let items: [Entry]

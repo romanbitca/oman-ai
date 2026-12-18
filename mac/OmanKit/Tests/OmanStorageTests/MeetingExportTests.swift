@@ -222,6 +222,27 @@ import Testing
         #expect(MeetingTalkTime.of([]).isEmpty)
     }
 
+    /// On 18 December 2026 the maintainer couldn't tell the sides apart: they were shades of one blue, given by
+    /// rank. Each side now keeps a colour of its own, by who it is.
+    @Test func eachSideKeepsItsColourWhoeverTalkedLonger() {
+        let dana = MeetingSpeaker(rawValue: "Dana")
+        let theo = MeetingSpeaker(rawValue: "Theo")
+        let turns = [
+            MeetingTurn(start: 0, end: 10, speaker: theo, text: "a"),
+            MeetingTurn(start: 10, end: 100, speaker: dana, text: "b"),
+            MeetingTurn(start: 100, end: 130, speaker: .you, text: "c"),
+            MeetingTurn(start: 130, end: 140, speaker: .others, text: "d"),
+        ]
+        let talk = MeetingTalkTime.of(turns)
+        #expect(talk.map(\.speaker) == [dana, .you, theo, .others])
+        #expect(talk.map(\.firstSpoke) == [1, 2, 0, 3])
+        // The person first; Theo spoke before Dana; Others grey.
+        #expect(MeetingTalkTime.colors(of: talk, count: 8) == [2, 0, 1, nil])
+        // Past the last colour, grey.
+        #expect(MeetingTalkTime.colors(of: talk, count: 2) == [nil, 0, 1, nil])
+        #expect(MeetingTalkTime.colors(of: talk, count: 0) == [nil, nil, nil, nil])
+    }
+
     @Test func percentsAlwaysAddUpToAHundred() {
         let thirds = ["a", "b", "c"].map { MeetingTalkTime(speaker: MeetingSpeaker(rawValue: $0), seconds: 1, share: 1.0 / 3) }
         #expect(MeetingTalkTime.percents(of: thirds).reduce(0, +) == 100)

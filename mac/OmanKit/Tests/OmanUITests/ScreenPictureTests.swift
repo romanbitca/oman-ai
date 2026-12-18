@@ -112,6 +112,12 @@ final class FakeShares: MeetShareSource, @unchecked Sendable {
     }
 
     func setWantsFrames(_ wants: Bool, now: Date) { lock.withLock { self.wants.append(wants) } }
+
+    private var codes: [String] = []
+
+    func setMeetingCodes(_ codes: [String]) { lock.withLock { self.codes = codes } }
+
+    func meetingCodes(now: Date) -> [String] { lock.withLock { codes } }
 }
 
 @MainActor

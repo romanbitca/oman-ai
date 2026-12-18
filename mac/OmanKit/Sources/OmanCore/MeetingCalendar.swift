@@ -126,6 +126,9 @@ public protocol CalendarProviding: AnyObject, Sendable {
     /// The events in these calendars, or the account's own when none is given, that overlap this stretch, soonest
     /// first. Events that last all day, were cancelled, or that the person declined are left out.
     func events(in calendars: [String], from start: Date, to end: Date) async throws -> [CalendarEvent]
+    /// Whether any event in these calendars, or the account's own, changed since `date`: was added, moved, renamed,
+    /// cancelled or answered. Asked every minute, so it fetches next to nothing.
+    func changes(in calendars: [String], since date: Date) async throws -> Bool
 }
 
 /// Keeps one secret, such as the calendar's sign-in, in the Keychain: never in settings, backups or iCloud.

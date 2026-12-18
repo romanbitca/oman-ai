@@ -198,8 +198,9 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
                 button.imagePosition = .imageOnly
             }
         }
-        button.toolTip = MeetingMenuBar.help(of: label)
-        button.setAccessibilityLabel(MeetingMenuBar.spoken(label))
+        let recordingTitle = meetings.recordingTitle
+        button.toolTip = MeetingMenuBar.help(of: label, recording: recordingTitle)
+        button.setAccessibilityLabel(MeetingMenuBar.spoken(label, recording: recordingTitle))
     }
 
     /// The menu bar's font, with figures of one width so that the time doesn't jitter.
@@ -221,14 +222,15 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
 
     // MARK: Menu
 
-    /// Made each time it opens: Record or Stop, today's calls, and the ways into OmanAI's window and Settings.
+    /// Made each time it opens: the meeting being recorded with Stop, or Record, today's calls, and the ways into
+    /// OmanAI's window and Settings.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        if let recording = meetings.recording {
+        if meetings.recording != nil {
+            for item in Self.recordingItems(meetings, target: self, open: #selector(openRecordingMeeting(_:))) {
+                menu.addItem(item)
+            }
             menu.addItem(action("Stop Recording", #selector(stopRecording)))
-            let open = action("Open Meeting", #selector(openRecordingMeeting(_:)))
-            open.representedObject = recording.id
-            menu.addItem(open)
             menu.addItem(.separator())
         } else if meetings.isAvailable {
             menu.addItem(action("Record Meeting", #selector(record)))
@@ -259,6 +261,25 @@ final class MeetingMenuBarItem: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         readCalendar()
+    }
+
+    /// "Recording", and under it the meeting being recorded: its name, its app and since when. A click opens it.
+    static func recordingItems(_ meetings: MeetingsController, target: AnyObject, open: Selector) -> [NSMenuItem] {
+        guard let recording = meetings.recording else { return [] }
+        let row = MeetingMenuBar.recordingRow(
+            title: meetings.recordingTitle ?? recording.app.untitledCall, app: recording.app,
+            since: recording.startedAt, now: Date()
+        )
+        let item = NSMenuItem(title: row.title, action: open, keyEquivalent: "")
+        item.target = target
+        item.representedObject = recording.id
+        item.toolTip = row.help
+        if #available(macOS 14.4, *) {
+            item.subtitle = row.detail
+        } else {
+            item.title = row.title + " · " + row.detail
+        }
+        return [.sectionHeader(title: "Recording"), item]
     }
 
     private func emptyToday(_ calendar: MeetingCalendarController) -> String {

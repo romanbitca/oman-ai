@@ -315,21 +315,34 @@ extension HomeViewModel {
 
     // MARK: Suggested folders
 
-    /// Works out a folder for each meeting in none from the meetings in folders, or none while Settings says not to,
-    /// and forgets what was chosen on Unfiled for meetings now in a folder.
+    /// Works out a folder for each meeting in none from the meetings in folders, else a folder to make for it, or
+    /// none while Settings says not to, and forgets what was chosen on Unfiled for meetings now in a folder.
     func suggestFolders() {
         var found: [UUID: FolderSuggestion] = [:]
+        var new: [UUID: NewFolderSuggestion] = [:]
         if suggestsFolders {
+            let ownEmail = meetingsController?.calendar?.account?.email
+            let skipping = Set([meetingsController?.recording?.id].compactMap { $0 })
             found = FolderSuggestions.suggestions(
                 for: meetings,
                 folders: folders,
                 invited: suggestionPeople.invited,
                 speakers: suggestionPeople.speakers,
-                ownEmail: meetingsController?.calendar?.account?.email,
-                skipping: Set([meetingsController?.recording?.id].compactMap { $0 })
+                ownEmail: ownEmail,
+                skipping: skipping
+            )
+            new = FolderSuggestions.newFolders(
+                for: meetings,
+                folders: folders,
+                existing: found,
+                invited: suggestionPeople.invited,
+                speakers: suggestionPeople.speakers,
+                ownEmail: ownEmail,
+                skipping: skipping
             )
         }
         if found != folderSuggestions { folderSuggestions = found }
+        if new != newFolderSuggestions { newFolderSuggestions = new }
         if !filingChoices.isEmpty {
             let unfiled = Set(meetings.filter { folder($0.folderID) == nil }.map(\.id))
             let kept = filingChoices.filter { unfiled.contains($0.key) }
@@ -342,10 +355,44 @@ extension HomeViewModel {
         folder(folderSuggestions[id]?.folderID)
     }
 
-    /// Puts a meeting in the folder suggested for it.
+    /// The folder offered to a meeting in none, and why: one suggested from the meetings in folders, else one to
+    /// make. `there` says "there" for the folder, as beside a pop-up that names it.
+    func folderOffer(for id: UUID, there: Bool = false) -> FolderOffer? {
+        if let folder = suggestedFolder(for: id), let found = folderSuggestions[id] {
+            return FolderOffer(
+                folderName: folder.name, reason: found.reasonText(folderName: folder.name, there: there), isNew: false
+            )
+        }
+        guard let new = newFolderSuggestions[id], folder(named: new.name) == nil else { return nil }
+        return FolderOffer(folderName: new.name, reason: new.reasonText, isNew: true, action: new.actionText)
+    }
+
+    /// Puts a meeting in the folder suggested for it, or makes the folder proposed for it and moves into it every
+    /// meeting proposed for that folder that is still in none.
     func fileSuggested(_ id: UUID) {
-        guard let folder = suggestedFolder(for: id) else { return }
-        moveMeetings([id], to: folder.id)
+        if let folder = suggestedFolder(for: id) {
+            moveMeetings([id], to: folder.id)
+        } else if let new = newFolderSuggestions[id] {
+            makeSuggestedFolder(new)
+        }
+    }
+
+    /// Makes the folder proposed for meetings in none, or takes one with its name made meanwhile, and moves into it
+    /// the meetings proposed for it that are still in none. Returns the folder.
+    @discardableResult
+    func makeSuggestedFolder(_ suggestion: NewFolderSuggestion) -> UUID? {
+        guard let folderID = folder(named: suggestion.name)?.id ?? newFolder(named: suggestion.name) else {
+            return nil
+        }
+        let unfiled = Set(meetings.filter { folder($0.folderID) == nil }.map(\.id))
+        moveMeetings(suggestion.meetings.filter { unfiled.contains($0) }, to: folderID)
+        return folderID
+    }
+
+    /// The folder with this name, compared without case, accents or punctuation.
+    private func folder(named name: String) -> MeetingFolder? {
+        let key = FolderSuggestions.nameKey(name)
+        return folders.first { FolderSuggestions.nameKey($0.name) == key }
     }
 
     /// The folder Unfiled shows for a meeting, to move it to: the one chosen there, else the one suggested.
@@ -365,20 +412,39 @@ extension HomeViewModel {
         moveMeetings([id], to: folder.id)
     }
 
-    /// The meetings listed on Unfiled that have a folder shown to move them to.
+    /// The meetings listed on Unfiled that have a folder shown to move them to, or one proposed to make.
     var fileableMeetings: [UUID] {
         guard meetingShelf == .unfiled else { return [] }
-        return shownMeetings.map(\.id).filter { filingTarget($0) != nil }
+        return shownMeetings.map(\.id).filter { id in
+            filingTarget(id) != nil || (filingChoices[id] == nil && newFolderSuggestions[id] != nil)
+        }
     }
 
-    /// Moves every meeting listed on Unfiled to the folder shown for it, as File Suggested does.
+    /// Moves every meeting listed on Unfiled to the folder shown for it, and makes the folders proposed for the
+    /// rest with them in, as File Suggested does.
     func fileAllShown() {
-        let moves = fileableMeetings.compactMap { id in filingTarget(id).map { (id, $0.id) } }
-        let byFolder = Dictionary(grouping: moves) { $0.1 }
+        var moves: [UUID: [UUID]] = [:]
+        var proposed: [(key: String, suggestion: NewFolderSuggestion, ids: [UUID])] = []
+        for id in fileableMeetings {
+            if let target = filingTarget(id) {
+                moves[target.id, default: []].append(id)
+            } else if let new = newFolderSuggestions[id] {
+                let key = FolderSuggestions.nameKey(new.name)
+                if let index = proposed.firstIndex(where: { $0.key == key }) {
+                    proposed[index].ids.append(id)
+                } else {
+                    proposed.append((key, new, [id]))
+                }
+            }
+        }
         // Folder by folder in the sidebar's order, so the same moves always happen the same way.
         for folder in folders {
-            guard let ids = byFolder[folder.id]?.map({ $0.0 }) else { continue }
+            guard let ids = moves[folder.id] else { continue }
             moveMeetings(ids, to: folder.id)
+        }
+        // Only the meetings listed, as File Suggested says how many it moves.
+        for made in proposed {
+            makeSuggestedFolder(NewFolderSuggestion(name: made.suggestion.name, reason: made.suggestion.reason, meetings: made.ids))
         }
     }
 

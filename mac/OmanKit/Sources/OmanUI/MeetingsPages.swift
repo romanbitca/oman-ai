@@ -221,12 +221,9 @@ private struct MeetingsList: View {
             detail = .search(line)
         }
         let folderName = model.meetingShelf == .all ? model.folder(meeting.folderID)?.name : nil
-        var suggestion: MeetingRow.Suggestion?
-        if model.meetingShelf == .all, folderName == nil, !model.isSelectingMeetings,
-           let suggested = model.suggestedFolder(for: meeting.id), let found = model.folderSuggestions[meeting.id] {
-            suggestion = MeetingRow.Suggestion(
-                folderName: suggested.name, reason: found.reasonText(folderName: suggested.name)
-            )
+        var suggestion: FolderOffer?
+        if model.meetingShelf == .all, folderName == nil, !model.isSelectingMeetings {
+            suggestion = model.folderOffer(for: meeting.id)
         }
         var selection: MeetingRow.Selection?
         if model.isSelectingMeetings {
@@ -276,15 +273,19 @@ private struct MeetingsList: View {
         guard model.meetingShelf == .unfiled, !model.isSelectingMeetings, !isRecording else { return nil }
         let target = model.filingTarget(meeting.id)
         var reason: String?
+        var newFolder: FolderOffer?
         if model.suggestsFolders {
-            if let suggested = model.suggestedFolder(for: meeting.id), let found = model.folderSuggestions[meeting.id] {
+            let offer = model.folderOffer(for: meeting.id, there: true)
+            if let suggested = model.suggestedFolder(for: meeting.id), let offer, !offer.isNew {
                 // Once another folder is chosen, the reason no longer speaks of the one shown.
-                reason = target?.id == suggested.id ? found.reasonText(folderName: suggested.name, there: true) : nil
+                reason = target?.id == suggested.id ? offer.reason : nil
+            } else if target == nil, let offer, offer.isNew {
+                newFolder = offer
             } else if target == nil {
                 reason = "No folder fits yet"
             }
         }
-        return MeetingRow.Filing(reason: reason, target: target, folders: model.folders)
+        return MeetingRow.Filing(reason: reason, target: target, folders: model.folders, newFolder: newFolder)
     }
 
     private var emptyText: String {
@@ -408,24 +409,20 @@ private struct MeetingRow: View, Equatable {
         let joinsBelow: Bool
     }
 
-    /// A folder suggested for a meeting in none, as "Move to Clients" where its folder would show.
-    struct Suggestion: Equatable {
-        let folderName: String
-        let reason: String
-    }
-
     /// The row on Unfiled: why a folder is suggested, the folder to move it to, and Move, in place of how long it ran.
     struct Filing: Equatable {
         /// Nil while Settings says not to suggest folders.
         let reason: String?
         let target: MeetingFolder?
         let folders: [MeetingFolder]
+        /// A folder to make for it, when no folder fits and none is chosen.
+        var newFolder: FolderOffer?
     }
 
     let meeting: Meeting
     let detail: Detail
     let folderName: String?
-    let suggestion: Suggestion?
+    let suggestion: FolderOffer?
     /// Nil but on Unfiled.
     let filing: Filing?
     let timeWidth: CGFloat
@@ -496,15 +493,16 @@ private struct MeetingRow: View, Equatable {
                 if let reason = filing.reason {
                     MeetingFilingReason(text: reason)
                 }
+                if let newFolder = filing.newFolder {
+                    MeetingSuggestionChip(offer: newFolder, file: fileSuggested)
+                }
                 MeetingFilingPicker(target: filing.target?.id, folders: filing.folders, choose: chooseFiling)
                 MeetingFilingMove(folderName: filing.target?.name, move: file)
             } else {
                 if let folderName {
                     MeetingFolderChip(name: folderName)
                 } else if let suggestion {
-                    MeetingSuggestionChip(
-                        folderName: suggestion.folderName, reason: suggestion.reason, file: fileSuggested
-                    )
+                    MeetingSuggestionChip(offer: suggestion, file: fileSuggested)
                 }
                 trailing
                     .frame(minWidth: 64, alignment: .trailing)
@@ -537,18 +535,16 @@ private struct MeetingRow: View, Equatable {
         .accessibilityAction(named: "Copy", copy)
         // The row's parts read as one, so Move to is an action of the row's own.
         .accessibilityActions {
-            if let folder = moveTarget {
-                Button("Move to \(folder)") {
-                    if filing == nil { fileSuggested() } else { file() }
+            if let filing {
+                if let folder = filing.target?.name {
+                    Button("Move to \(folder)", action: file)
+                } else if let newFolder = filing.newFolder {
+                    Button(newFolder.title, action: fileSuggested)
                 }
+            } else if let suggestion {
+                Button(suggestion.title, action: fileSuggested)
             }
         }
-    }
-
-    /// The folder the row offers to move the meeting to: the one shown on Unfiled, else the one suggested.
-    private var moveTarget: String? {
-        if let filing { return filing.target?.name }
-        return suggestion?.folderName
     }
 
     @ViewBuilder private var secondLine: some View {

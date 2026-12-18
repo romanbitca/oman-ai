@@ -20,6 +20,13 @@ public struct MeetingApp: Hashable, Codable, Sendable, Identifiable {
     /// No call app was found, so everything the Mac plays is recorded.
     public static let mac = MeetingApp(id: "mac", name: "This Mac")
 
+    /// A call in a browser that nothing named, by the browser's name: "Safari", "Google Chrome".
+    public static func browser(named name: String) -> MeetingApp {
+        MeetingApp(id: browserID, name: name)
+    }
+
+    public static let browserID = "browser"
+
     /// The title a call gets when its window doesn't name it.
     public var untitledCall: String {
         self == .mac ? "Meeting" : "\(name) call"
@@ -27,19 +34,22 @@ public struct MeetingApp: Hashable, Codable, Sendable, Identifiable {
 }
 
 /// A call another app is in, as OmanAI notices it: the app uses the microphone, and for a browser one of its windows
-/// shows a meeting.
+/// shows a meeting, or something else says it is in one.
 public struct DetectedCall: Equatable, Sendable {
     public let app: MeetingApp
-    /// The call's name, from its window, when the window gives one.
+    /// The call's name, from its window or its calendar event, when one gives it.
     public let title: String?
     /// The beginnings of the bundle identifiers whose sound is the call's, such as "com.google.Chrome", so that its
     /// helper processes count too.
     public let soundSources: [String]
+    /// What says it is a call.
+    public let evidence: CallEvidence
 
-    public init(app: MeetingApp, title: String?, soundSources: [String]) {
+    public init(app: MeetingApp, title: String?, soundSources: [String], evidence: CallEvidence = .window) {
         self.app = app
         self.title = title
         self.soundSources = soundSources
+        self.evidence = evidence
     }
 }
 
@@ -488,6 +498,9 @@ public protocol CallWatching: AnyObject {
     /// Called with the call when one starts or its name is found, and with nil when no app uses the microphone for
     /// a call any more.
     var onChange: (@MainActor (DetectedCall?) -> Void)? { get set }
+    /// What else tells which call a browser that uses the microphone is in, when none of its windows says: asked
+    /// while one does.
+    var clues: (@MainActor () -> BrowserCallClues)? { get set }
     func start()
     func stop()
 }
@@ -787,11 +800,14 @@ public struct MeetingTalkTime: Equatable, Sendable {
     public let seconds: TimeInterval
     /// Of all the talk, from 0 to 1.
     public let share: Double
+    /// When the side first spoke among the sides, from 0.
+    public let firstSpoke: Int
 
-    public init(speaker: MeetingSpeaker, seconds: TimeInterval, share: Double) {
+    public init(speaker: MeetingSpeaker, seconds: TimeInterval, share: Double, firstSpoke: Int = 0) {
         self.speaker = speaker
         self.seconds = seconds
         self.share = share
+        self.firstSpoke = firstSpoke
     }
 
     /// Each side that spoke, the one who talked most first. When two talked as long, the person comes first.
@@ -804,8 +820,13 @@ public struct MeetingTalkTime: Equatable, Sendable {
         }
         let total = seconds.values.reduce(0, +)
         guard total > 0 else { return [] }
-        return order
-            .map { MeetingTalkTime(speaker: $0, seconds: seconds[$0] ?? 0, share: (seconds[$0] ?? 0) / total) }
+        return order.enumerated()
+            .map { index, speaker in
+                MeetingTalkTime(
+                    speaker: speaker, seconds: seconds[speaker] ?? 0, share: (seconds[speaker] ?? 0) / total,
+                    firstSpoke: index
+                )
+            }
             .enumerated()
             .sorted { first, second in
                 if first.element.seconds != second.element.seconds { return first.element.seconds > second.element.seconds }
@@ -823,6 +844,20 @@ public struct MeetingTalkTime: Equatable, Sendable {
         let byRemainder = raw.indices.sorted { (raw[$0] - Double(whole[$0])) > (raw[$1] - Double(whole[$1])) }
         for index in byRemainder.prefix(max(missing, 0)) { whole[index] += 1 }
         return times.isEmpty ? [] : whole
+    }
+
+    /// The colour each side wears, by its place among `count` colours, or nil for grey. A side keeps its colour
+    /// whoever talked longer: the person has the first, the others the next ones in the order they first spoke, and
+    /// "Others", whose voices couldn't be told apart, grey, as do sides past the last colour.
+    public static func colors(of times: [MeetingTalkTime], count: Int) -> [Int?] {
+        let named = times.filter { $0.speaker != .you && $0.speaker != .others }.sorted { $0.firstSpoke < $1.firstSpoke }
+        var slots: [MeetingSpeaker: Int] = [:]
+        for (index, time) in named.enumerated() where index + 1 < count {
+            slots[time.speaker] = index + 1
+        }
+        return times.map { time in
+            time.speaker == .you ? (count > 0 ? 0 : nil) : slots[time.speaker]
+        }
     }
 
     /// "You 18 min (43%), Others 24 min (57%)"

@@ -121,12 +121,9 @@ struct HomeRecent: View {
         }
     }
 
-    /// The folder suggested for a meeting in none, and why.
-    private func suggestion(for meeting: Meeting) -> (folderName: String, reason: String)? {
-        guard let folder = model.suggestedFolder(for: meeting.id), let found = model.folderSuggestions[meeting.id] else {
-            return nil
-        }
-        return (folder.name, found.reasonText(folderName: folder.name))
+    /// The folder offered to a meeting in none, and why.
+    private func suggestion(for meeting: Meeting) -> FolderOffer? {
+        model.folderOffer(for: meeting.id)
     }
 
     /// Under the card: Show More on the left, how many of how many show on the right. Only the drawn rows are laid
