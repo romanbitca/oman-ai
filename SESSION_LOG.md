@@ -4,6 +4,21 @@ Date-stamped log of what each work session accomplished.
 
 ---
 
+## 2026-12-18 — 0.4.28: calls in the browser noticed sooner, which meeting records, talk time colors, new folders, calendar changes within a minute (W31)
+
+- Branch `claude/project-thread-9bcuro`, from `main` at f0b8c57
+- The maintainer's six asks after a day of calls. First a read-only look on their Mac: their browser's windows can't be read through Accessibility, so a Meet call there was never found, and recordings started by hand never stopped. See DECISIONS.md and KNOWN_ISSUES.md
+- `BrowserCalls` and `CallEvidence` (OmanCore): a browser's call from the extension's Meet codes, the calendar, or 15 s of microphone; `CallWatcher` reads the main and focused window too, keeps a call while its app listens and takes a surer word on it; `MeetingsController` offers microphone-only calls, records only sure ones by itself, and renames the recording as the call gets surer
+- Menu bar: "Recording" with the meeting's name, app and since when, in the meeting item's menu and the wave's; the sign's help tag says the name
+- Talk time: `MeetingTalkTime.colors(of:count:)`, 8 colors per mode in `HomePalette.voices`, hover on a part of the bar or a name
+- `FolderSuggestions.newFolders` and `FolderOffer`: a folder to make where none fits; File Suggested on Unfiled makes them. The chip says less in a narrow row
+- Calendar: `changes(in:since:)` asked every minute, a full read on a change or after 30 minutes; the app follows Coming Up from launch
+- Site, README and Settings texts; 0.4.28's notes carry 0.4.27's two lines, as 0.4.27 wasn't released
+- Linux (OmanCore): 35 tests in 4 suites pass. On the maintainer's Mac (macOS 27): 1,176 tests pass and the app builds with no new warning; 24 pictures drawn off screen of talk time, new folders and Settings. The first round found the New Folder chip squeezing meeting names on Unfiled at 700 points, fixed in the second
+- Not tried: noticing and ending a real call, the calendar check in the running app, real pointer hover
+
+---
+
 ## 2026-12-17 — 0.4.27: a long meeting's transcript scrolls more smoothly
 
 - Branch `claude/project-thread-f42gjq`, from `main` at 31b645a (the menu bar's meeting item, also in 0.4.27)
