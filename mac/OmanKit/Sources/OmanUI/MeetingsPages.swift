@@ -87,7 +87,9 @@ private struct MeetingsList: View {
                 sheet
                 if model.meetingShelf == .unfiled, model.suggestsFolders, !model.meetingDays.isEmpty {
                     Text("A suggestion comes from your earlier meetings: the same calendar series, the same people or "
-                        + "company, or a similar name. It is worked out on this Mac, and nothing moves until you say so.")
+                        + "company, or a similar name. Where no folder fits, a new one is offered for a repeating meeting, "
+                        + "a name several share, a project or a company. It is worked out on this Mac, and nothing moves "
+                        + "until you say so.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(HomePalette.soft)
                         .fixedSize(horizontal: false, vertical: true)
@@ -502,7 +504,9 @@ private struct MeetingRow: View, Equatable {
                 if let folderName {
                     MeetingFolderChip(name: folderName)
                 } else if let suggestion {
+                    // As wide as it needs, as a folder's chip is; it says less only where the row has no room.
                     MeetingSuggestionChip(offer: suggestion, file: fileSuggested)
+                        .layoutPriority(1)
                 }
                 trailing
                     .frame(minWidth: 64, alignment: .trailing)

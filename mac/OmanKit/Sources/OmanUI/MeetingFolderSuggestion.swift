@@ -17,6 +17,11 @@ struct FolderOffer: Equatable {
         isNew ? "New Folder “\(folderName)”" : "Move to \(folderName)"
     }
 
+    /// The title where a row has little room: "New Folder" without its name. A folder to move to keeps its name.
+    var shortTitle: String {
+        isNew ? "New Folder" : title
+    }
+
     /// The pointer's help.
     var help: String {
         isNew ? "\(reason). \(action ?? "Click to make it.")" : "\(reason). Click to move it there."
@@ -30,32 +35,46 @@ struct MeetingSuggestionChip: View {
     let file: () -> Void
     @State private var isHovered = false
 
+    /// The widest the chip gets: a longer name ends in "…".
+    static let widest: CGFloat = 260
+
     var body: some View {
         Button(action: file) {
-            HStack(spacing: 4) {
-                Image(systemName: offer.isNew ? "folder.badge.plus" : "folder")
-                    .font(.system(size: 10.5, weight: .semibold))
-                // A long name ends in "…", so the row keeps its room.
-                CappedWidth(maxWidth: 190) {
-                    Text(offer.title).lineLimit(1)
-                }
+            // In a narrow row the chip says less rather than squeeze the meeting's name or details: "New Folder"
+            // without the name, then its symbol alone. The pointer's help always says it all.
+            ViewThatFits(in: .horizontal) {
+                label(offer.title, upTo: Self.widest)
+                label(offer.shortTitle, upTo: 140)
+                label(nil, upTo: 0)
             }
-            .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(HomePalette.accent)
-            .padding(.horizontal, 8)
-            .frame(height: 22)
-            .fixedSize()
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(HomePalette.accentPale.opacity(isHovered ? 1 : 0.6))
-            )
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(offer.help)
         .accessibilityLabel(offer.title)
         .accessibilityHint(offer.isNew ? offer.help : offer.reason)
+    }
+
+    private func label(_ text: String?, upTo width: CGFloat) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: offer.isNew ? "folder.badge.plus" : "folder")
+                .font(.system(size: 10.5, weight: .semibold))
+            if let text {
+                CappedWidth(maxWidth: width) {
+                    Text(text).lineLimit(1)
+                }
+            }
+        }
+        .font(.system(size: 12.5, weight: .semibold))
+        .foregroundStyle(HomePalette.accent)
+        .padding(.horizontal, 8)
+        .frame(height: 22)
+        .fixedSize()
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(HomePalette.accentPale.opacity(isHovered ? 1 : 0.6))
+        )
+        .contentShape(Rectangle())
     }
 }
 

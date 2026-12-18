@@ -4,6 +4,12 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-18 — Settings › Meetings › Recording scrolls
+
+- Drawn off screen on the maintainer's Mac, the Recording part is 741 points tall, over the 620 points a page may take before it scrolls, so it scrolls. It fitted at 612 points in 0.4.18; While recording's four pictures and Stop when the call ends came since. Not changed yet
+
+---
+
 ## 2026-12-18 — Calls in a browser whose windows can't be read (fixed in 0.4.28)
 
 - The maintainer's browser, Ardia, lists no windows to Accessibility and calls its main and focused windows "Ardia", so OmanAI never found a call in it by a window's title. A call there was only ever recorded by hand, and such a recording, with no call found, didn't stop by itself

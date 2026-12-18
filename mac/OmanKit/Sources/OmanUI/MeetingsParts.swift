@@ -15,6 +15,8 @@ struct MeetingTalkTimeView: View {
     private static let reach: CGFloat = 20
     /// The narrowest part, so that a side that barely spoke can still be pointed at.
     private static let narrowest: CGFloat = 4
+    /// Room around a name, for its highlight.
+    private static let legendInset: CGFloat = 8
 
     private func color(_ slot: Int?) -> Color {
         guard let slot, HomePalette.voices.indices.contains(slot) else { return HomePalette.soft }
@@ -38,11 +40,14 @@ struct MeetingTalkTimeView: View {
                 Text("Talk time")
                     .font(.subheadline.weight(.semibold))
                     .padding(.vertical, 3)
+                    .padding(.leading, Self.legendInset)
                     .padding(.trailing, 6)
                 ForEach(Array(times.enumerated()), id: \.offset) { index, time in
                     legend(time, percent: percents[index], color: color(slots[index]))
                 }
             }
+            // A name's highlight reaches past its swatch, so names on a second line start under the title.
+            .padding(.leading, -Self.legendInset)
             bar(slots: slots, percents: percents)
         }
         .animation(.easeOut(duration: 0.15), value: pointed)
@@ -62,7 +67,7 @@ struct MeetingTalkTimeView: View {
                 .foregroundStyle(HomePalette.dim)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Self.legendInset)
         .padding(.vertical, 3)
         .background(Capsule().fill(pointed == time.speaker ? HomePalette.hover : Color.clear))
         .opacity(opacity(time.speaker))
@@ -226,6 +231,8 @@ struct MeetingHeading<Extra: View>: View {
                     .font(.system(size: 13.5))
                     .foregroundStyle(HomePalette.dim)
                     .lineLimit(1)
+                    // The details keep their room; a folder offered beside them says less instead.
+                    .layoutPriority(1)
                 Spacer(minLength: 8)
                 extra
                 if let offer {

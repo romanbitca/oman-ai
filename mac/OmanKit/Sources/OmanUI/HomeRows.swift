@@ -264,8 +264,10 @@ struct HomeRecentMeetingRow: View, Equatable {
                 MeetingFolderChip(name: folderName)
                     .padding(.leading, 10)
             } else if let suggestion {
+                // As wide as it needs, as a folder's chip is; it says less only where the row has no room.
                 MeetingSuggestionChip(offer: suggestion, file: fileSuggested)
                     .padding(.leading, 10)
+                    .layoutPriority(1)
             }
             // The place kept for Copy.
             Color.clear.frame(width: HomeRow.copySize, height: 1).padding(.leading, 10)
