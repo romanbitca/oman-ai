@@ -415,6 +415,18 @@ Acceptance (step 6):
 - A meeting's transcript writes Your words the person's way, as a dictation does: what a model heard for one before, and a close spelling
 - In everyone's turns, when the transcript is written; earlier transcripts and live text stay as they were
 
+## W31: Calls noticed sooner, which meeting records, talk time colors, new folders [IN PROGRESS]
+
+After a day of calls, the maintainer asked for calls in the browser to be noticed sooner and their end too, for the menu bar to say which meeting it records, for talk time colors that tell people apart, for new folders where none fits, and for a call cancelled in Google Calendar to go sooner (2026-12-18). See DECISIONS.md, 2026-12-18. To ship in 0.4.28.
+
+Acceptance:
+- A Meet call in a browser whose windows can't be read is noticed from the extension's Meet page or the calendar event when it starts, and offered after 15 seconds of microphone without either
+- A recording started by hand in such a call stops when the call ends
+- Clicking the recording sign in the menu bar shows which meeting is recording, its app and since when, and opens it
+- Each person in talk time keeps a color of their own; pointing at a part of the bar or a name brings it forward
+- A meeting no folder fits shows a new folder with a name, from a repeating calendar event, a shared name, a project or a company; one click makes it with its meetings
+- A call cancelled in Google Calendar leaves Coming Up and the menu bar within a minute
+
 ## W20: Shortcuts, Control Center and the Action button [IN PROGRESS]
 
 OmanAI's actions and dictation run from Shortcuts, a Control Center control and the Action button, on the Mac and the iPhone. The Mac half, six actions in the Shortcuts app, is in 0.4.8 (DECISIONS.md, 2026-12-15). The iPhone half is in 0.4.16 (DECISIONS.md, 2026-12-16).

@@ -4,6 +4,16 @@ Active bugs, gotchas, and workarounds. Append entries with date.
 
 ---
 
+## 2026-12-18 — Calls in a browser whose windows can't be read (fixed in 0.4.28)
+
+- The maintainer's browser, Ardia, lists no windows to Accessibility and calls its main and focused windows "Ardia", so OmanAI never found a call in it by a window's title. A call there was only ever recorded by hand, and such a recording, with no call found, didn't stop by itself
+- Since 0.4.28 a call there is found from the extension's Meet page or a calendar event with a call link, else offered after the browser used the microphone for 15 seconds, as "Ardia call". Other Chromium browsers put the tab's title in the window's, which still works
+- The extension is in only one of their Ardia profiles. A Meet call in another profile, or a Teams call on the web, is found only from the calendar, else offered after 15 seconds
+- A browser that uses the microphone for something else for 15 seconds, such as a voice message in a web page, is offered as a call too. It is never recorded without a click
+- Tried with fakes in tests only, not yet in a real call
+
+---
+
 ## 2026-12-17 — A long meeting's transcript scrolled with a lag (fixed in 0.4.27)
 
 - The maintainer found scrolling laggy in the transcript of a 20-minute Meet call: 101 turns and 36 screen pictures, a page about 9,300 points tall. The transcript lies on one white card, `meetingSheet()`, which was clipped to its rounded corners and cast a shadow from everything on it
